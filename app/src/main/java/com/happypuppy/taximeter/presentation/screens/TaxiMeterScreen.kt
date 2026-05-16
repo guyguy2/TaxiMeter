@@ -16,13 +16,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.presentation.components.DebugPanel
 import com.happypuppy.taximeter.presentation.components.MeterRow
 import com.happypuppy.taximeter.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Action callbacks bundled together so the stateless [TaxiMeterContent]
+ * composable can be tested without the Hilt-injected [TaxiMeterViewModel].
+ *
+ * Defaults are no-ops so previews and tests can opt into only the actions
+ * they care about.
+ */
+data class TaxiMeterActions(
+    val onCitySelected: (Int) -> Unit = {},
+    val onStartTrip: () -> Unit = {},
+    val onStopTrip: () -> Unit = {},
+    val onResetTrip: () -> Unit = {},
+    val onToggleDebugMode: (Boolean) -> Unit = {},
+    val onDebugCitySelected: (Int) -> Unit = {},
+    val onDebugStateChanged: (DebugTripState) -> Unit = {},
+    val onDebugSpeedChanged: (Float) -> Unit = {},
+    val onDebugAddDistance: (Double) -> Unit = {}
+)
+
+/**
+ * Stateful entry point wired up through Hilt. Reads state from the
+ * [TaxiMeterViewModel] and forwards it to the stateless [TaxiMeterContent]
+ * along with action callbacks bound to the ViewModel.
+ */
 @Composable
 fun TaxiMeterScreen(
     modifier: Modifier = Modifier,
@@ -30,6 +55,35 @@ fun TaxiMeterScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    TaxiMeterContent(
+        state = uiState,
+        actions = TaxiMeterActions(
+            onCitySelected = viewModel::selectCity,
+            onStartTrip = viewModel::startTrip,
+            onStopTrip = viewModel::stopTrip,
+            onResetTrip = viewModel::resetTrip,
+            onToggleDebugMode = viewModel::toggleDebugOverride,
+            onDebugCitySelected = viewModel::setDebugCity,
+            onDebugStateChanged = viewModel::setDebugTripState,
+            onDebugSpeedChanged = viewModel::setDebugSpeed,
+            onDebugAddDistance = viewModel::addDebugDistance
+        ),
+        modifier = modifier
+    )
+}
+
+/**
+ * Stateless taxi meter screen content. Renders entirely from [state] and
+ * forwards user interactions through [actions]. Holds no ViewModel reference,
+ * which lets it be exercised from Compose UI tests and previews without Hilt.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TaxiMeterContent(
+    state: TaxiMeterUiState,
+    actions: TaxiMeterActions,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -40,10 +94,10 @@ fun TaxiMeterScreen(
     ) {
         // City Selector - Compact header
         CitySelector(
-            selectedCity = uiState.selectedCity?.cityName,
-            currency = uiState.currency,
-            availableCities = uiState.availableCities,
-            onCitySelected = { cityId -> viewModel.selectCity(cityId) }
+            selectedCity = state.selectedCity?.cityName,
+            currency = state.currency,
+            availableCities = state.availableCities,
+            onCitySelected = actions.onCitySelected
         )
 
         // Main Digital Meter Display Panel
@@ -63,8 +117,8 @@ fun TaxiMeterScreen(
             ) {
                 // Status indicators row (HIRED + Rate)
                 StatusIndicatorRow(
-                    isHired = uiState.isHired,
-                    rateNumber = uiState.currentRateNumber
+                    isHired = state.isHired,
+                    rateNumber = state.currentRateNumber
                 )
 
                 // Meter display rows
@@ -74,8 +128,8 @@ fun TaxiMeterScreen(
                 ) {
                     // FARE row
                     MeterRow(
-                        label = "FARE ${uiState.currency}",
-                        value = uiState.displayFare,
+                        label = "FARE ${state.currency}",
+                        value = state.displayFare,
                         digitFontSize = 42.sp,
                         labelFontSize = 18.sp
                     )
@@ -84,8 +138,8 @@ fun TaxiMeterScreen(
 
                     // EXTRAS row
                     MeterRow(
-                        label = "EXTRAS ${uiState.currency}",
-                        value = uiState.displayExtras,
+                        label = "EXTRAS ${state.currency}",
+                        value = state.displayExtras,
                         digitFontSize = 42.sp,
                         labelFontSize = 18.sp
                     )
@@ -103,8 +157,8 @@ fun TaxiMeterScreen(
 
                     // TOTAL row (larger)
                     MeterRow(
-                        label = "TOTAL ${uiState.currency}",
-                        value = uiState.displayTotal,
+                        label = "TOTAL ${state.currency}",
+                        value = state.displayTotal,
                         digitFontSize = 56.sp,
                         labelFontSize = 22.sp,
                         digitColor = MeterDigitRed
@@ -113,31 +167,31 @@ fun TaxiMeterScreen(
 
                 // Trip info row (distance/duration)
                 TripInfoRow(
-                    distance = uiState.distance,
-                    duration = uiState.duration,
-                    distanceUnit = uiState.activePricing?.distanceUnit ?: "KM"
+                    distance = state.distance,
+                    duration = state.duration,
+                    distanceUnit = state.activePricing?.distanceUnit ?: "KM"
                 )
             }
         }
 
         // Control Button
         MeterControlButton(
-            tripStatus = uiState.tripStatus,
-            onStart = { viewModel.startTrip() },
-            onStop = { viewModel.stopTrip() },
-            onReset = { viewModel.resetTrip() }
+            tripStatus = state.tripStatus,
+            onStart = actions.onStartTrip,
+            onStop = actions.onStopTrip,
+            onReset = actions.onResetTrip
         )
 
         // Debug Panel (only visible in debug builds)
         DebugPanel(
-            debugConfig = uiState.debugConfig,
-            availableCities = uiState.availableCities,
-            currentCurrency = uiState.currency,
-            onToggleDebugMode = { enabled -> viewModel.toggleDebugOverride(enabled) },
-            onCitySelected = { cityId -> viewModel.setDebugCity(cityId) },
-            onStateChanged = { state -> viewModel.setDebugTripState(state) },
-            onSpeedChanged = { speed -> viewModel.setDebugSpeed(speed) },
-            onAddDistance = { distance -> viewModel.addDebugDistance(distance) }
+            debugConfig = state.debugConfig,
+            availableCities = state.availableCities,
+            currentCurrency = state.currency,
+            onToggleDebugMode = actions.onToggleDebugMode,
+            onCitySelected = actions.onDebugCitySelected,
+            onStateChanged = actions.onDebugStateChanged,
+            onSpeedChanged = actions.onDebugSpeedChanged,
+            onAddDistance = actions.onDebugAddDistance
         )
     }
 }
