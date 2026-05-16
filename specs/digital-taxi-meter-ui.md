@@ -246,3 +246,33 @@ All boxes from the spec's acceptance criteria are met by the existing implementa
 
 ### Resume point
 Future work: address the Lint false positive (either add a baseline or suppress with `tools:ignore="Instantiatable"` on the activity entry), wire optional preview composables for `DigitalDisplay` and `MeterRow`, and add Compose UI tests for `TaxiMeterScreen` rendering.
+
+## Session 2026-05-16 — Wave 2
+
+### Status snapshot
+- Build: `./gradlew assembleDebug` PASSES.
+- Unit tests: `./gradlew test` PASSES — 18/18 tests across 3 classes (1 Example + 9 DigitalDisplayFormat + 8 FareCalculator).
+- Lint: `./gradlew lintDebug` PASSES. The pre-existing `MainActivity` `Instantiatable` false positive is now suppressed in the manifest.
+- Android-test compilation: `./gradlew assembleDebugAndroidTest` PASSES. Instrumented tests not executed (no hardware/emulator available).
+
+### Work completed this session
+Addressed the three resume-point items from the previous session:
+
+1. **Manifest Lint fix.** Added `tools:ignore="Instantiatable"` to the `MainActivity` entry in `app/src/main/AndroidManifest.xml`. The `tools` namespace was already declared on the root `<manifest>` element. This silences the false-positive Lint error caused by `ComponentActivity` + Hilt's `@AndroidEntryPoint` generated subclass, without changing runtime behaviour.
+
+2. **`@Preview` composables.**
+   - `presentation/components/DigitalDisplay.kt`: added five private `@Preview` composables covering zero value, typical fare, the red TOTAL variant, the no-decimals (Yen-style) configuration, and a stacked variant showing several values together. All previews render against `MeterBackground`.
+   - `presentation/components/MeterRow.kt`: added two private `@Preview` composables for the full FARE / EXTRAS / TOTAL stack (matching how `TaxiMeterScreen` arranges them) and a zero-state variant.
+
+3. **Compose UI tests for `TaxiMeterScreen` building blocks.** `TaxiMeterScreen` itself uses `hiltViewModel()`, so a full-screen UI test would require Hilt test plumbing that is out of scope for this session. Instead, added UI tests for the two leaf composables that compose the screen's digital meter rows:
+   - `app/src/androidTest/java/com/happypuppy/taximeter/presentation/components/DigitalDisplayUiTest.kt` (4 tests) — verifies the formatted value, the dimmed "8888.88" background pattern, no-decimals rendering, and full-width values.
+   - `app/src/androidTest/java/com/happypuppy/taximeter/presentation/components/MeterRowUiTest.kt` (3 tests) — verifies the FARE row label + padded value, the zero-state EXTRAS row, and a full-width TOTAL row.
+   These tests rely on the DSEG7 padding convention where leading blanks become `!` (matching `formatDigitalValue` behaviour validated in unit tests).
+
+### Not done / out of scope this session
+- Step 12 manual emulator verification (still no hardware available).
+- Instrumented tests were not executed — only compiled. Running them requires `./gradlew connectedAndroidTest` against a connected device or emulator.
+- A full Compose UI test for `TaxiMeterScreen` (which is Hilt-injected) would require adding Hilt test infrastructure (HiltTestApplication, custom runner, fake bindings). Left for a future session.
+
+### Resume point
+Future work: run `./gradlew connectedAndroidTest` on a device to validate the new UI tests, optionally refactor `TaxiMeterScreen` to expose a stateless `TaxiMeterScreenContent(state, onAction)` so it can be unit-tested without Hilt, and consider adding a Lint baseline file to lock in the current zero-error state.
