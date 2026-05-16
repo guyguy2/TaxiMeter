@@ -74,8 +74,9 @@ fun DigitalDisplay(
 
 /**
  * Formats a numeric value for digital display with leading spaces preserved.
+ * Visibility is internal so unit tests can verify formatting independent of Compose.
  */
-private fun formatDigitalValue(value: Double, digitCount: Int, decimalPlaces: Int): String {
+internal fun formatDigitalValue(value: Double, digitCount: Int, decimalPlaces: Int): String {
     val totalWidth = digitCount + (if (decimalPlaces > 0) 1 + decimalPlaces else 0)
     val formatString = "%${totalWidth}.${decimalPlaces}f"
     val formatted = String.format(java.util.Locale.US, formatString, value)
@@ -87,8 +88,9 @@ private fun formatDigitalValue(value: Double, digitCount: Int, decimalPlaces: In
 
 /**
  * Creates the background pattern of all "8"s for the dimmed LED effect.
+ * Visibility is internal so unit tests can verify the pattern shape.
  */
-private fun buildBackgroundPattern(digitCount: Int, decimalPlaces: Int): String {
+internal fun buildBackgroundPattern(digitCount: Int, decimalPlaces: Int): String {
     val integerPart = "8".repeat(digitCount)
     return if (decimalPlaces > 0) {
         "$integerPart.${"8".repeat(decimalPlaces)}"
