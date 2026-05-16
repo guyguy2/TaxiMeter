@@ -1,6 +1,10 @@
 package com.happypuppy.taximeter.presentation.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -9,11 +13,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.happypuppy.taximeter.ui.theme.Dseg7FontFamily
+import com.happypuppy.taximeter.ui.theme.MeterBackground
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
 import com.happypuppy.taximeter.ui.theme.MeterDigitDim
+import com.happypuppy.taximeter.ui.theme.MeterDigitRed
 
 /**
  * A seven-segment digital display composable that renders numbers in LED-style.
@@ -96,5 +104,76 @@ internal fun buildBackgroundPattern(digitCount: Int, decimalPlaces: Int): String
         "$integerPart.${"8".repeat(decimalPlaces)}"
     } else {
         integerPart
+    }
+}
+
+@Preview(name = "DigitalDisplay – zero", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun DigitalDisplayZeroPreview() {
+    Box(
+        modifier = Modifier
+            .background(MeterBackground)
+            .padding(16.dp)
+    ) {
+        DigitalDisplay(value = 0.0)
+    }
+}
+
+@Preview(name = "DigitalDisplay – typical fare", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun DigitalDisplayTypicalPreview() {
+    Box(
+        modifier = Modifier
+            .background(MeterBackground)
+            .padding(16.dp)
+    ) {
+        DigitalDisplay(value = 24.75)
+    }
+}
+
+@Preview(name = "DigitalDisplay – red total", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun DigitalDisplayRedTotalPreview() {
+    Box(
+        modifier = Modifier
+            .background(MeterBackground)
+            .padding(16.dp)
+    ) {
+        DigitalDisplay(
+            value = 1234.56,
+            digitColor = MeterDigitRed,
+            fontSize = 56.sp
+        )
+    }
+}
+
+@Preview(name = "DigitalDisplay – no decimals (Yen)", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun DigitalDisplayNoDecimalsPreview() {
+    Box(
+        modifier = Modifier
+            .background(MeterBackground)
+            .padding(16.dp)
+    ) {
+        DigitalDisplay(
+            value = 980.0,
+            decimalPlaces = 0
+        )
+    }
+}
+
+@Preview(name = "DigitalDisplay – stacked variants", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun DigitalDisplayStackedPreview() {
+    Column(
+        modifier = Modifier
+            .background(MeterBackground)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        DigitalDisplay(value = 0.0)
+        DigitalDisplay(value = 8.40)
+        DigitalDisplay(value = 24.75)
+        DigitalDisplay(value = 9999.99)
     }
 }

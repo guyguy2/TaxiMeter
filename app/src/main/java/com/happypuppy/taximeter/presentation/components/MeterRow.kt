@@ -1,6 +1,8 @@
 package com.happypuppy.taximeter.presentation.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,10 +12,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.happypuppy.taximeter.ui.theme.MeterBackground
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
+import com.happypuppy.taximeter.ui.theme.MeterDigitRed
 import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
 
 /**
@@ -62,6 +67,54 @@ fun MeterRow(
             decimalPlaces = decimalPlaces,
             fontSize = digitFontSize,
             digitColor = digitColor
+        )
+    }
+}
+
+@Preview(
+    name = "MeterRow – FARE / EXTRAS / TOTAL",
+    showBackground = true,
+    backgroundColor = 0xFF000000,
+    widthDp = 360
+)
+@Composable
+private fun MeterRowFullStackPreview() {
+    Column(
+        modifier = Modifier
+            .background(MeterBackground)
+            .padding(vertical = 8.dp)
+    ) {
+        MeterRow(label = "FARE $", value = 18.40, digitFontSize = 42.sp)
+        MeterRow(label = "EXTRAS $", value = 6.35, digitFontSize = 42.sp)
+        MeterRow(
+            label = "TOTAL $",
+            value = 24.75,
+            digitFontSize = 56.sp,
+            digitColor = MeterDigitRed
+        )
+    }
+}
+
+@Preview(
+    name = "MeterRow – zero state",
+    showBackground = true,
+    backgroundColor = 0xFF000000,
+    widthDp = 360
+)
+@Composable
+private fun MeterRowZeroPreview() {
+    Column(
+        modifier = Modifier
+            .background(MeterBackground)
+            .padding(vertical = 8.dp)
+    ) {
+        MeterRow(label = "FARE $", value = 0.0, digitFontSize = 42.sp)
+        MeterRow(label = "EXTRAS $", value = 0.0, digitFontSize = 42.sp)
+        MeterRow(
+            label = "TOTAL $",
+            value = 0.0,
+            digitFontSize = 56.sp,
+            digitColor = MeterDigitRed
         )
     }
 }
