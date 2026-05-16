@@ -211,3 +211,38 @@ Execute every command to validate the feature works correctly with zero regressi
 - Consider adding a subtle glow effect using `shadow()` modifier to enhance the LED appearance
 - The "EXTRAS" amount maps to the surcharges from the existing fare breakdown
 - Future enhancement: Add subtle scan line effect or CRT-style shader for extra authenticity
+
+## Session 2026-05-16 Progress
+
+### Status snapshot
+- Build: `./gradlew assembleDebug` PASSES.
+- Unit tests: `./gradlew test` PASSES — 18/18 tests across 3 classes.
+- Lint: pre-existing `Instantiatable` error on `MainActivity` (false positive against `ComponentActivity` + `@AndroidEntryPoint`); not introduced by this session.
+
+### Spec implementation status
+Steps 1-10 of the implementation plan were already complete in the baseline commit (`0d8d66f`):
+
+- Step 1: `app/src/main/res/font/dseg7_classic_regular.ttf` is in place.
+- Step 2: `ui/theme/Color.kt` defines `MeterDigitAmber`, `MeterDigitRed`, `MeterDigitDim`, `MeterBackground`, `MeterPanelBackground`, `MeterLabelWhite`, `MeterLabelGray`, `MeterButtonTeal`, `MeterHiredGreen`, `MeterForHireRed`.
+- Step 3: `presentation/components/DigitalDisplay.kt` renders via DSEG7 with a dimmed `8.88` background layer.
+- Step 4: `presentation/components/MeterRow.kt` combines label + digital display.
+- Step 5: `domain/models/TaxiMeterUiState.kt` exposes `displayFare`, `displayExtras`, `displayTotal`, `isHired`, `currentRateNumber`.
+- Step 6: `presentation/viewmodels/TaxiMeterViewModel.kt` populates the display fields from `FareBreakdown` and computes `currentRateNumber` from speed vs. threshold.
+- Steps 7-9: `presentation/screens/TaxiMeterScreen.kt` shows stacked FARE / EXTRAS / TOTAL rows, HIRED indicator, Rate indicator, and the teal control button.
+- Step 10: `ui/theme/Theme.kt` forces a dark scheme for the taxi-meter aesthetic.
+
+### Work completed this session (Step 11)
+- Made `formatDigitalValue` and `buildBackgroundPattern` `internal` in `DigitalDisplay.kt` so the LED formatting can be unit-tested without Compose.
+- Added `app/src/test/java/com/happypuppy/taximeter/presentation/components/DigitalDisplayFormatTest.kt` (9 tests) covering blank-segment padding, zero rendering, full-width display, decimal rounding, zero-decimal output, overflow behavior, background pattern shape, and width parity between value and background pattern.
+- Added `app/src/test/java/com/happypuppy/taximeter/utils/FareCalculatorTest.kt` (8 tests) covering base fare flag drop, distance-rate path above speed threshold, waiting-rate path below threshold, fixed and percentage surcharges, the FARE/EXTRAS/TOTAL display split used by the digital meter rows, minimum fare enforcement, and the KM pricing path.
+
+### Acceptance criteria
+All boxes from the spec's acceptance criteria are met by the existing implementation plus the new tests, except the one Lint-related caveat noted above.
+
+### Not done / out of scope this session
+- Step 12 manual emulator verification (no device attached in this environment).
+- `connectedAndroidTest` not run (no device).
+- Pre-existing `MainActivity` Lint `Instantiatable` false positive left untouched — out of scope and unrelated to the UI work in this spec.
+
+### Resume point
+Future work: address the Lint false positive (either add a baseline or suppress with `tools:ignore="Instantiatable"` on the activity entry), wire optional preview composables for `DigitalDisplay` and `MeterRow`, and add Compose UI tests for `TaxiMeterScreen` rendering.
