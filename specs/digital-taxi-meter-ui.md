@@ -276,3 +276,32 @@ Addressed the three resume-point items from the previous session:
 
 ### Resume point
 Future work: run `./gradlew connectedAndroidTest` on a device to validate the new UI tests, optionally refactor `TaxiMeterScreen` to expose a stateless `TaxiMeterScreenContent(state, onAction)` so it can be unit-tested without Hilt, and consider adding a Lint baseline file to lock in the current zero-error state.
+
+## Session 2026-05-16 — Wave 3
+
+### Status snapshot
+- Build: `./gradlew assembleDebug` PASSES.
+- Unit tests: `./gradlew test` PASSES — 18/18 across 3 classes (1 Example + 9 DigitalDisplayFormat + 8 FareCalculator).
+- Lint: `./gradlew lintDebug` PASSES.
+- Android-test compilation: `./gradlew assembleDebugAndroidTest` PASSES. Instrumented tests not executed (no device available).
+
+### Work completed this session
+Addressed the wave 2 resume-point item #1 (refactor `TaxiMeterScreen` into a stateless content composable so it can be tested without Hilt) and added a Compose UI test for the stateless variant.
+
+1. **Stateless content composable.** `presentation/screens/TaxiMeterScreen.kt` now exposes a new `TaxiMeterContent(state, actions, modifier)` composable that renders the full screen from a `TaxiMeterUiState` plus a `TaxiMeterActions` callback bundle. The original `TaxiMeterScreen` is now a thin wrapper that injects the `TaxiMeterViewModel` via `hiltViewModel()`, collects state with `collectAsStateWithLifecycle()`, binds the callbacks to ViewModel methods (`viewModel::selectCity`, `viewModel::startTrip`, etc.), and delegates to `TaxiMeterContent`. The internal helper composables (`CitySelector`, `StatusIndicatorRow`, `TripInfoRow`, `MeterControlButton`) are unchanged.
+2. **`TaxiMeterActions` data class.** Bundles the nine UI callbacks (`onCitySelected`, `onStartTrip`, `onStopTrip`, `onResetTrip`, plus the five debug-panel callbacks). Defaults are no-ops, which keeps test/preview setup minimal.
+3. **Compose UI test for the stateless variant.** Added `app/src/androidTest/java/com/happypuppy/taximeter/presentation/screens/TaxiMeterContentUiTest.kt` with 5 tests:
+   - Idle "FOR HIRE" state renders zero values, Rate 1, FARE/EXTRAS/TOTAL labels, and the "PRESS TO START" button.
+   - In-progress "HIRED" state renders padded LED values (`!!12.34`, `!!!1.50`, `!!13.84`), Rate 2, and the "PRESS TO STOP" button.
+   - Completed state renders the "PRESS TO RESET" button.
+   - Clicking "PRESS TO START" invokes `onStartTrip`.
+   - Clicking "PRESS TO STOP" invokes `onStopTrip`.
+   The tests construct a `TaxiMeterUiState` with a sample `CityPricing` and drive the composable directly — no Hilt plumbing required.
+
+### Not done / out of scope this session
+- Optional Lint baseline (wave 3 priority #2): skipped because lint is already PASS with zero errors. A baseline file would only be needed if we wanted to lock in current warnings, but there is no current motivation given the clean state.
+- Pre-existing Kotlin deprecation warnings (`hiltViewModel` moved package, `MenuAnchorType` renamed) are unchanged — not introduced by this session and out of scope.
+- Step 12 manual emulator verification and `connectedAndroidTest` execution still require a device.
+
+### Resume point
+Future work: address the two pre-existing Kotlin deprecation warnings in `TaxiMeterScreen.kt` (`hiltViewModel` package move and `MenuAnchorType` rename), and run `connectedAndroidTest` on a device to validate the now-12 instrumented tests (4 DigitalDisplayUiTest + 3 MeterRowUiTest + 5 TaxiMeterContentUiTest).
