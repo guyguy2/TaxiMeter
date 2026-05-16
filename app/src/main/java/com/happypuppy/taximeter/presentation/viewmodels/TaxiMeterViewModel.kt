@@ -1,0 +1,460 @@
+package com.happypuppy.taximeter.presentation.viewmodels
+
+import android.location.Location
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.happypuppy.taximeter.data.database.dao.CityPricingDao
+import com.happypuppy.taximeter.data.database.dao.SurchargeDao
+import com.happypuppy.taximeter.data.database.dao.TripHistoryDao
+import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.data.database.entities.TripHistory
+import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
+import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.domain.models.DebugConfig
+import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.services.LocationService
+import com.happypuppy.taximeter.BuildConfig
+import com.happypuppy.taximeter.utils.FareCalculator
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class TaxiMeterViewModel @Inject constructor(
+    private val cityPricingDao: CityPricingDao,
+    private val surchargeDao: SurchargeDao,
+    private val tripHistoryDao: TripHistoryDao,
+    private val locationService: LocationService,
+    private val fareCalculator: FareCalculator
+) : ViewModel() {
+    
+    private val _uiState = MutableStateFlow(TaxiMeterUiState())
+    val uiState: StateFlow<TaxiMeterUiState> = _uiState.asStateFlow()
+    
+    private var tripStartTime: Long = 0
+    private var lastLocation: Location? = null
+    private var totalDistance: Double = 0.0
+    private var tripJob: Job? = null
+    
+    // Debug-related variables
+    private var debugAutoIncrementJob: Job? = null
+    private var debugTotalDistance: Double = 0.0
+    
+    init {
+        observeActiveCity()
+        observeLocationUpdates()
+        loadAllCities()
+        initializeDebugMode()
+    }
+    
+    private fun observeActiveCity() {
+        viewModelScope.launch {
+            cityPricingDao.getActiveCity().collect { city ->
+                _uiState.update { it.copy(
+                    selectedCity = city,
+                    activePricing = city,
+                    currency = city?.currency ?: "$"
+                )}
+                
+                city?.let { loadSurcharges(it.id) }
+            }
+        }
+    }
+    
+    private fun observeLocationUpdates() {
+        viewModelScope.launch {
+            locationService.locationUpdates.collect { location ->
+                location?.let { updateTripMetrics(it) }
+            }
+        }
+    }
+    
+    private fun updateTripMetrics(newLocation: Location) {
+        if (!_uiState.value.isRunning) return
+        
+        val debugConfig = _uiState.value.debugConfig
+        
+        if (debugConfig.isDebugOverrideEnabled && locationService.isInDebugMode()) {
+            // Use debug mode data
+            val debugData = locationService.getCurrentLocationData()
+            
+            _uiState.update { state ->
+                state.copy(
+                    distance = debugData.distance,
+                    duration = System.currentTimeMillis() - tripStartTime,
+                    currentSpeed = debugData.speed
+                )
+            }
+            
+            calculateCurrentFare()
+        } else {
+            // Use real GPS data (original behavior)
+            lastLocation?.let { last ->
+                val distance = locationService.calculateDistance(
+                    last.latitude, last.longitude,
+                    newLocation.latitude, newLocation.longitude
+                )
+                totalDistance += distance
+                
+                _uiState.update { state ->
+                    state.copy(
+                        distance = totalDistance,
+                        duration = System.currentTimeMillis() - tripStartTime,
+                        currentSpeed = newLocation.speed
+                    )
+                }
+                
+                calculateCurrentFare()
+            }
+            
+            lastLocation = newLocation
+        }
+    }
+    
+    private fun calculateCurrentFare() {
+        val pricing = _uiState.value.activePricing ?: return
+        val surcharges = _uiState.value.surcharges
+
+        val fareBreakdown = fareCalculator.calculateFare(
+            pricing = pricing,
+            distanceInMeters = totalDistance,
+            durationInSeconds = (_uiState.value.duration / 1000),
+            currentSpeed = _uiState.value.currentSpeed,
+            surcharges = surcharges
+        )
+
+        // Calculate display values for the digital meter
+        val displayFare = fareBreakdown.baseFare + fareBreakdown.distanceFare + fareBreakdown.timeFare
+        val displayExtras = fareBreakdown.surcharges
+        val displayTotal = fareBreakdown.totalFare
+
+        // Determine rate number based on current speed vs threshold
+        val speedThresholdMs = (pricing.speedThreshold / 3.6).toFloat()
+        val currentRateNumber = if (_uiState.value.currentSpeed < speedThresholdMs) 2 else 1
+
+        _uiState.update { it.copy(
+            currentFare = fareBreakdown.totalFare,
+            fareBreakdown = fareBreakdown,
+            displayFare = displayFare,
+            displayExtras = displayExtras,
+            displayTotal = displayTotal,
+            currentRateNumber = currentRateNumber
+        )}
+    }
+    
+    fun startTrip() {
+        tripStartTime = System.currentTimeMillis()
+        totalDistance = 0.0
+        lastLocation = null
+
+        val baseFare = _uiState.value.activePricing?.baseFare ?: 0.0
+        _uiState.update { it.copy(
+            isRunning = true,
+            tripStatus = TripStatus.IN_PROGRESS,
+            currentFare = baseFare,
+            isHired = true,
+            displayFare = baseFare,
+            displayExtras = 0.0,
+            displayTotal = baseFare
+        )}
+        
+        locationService.startLocationUpdates()
+        
+        // Start periodic UI updates
+        tripJob = viewModelScope.launch {
+            while (isActive) {
+                delay(1000) // Update every second
+                _uiState.update { it.copy(
+                    duration = System.currentTimeMillis() - tripStartTime
+                )}
+                calculateCurrentFare()
+            }
+        }
+    }
+    
+    fun stopTrip() {
+        tripJob?.cancel()
+        locationService.stopLocationUpdates()
+
+        _uiState.update { it.copy(
+            isRunning = false,
+            tripStatus = TripStatus.COMPLETED,
+            isHired = false
+        )}
+
+        saveTrip()
+    }
+    
+    fun resetTrip() {
+        tripJob?.cancel()
+        locationService.stopLocationUpdates()
+
+        totalDistance = 0.0
+        lastLocation = null
+        tripStartTime = 0
+
+        _uiState.update { it.copy(
+            isRunning = false,
+            tripStatus = TripStatus.IDLE,
+            currentFare = 0.0,
+            distance = 0.0,
+            duration = 0L,
+            currentSpeed = 0f,
+            fareBreakdown = null,
+            isHired = false,
+            displayFare = 0.0,
+            displayExtras = 0.0,
+            displayTotal = 0.0,
+            currentRateNumber = 1
+        )}
+    }
+    
+    private fun saveTrip() {
+        viewModelScope.launch {
+            val state = _uiState.value
+            state.activePricing?.let { pricing ->
+                tripHistoryDao.insertTrip(
+                    TripHistory(
+                        cityId = pricing.id,
+                        startTime = tripStartTime,
+                        endTime = System.currentTimeMillis(),
+                        totalDistance = totalDistance,
+                        totalDuration = state.duration / 1000,
+                        totalFare = state.currentFare,
+                        startLatitude = 0.0, // TODO: Store actual start coordinates
+                        startLongitude = 0.0,
+                        endLatitude = lastLocation?.latitude,
+                        endLongitude = lastLocation?.longitude,
+                        routePolyline = null
+                    )
+                )
+            }
+        }
+    }
+    
+    fun selectCity(cityId: Int) {
+        viewModelScope.launch {
+            cityPricingDao.setActiveCity(cityId)
+        }
+    }
+    
+    private fun loadSurcharges(cityId: Int) {
+        viewModelScope.launch {
+            surchargeDao.getSurchargesForCity(cityId).collect { surcharges ->
+                _uiState.update { it.copy(surcharges = surcharges) }
+            }
+        }
+    }
+    
+    private fun loadAllCities() {
+        viewModelScope.launch {
+            Log.d("TaxiMeterViewModel", "Starting to load all cities...")
+            cityPricingDao.getAllCities().collect { cities ->
+                Log.d("TaxiMeterViewModel", "Loaded ${cities.size} cities: ${cities.map { "${it.cityName} (${it.currency})" }}")
+                
+                // If no cities exist, populate them manually
+                if (cities.isEmpty()) {
+                    Log.d("TaxiMeterViewModel", "No cities found, prepopulating database...")
+                    prepopulateCities()
+                } else {
+                    _uiState.update { it.copy(availableCities = cities) }
+                }
+            }
+        }
+    }
+    
+    private suspend fun prepopulateCities() {
+        val currentTime = System.currentTimeMillis()
+        
+        val cities = listOf(
+            CityPricing(
+                cityName = "New York City",
+                countryCode = "US", 
+                isActive = true,
+                currency = "$",
+                baseFare = 3.30,
+                perMileRate = 2.50,
+                perKmRate = 1.55,
+                perMinuteWait = 0.70,
+                minimumFare = 3.30,
+                distanceUnit = "MILE",
+                speedThreshold = 12.0,
+                createdAt = currentTime,
+                updatedAt = currentTime
+            ),
+            CityPricing(
+                cityName = "San Francisco",
+                countryCode = "US",
+                isActive = false,
+                currency = "$",
+                baseFare = 3.50,
+                perMileRate = 2.75,
+                perKmRate = 1.71,
+                perMinuteWait = 0.65,
+                minimumFare = 3.50,
+                distanceUnit = "MILE", 
+                speedThreshold = 12.0,
+                createdAt = currentTime,
+                updatedAt = currentTime
+            ),
+            CityPricing(
+                cityName = "London",
+                countryCode = "UK",
+                isActive = false,
+                currency = "£",
+                baseFare = 3.80,
+                perMileRate = 0.0,
+                perKmRate = 2.40,
+                perMinuteWait = 0.40,
+                minimumFare = 3.80,
+                distanceUnit = "KM",
+                speedThreshold = 10.0,
+                createdAt = currentTime,
+                updatedAt = currentTime
+            ),
+            CityPricing(
+                cityName = "Tokyo",
+                countryCode = "JP",
+                isActive = false,
+                currency = "¥",
+                baseFare = 500.0,
+                perMileRate = 0.0,
+                perKmRate = 420.0,
+                perMinuteWait = 50.0,
+                minimumFare = 500.0,
+                distanceUnit = "KM",
+                speedThreshold = 10.0,
+                createdAt = currentTime,
+                updatedAt = currentTime
+            )
+        )
+        
+        cities.forEach { city ->
+            Log.d("TaxiMeterViewModel", "Inserting city: ${city.cityName}")
+            cityPricingDao.insertCity(city)
+        }
+        
+        Log.d("TaxiMeterViewModel", "Prepopulation completed")
+    }
+    
+    private fun initializeDebugMode() {
+        // Set debug mode based on build configuration
+        _uiState.update { state ->
+            state.copy(
+                debugConfig = state.debugConfig.copy(isDebugMode = BuildConfig.DEBUG)
+            )
+        }
+    }
+    
+    // Debug mode methods
+    fun toggleDebugOverride(enabled: Boolean) {
+        _uiState.update { state ->
+            state.copy(
+                debugConfig = state.debugConfig.copy(isDebugOverrideEnabled = enabled)
+            )
+        }
+        locationService.enableDebugMode(enabled)
+        
+        if (!enabled) {
+            // Reset debug state when disabling
+            debugAutoIncrementJob?.cancel()
+            debugTotalDistance = 0.0
+        }
+    }
+    
+    fun setDebugCity(cityId: Int) {
+        val city = _uiState.value.availableCities.find { it.id == cityId }
+        _uiState.update { state ->
+            state.copy(
+                debugConfig = state.debugConfig.copy(manualCityId = cityId),
+                activePricing = city,
+                currency = city?.currency ?: "$"
+            )
+        }
+        city?.let { loadSurcharges(it.id) }
+    }
+    
+    fun setDebugTripState(debugState: DebugTripState) {
+        _uiState.update { state ->
+            state.copy(
+                debugConfig = state.debugConfig.copy(manualState = debugState)
+            )
+        }
+        
+        when (debugState) {
+            DebugTripState.IDLE -> {
+                debugAutoIncrementJob?.cancel()
+                setDebugLocationData(0f, 0.0)
+            }
+            DebugTripState.WAITING -> {
+                debugAutoIncrementJob?.cancel()
+                setDebugLocationData(0f, debugTotalDistance)
+            }
+            DebugTripState.GOING -> {
+                val speed = _uiState.value.debugConfig.manualSpeed
+                setDebugLocationData(speed, debugTotalDistance)
+                startDebugAutoIncrement()
+            }
+        }
+    }
+    
+    fun setDebugSpeed(speed: Float) {
+        _uiState.update { state ->
+            state.copy(
+                debugConfig = state.debugConfig.copy(manualSpeed = speed)
+            )
+        }
+        
+        if (_uiState.value.debugConfig.manualState == DebugTripState.GOING) {
+            setDebugLocationData(speed, debugTotalDistance)
+        }
+    }
+    
+    private fun setDebugLocationData(speed: Float, distance: Double) {
+        val config = _uiState.value.debugConfig
+        if (config.isDebugOverrideEnabled) {
+            // Convert speed from config units to m/s for internal use
+            val speedInMs = when (_uiState.value.activePricing?.distanceUnit) {
+                "MILE" -> speed * 0.44704f // mph to m/s
+                else -> speed / 3.6f // km/h to m/s
+            }
+            
+            locationService.setDebugLocationData(speedInMs, distance)
+            debugTotalDistance = distance
+        }
+    }
+    
+    private fun startDebugAutoIncrement() {
+        debugAutoIncrementJob?.cancel()
+        debugAutoIncrementJob = viewModelScope.launch {
+            while (_uiState.value.debugConfig.manualState == DebugTripState.GOING && 
+                   _uiState.value.debugConfig.autoIncrementEnabled) {
+                delay(1000) // Update every second
+                
+                val config = _uiState.value.debugConfig
+                debugTotalDistance += config.incrementDistance
+                setDebugLocationData(config.manualSpeed, debugTotalDistance)
+            }
+        }
+    }
+    
+    fun addDebugDistance(distance: Double) {
+        debugTotalDistance += distance
+        setDebugLocationData(_uiState.value.debugConfig.manualSpeed, debugTotalDistance)
+    }
+    
+    override fun onCleared() {
+        super.onCleared()
+        tripJob?.cancel()
+        debugAutoIncrementJob?.cancel()
+        locationService.stopLocationUpdates()
+    }
+}

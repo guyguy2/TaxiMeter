@@ -1,0 +1,23 @@
+package com.happypuppy.taximeter.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val Purple80 = Color(0xFFD0BCFF)
+val PurpleGrey80 = Color(0xFFCCC2DC)
+val Pink80 = Color(0xFFEFB8C8)
+
+val Purple40 = Color(0xFF6650a4)
+val PurpleGrey40 = Color(0xFF625b71)
+val Pink40 = Color(0xFF7D5260)
+
+// Taxi Meter Color Palette
+val MeterDigitAmber = Color(0xFFFF6B00)      // Primary digit color - amber/orange
+val MeterDigitRed = Color(0xFFFF4400)        // Alternative digit color - red-orange
+val MeterDigitDim = Color(0xFF331A00)        // Dimmed segment color for "off" segments
+val MeterBackground = Color(0xFF0A0A0A)      // Deep black background
+val MeterPanelBackground = Color(0xFF1A1A1A) // Slightly lighter panel background
+val MeterLabelWhite = Color(0xFFE0E0E0)      // Label text color
+val MeterLabelGray = Color(0xFF808080)       // Secondary label color
+val MeterButtonTeal = Color(0xFF00CED1)      // Control button color - dark cyan
+val MeterHiredGreen = Color(0xFF00FF00)      // HIRED indicator color
+val MeterForHireRed = Color(0xFFFF0000)      // FOR HIRE indicator color

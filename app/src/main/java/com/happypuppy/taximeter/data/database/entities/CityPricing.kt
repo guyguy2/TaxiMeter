@@ -1,0 +1,23 @@
+package com.happypuppy.taximeter.data.database.entities
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "city_pricing")
+data class CityPricing(
+    @PrimaryKey(autoGenerate = true)
+    val id: Int = 0,
+    val cityName: String,
+    val countryCode: String,
+    val isActive: Boolean = false,
+    val currency: String,
+    val baseFare: Double,              // Initial flag drop charge
+    val perMileRate: Double,           // Cost per mile
+    val perKmRate: Double,             // Cost per kilometer
+    val perMinuteWait: Double,         // Waiting time rate
+    val minimumFare: Double,           // Minimum fare amount
+    val distanceUnit: String,          // "MILE" or "KM"
+    val speedThreshold: Double,        // Speed below which waiting rate applies (mph/kph)
+    val createdAt: Long,
+    val updatedAt: Long
+)
