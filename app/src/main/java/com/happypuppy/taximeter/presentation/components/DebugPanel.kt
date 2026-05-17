@@ -97,7 +97,7 @@ fun DebugPanel(
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCityDropdown) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable) // enabled parameter removed, defaults to true
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable) // enabled parameter removed, defaults to true
                     )
                     
                     ExposedDropdownMenu(
