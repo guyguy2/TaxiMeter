@@ -384,3 +384,29 @@ The two `CHANGES_2026-05-1{6,7}.md` files left in the working tree by waves 4 an
 
 ### Resume point
 Future work: run `./gradlew connectedAndroidTest` against a device or emulator to validate the 12 instrumented tests; optionally `git rm` the now-redundant `CHANGES_2026-05-1{6,7}.md` changelog stubs since the spec already records that history; and consider adding a Lint baseline to lock in the current zero-warning state.
+
+## Session 2026-05-17 - Wave 7
+
+### Status snapshot
+- Build: `./gradlew assembleDebug` PASSES.
+- Unit tests: `./gradlew testDebugUnitTest` PASSES - 18/18 across 3 classes (unchanged from wave 6).
+- Lint: `./gradlew lint` PASSES with the new baseline: `Lint found no new issues (and 23 errors filtered by baseline lint-baseline.xml)`.
+- `connectedAndroidTest` still deferred - no device or emulator attached in this environment.
+
+### Work completed this session
+Two small carry-over items from wave 6 closed out:
+
+1. **Removed the redundant `CHANGES_2026-05-1{6,7}.md` changelog stubs**. The files were never tracked by git (originally written by waves 4/5 under the stale "no-git" assumption); their content has been reproduced in this spec's wave 4/5 session entries since wave 6, so they are pure duplication. Deleted via plain `rm` (no `git rm` needed - they were untracked).
+2. **Added a Lint baseline to lock the zero-new-warning state**. Added a `lint { baseline = file("lint-baseline.xml"); warningsAsErrors = true; abortOnError = true; checkDependencies = true }` block to `app/build.gradle.kts`, then ran `./gradlew :app:updateLintBaseline` to capture the 23 pre-existing warnings (mostly `GradleDependency` / `NewerVersionAvailable` / `AndroidGradlePluginVersion` version-bump hints, plus one `RedundantLabel` on `MainActivity` in `AndroidManifest.xml`). With the baseline in place and `warningsAsErrors=true`, any _new_ warning introduced by future changes will fail the lint task while pre-existing ones are filtered. The baseline lives at `app/lint-baseline.xml` and is committed alongside the build script change.
+
+`@Preview` composables for `DigitalDisplay` and `MeterRow` (carry-over from waves 2/3) were verified to already exist in `app/src/main/java/com/happypuppy/taximeter/presentation/components/{DigitalDisplay,MeterRow}.kt` (added in commit `fbfa1a5 feat(ui): add @Preview composables for DigitalDisplay and MeterRow`), so no further action was needed.
+
+### Verification
+- `./gradlew assembleDebug testDebugUnitTest lint --no-daemon` -> `BUILD SUCCESSFUL in 12s` (61 actionable tasks, 5 executed, 56 up-to-date). `testDebugUnitTest` ran 18/18 green; `lintReportDebug` printed `Lint found no new issues (and 23 errors filtered by baseline lint-baseline.xml)`.
+
+### Not done / out of scope this session
+- `./gradlew connectedAndroidTest` still skipped (no device).
+- No dependency or AGP/Kotlin/Gradle version bumps were taken from the baselined warnings - those are queued for a separate wave so any breakage can be isolated to a single library upgrade per commit.
+
+### Resume point
+Future work: run `./gradlew connectedAndroidTest` against a device or emulator to validate the 12 instrumented tests; then start chipping at the baselined `GradleDependency` / `NewerVersionAvailable` warnings in ≤2-lib batches (each successful bump drops a line out of `app/lint-baseline.xml`); remove the `RedundantLabel` on `MainActivity` in `AndroidManifest.xml` as the smallest one-liner from the baseline.
