@@ -305,3 +305,82 @@ Addressed the wave 2 resume-point item #1 (refactor `TaxiMeterScreen` into a sta
 
 ### Resume point
 Future work: address the two pre-existing Kotlin deprecation warnings in `TaxiMeterScreen.kt` (`hiltViewModel` package move and `MenuAnchorType` rename), and run `connectedAndroidTest` on a device to validate the now-12 instrumented tests (4 DigitalDisplayUiTest + 3 MeterRowUiTest + 5 TaxiMeterContentUiTest).
+
+## Session 2026-05-16 - Wave 4
+
+### Status snapshot
+- Build: `./gradlew assembleDebug` PASSES (clean rebuild verified).
+- Unit tests: `./gradlew testDebugUnitTest` PASSES - 18/18 across 3 classes (1 Example + 9 DigitalDisplayFormat + 8 FareCalculator).
+- Android-test compilation: `./gradlew assembleDebugAndroidTest` PASSES. Instrumented tests not executed (no device attached; `adb devices` returned empty).
+
+### Work completed this session
+Resolved the two Kotlin deprecation warnings carried over from wave 3, plus a matching `MenuAnchorType` usage in `DebugPanel.kt` that shared the same deprecation.
+
+1. **`hiltViewModel` package move.** Updated the import in `presentation/screens/TaxiMeterScreen.kt` from `androidx.hilt.navigation.compose.hiltViewModel` to `androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel`. The new package ships in the transitive `androidx.hilt:hilt-lifecycle-viewmodel-compose:1.3.0` artifact that `hilt-navigation-compose:1.3.0` already pulls in, so no Gradle dependency changes were needed.
+2. **`MenuAnchorType` -> `ExposedDropdownMenuAnchorType` rename.** Replaced `.menuAnchor(MenuAnchorType.PrimaryNotEditable)` with `.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)` in `presentation/screens/TaxiMeterScreen.kt` (line 230) and `presentation/components/DebugPanel.kt` (line 100). Both files already use `import androidx.compose.material3.*`, so the renamed class is already in scope without additional imports.
+
+### Verification
+Pre-fix clean build emitted four deprecation warnings (two in `TaxiMeterScreen.kt`, one in `DebugPanel.kt`, plus an unrelated `fallbackToDestructiveMigration` warning in `DatabaseModule.kt`). Post-fix clean build emits only the single `fallbackToDestructiveMigration` warning, which is a separate pre-existing Room API deprecation and out of scope for this wave.
+
+### Not done / out of scope this session
+- `connectedAndroidTest` not run - no device or emulator available.
+- The pre-existing `fallbackToDestructiveMigration` deprecation in `di/DatabaseModule.kt` is unrelated to this wave's brief and was left untouched.
+- No git commit was created - this project has no git repository. Changes are recorded in `CHANGES_2026-05-16.md` at the project root in place of a commit.
+
+### Resume point
+Future work: run `./gradlew connectedAndroidTest` against a device or emulator to validate the 12 instrumented tests, and optionally migrate `DatabaseModule.fallbackToDestructiveMigration()` to the new overload that accepts an explicit drop-all-tables flag.
+
+## Session 2026-05-17 - Wave 5
+
+### Status snapshot
+- Build: `./gradlew clean && ./gradlew assembleDebug` PASSES with zero `w:` lines and zero deprecation messages from Kotlin compilation.
+- Unit tests: `./gradlew testDebugUnitTest` PASSES - 18/18 across 3 classes (1 Example + 9 DigitalDisplayFormat + 8 FareCalculator).
+- Test source-set compilation: `./gradlew compileDebugUnitTestKotlin compileDebugAndroidTestKotlin --rerun-tasks` PASSES with no warnings.
+- `connectedAndroidTest` still deferred - no device attached.
+
+### Work completed this session
+Resolved the final pre-existing Kotlin deprecation warning that was carried over from wave 4.
+
+1. **`fallbackToDestructiveMigration()` -> overload with explicit flag.** Edited `app/src/main/java/com/happypuppy/taximeter/di/DatabaseModule.kt`, replacing the deprecated no-arg `.fallbackToDestructiveMigration()` (line 29) with `.fallbackToDestructiveMigration(dropAllTables = true)`. Room 2.8.4 (from `gradle/libs.versions.toml`) deprecated the no-arg form in favor of the overload that makes the drop-all-tables behavior explicit. Passing `true` preserves the prior runtime semantics: when an incompatible schema is detected, all tables are dropped and the database is rebuilt from scratch.
+
+### Verification
+Pre-fix clean build emitted exactly one Kotlin deprecation warning at `DatabaseModule.kt:29:10`:
+`'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<TaxiMeterDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.`
+
+Post-fix clean build (`./gradlew clean && ./gradlew assembleDebug`) emits no `w:` lines at all. Test-source compilation (`compileDebugUnitTestKotlin` + `compileDebugAndroidTestKotlin` with `--rerun-tasks`) is similarly clean.
+
+### Not done / out of scope this session
+- `connectedAndroidTest` not run - still no device or emulator available.
+- No git commit - project has no git repo. Changes are logged in `CHANGES_2026-05-17.md` at the project root.
+- No other small fixes were necessary (no unused imports, lint errors, or dead-code warnings were surfaced by the clean rebuild after the migration).
+
+### Resume point
+Future work: run `./gradlew connectedAndroidTest` on a device to validate the 12 instrumented tests, consider adding a Lint baseline once Compose API churn introduces new warnings, and (if needed) wire `HiltTestApplication` + a custom runner so the full `TaxiMeterScreen` can be instrumented end-to-end.
+
+## Session 2026-05-17 - Wave 6
+
+### Status snapshot
+- Repo state corrected: this project _does_ have a git repo (confirmed `git log` shows ten prior commits). The wave 4/5 notes assuming "no git repo" were stale and based on outdated session bookkeeping.
+- Build: `./gradlew assembleDebug` PASSES (up-to-date; nothing to recompile after wave 5 edits already on disk).
+- Unit tests: `./gradlew testDebugUnitTest` PASSES - 18/18 across 3 classes (1 ExampleUnitTest + 9 DigitalDisplayFormatTest + 8 FareCalculatorTest).
+- `connectedAndroidTest` still deferred - no device or emulator attached in this environment.
+
+### Work completed this session
+Triaged the dirty working tree carried over from waves 4 and 5 and committed it as two focused fix commits, since the project is in fact under git source control:
+
+1. **`fix(deprecation): migrate hiltViewModel import and MenuAnchorType rename`** (commit `1f4eec8`). Bundles the wave 4 edits to `presentation/screens/TaxiMeterScreen.kt` and `presentation/components/DebugPanel.kt`.
+2. **`fix(deprecation): pass explicit dropAllTables to fallbackToDestructiveMigration`** (commit `bec10b7`). The wave 5 edit to `di/DatabaseModule.kt`.
+
+The two `CHANGES_2026-05-1{6,7}.md` files left in the working tree by waves 4 and 5 (which had assumed there was no git repo and therefore wrote markdown changelogs in lieu of commits) are intentionally left untracked. Their content is already faithfully reproduced in this spec's "Session 2026-05-16 - Wave 4" and "Session 2026-05-17 - Wave 5" entries above, so committing them would just duplicate the spec record. A future wave may delete them outright once that duplication is no longer useful for cross-reference.
+
+### Verification
+- `./gradlew assembleDebug testDebugUnitTest` -> `BUILD SUCCESSFUL in 2s` (51 tasks, mostly UP-TO-DATE; `testDebugUnitTest` ran 18/18 green).
+- `git log --oneline` confirms both new commits sit at the tip of `main` ahead of `5e61b94 docs: append Wave 3 session log to digital-taxi-meter-ui spec`.
+
+### Not done / out of scope this session
+- `./gradlew connectedAndroidTest` still skipped (no device).
+- The untracked `CHANGES_2026-05-1{6,7}.md` files were not committed and not deleted; left for a follow-up wave to decide.
+- No new functional code, dependency, or behavior changes - this wave only converted previously-uncommitted wave-4/5 edits into proper commits.
+
+### Resume point
+Future work: run `./gradlew connectedAndroidTest` against a device or emulator to validate the 12 instrumented tests; optionally `git rm` the now-redundant `CHANGES_2026-05-1{6,7}.md` changelog stubs since the spec already records that history; and consider adding a Lint baseline to lock in the current zero-warning state.
