@@ -26,7 +26,7 @@ object DatabaseModule {
             TaxiMeterDatabase.DATABASE_NAME
         )
         .addCallback(TaxiMeterDatabase.getDatabaseCallback())
-        .fallbackToDestructiveMigration()
+        .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
     }
     
