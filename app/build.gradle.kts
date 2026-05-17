@@ -41,6 +41,12 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        baseline = file("lint-baseline.xml")
+        warningsAsErrors = true
+        abortOnError = true
+        checkDependencies = true
+    }
 }
 
 dependencies {
