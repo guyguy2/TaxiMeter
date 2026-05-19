@@ -25,28 +25,6 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.core:core-ktx than 1.17.0 is available: 1.18.0"
-        errorLine1="coreKtx = &quot;1.17.0&quot;"
-        errorLine2="          ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="4"
-            column="11"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.activity:activity-compose than 1.12.1 is available: 1.13.0"
-        errorLine1="activityCompose = &quot;1.12.1&quot;"
-        errorLine2="                  ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="9"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
         message="A newer version of androidx.compose:compose-bom than 2025.12.00 is available: 2026.05.00"
         errorLine1="composeBom = &quot;2025.12.00&quot;"
         errorLine2="             ~~~~~~~~~~~~">
