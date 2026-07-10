@@ -817,3 +817,13 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 ### Not done
 - Instrument tests still need a device/emulator
 - Lifecycle / core-ktx / androidx-hilt / Compose BOM / AGP / Kotlin / Hilt mass bumps deferred until AGP 9 + compileSdk 37
+
+### Next Session Resume (post Wave 9)
+
+- **Baseline:** assembleDebug + 18/18 unit tests + lint (13 baselined version nudges). No device for instrumented tests.
+- **Do next (pick one):**
+  1. **`connectedDebugAndroidTest`** when emulator/device attached (12 instrumented tests) — highest value if device available
+  2. Single-lib chips only on current AGP 8.x stack (avoid lifecycle 2.11 / core-ktx 1.19 until AGP 9.1 + compileSdk 37)
+  3. Do **not** mass-bump AGP/Kotlin/Compose BOM/Hilt without a dedicated upgrade PR
+- **Resume prompt:** Read Wave 8–9 session notes at end of this file. Run unit tests; if `adb devices` has a device, run instrumented suite first.
+
