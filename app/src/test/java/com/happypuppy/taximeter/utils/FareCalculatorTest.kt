@@ -6,6 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 /**
  * Unit tests for [FareCalculator].
@@ -16,16 +19,27 @@ import org.junit.Test
  *   TOTAL  = totalFare
  *
  * These tests pin the breakdown shape so the digital display rows stay in sync
- * with [FareCalculator] output.
+ * with [FareCalculator] output. Time-sensitive surcharge rules use a fixed [Clock].
  */
 class FareCalculatorTest {
 
     private lateinit var calculator: FareCalculator
 
+    /** Fixed clock: Friday 2026-07-10 14:30 UTC (ISO day 5). */
+    private val defaultClock: Clock = fixedClock(LocalDateTime.of(2026, 7, 10, 14, 30))
+
     @Before
     fun setUp() {
-        calculator = FareCalculator()
+        calculator = FareCalculator(defaultClock)
     }
+
+    private fun fixedClock(dateTime: LocalDateTime): Clock {
+        val zone = ZoneOffset.UTC
+        return Clock.fixed(dateTime.toInstant(zone), zone)
+    }
+
+    private fun calculatorAt(dateTime: LocalDateTime): FareCalculator =
+        FareCalculator(fixedClock(dateTime))
 
     private fun pricing(
         distanceUnit: String = "MILE",
@@ -50,6 +64,26 @@ class FareCalculatorTest {
         speedThreshold = speedThreshold,
         createdAt = 0L,
         updatedAt = 0L
+    )
+
+    private fun surcharge(
+        name: String = "Fee",
+        type: String = "FIXED",
+        value: Double = 2.00,
+        startTime: String? = null,
+        endTime: String? = null,
+        daysOfWeek: String? = null,
+        isActive: Boolean = true
+    ): Surcharge = Surcharge(
+        id = 1,
+        cityId = 1,
+        name = name,
+        type = type,
+        value = value,
+        startTime = startTime,
+        endTime = endTime,
+        daysOfWeek = daysOfWeek,
+        isActive = isActive
     )
 
     @Test
@@ -107,17 +141,12 @@ class FareCalculatorTest {
 
     @Test
     fun `fixed surcharge is added on top of base and distance fare`() {
-        val surcharge = Surcharge(
-            id = 1, cityId = 1, name = "Airport Fee", type = "FIXED", value = 2.00,
-            startTime = null, endTime = null, daysOfWeek = null, isActive = true
-        )
-
         val breakdown = calculator.calculateFare(
             pricing = pricing(),
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
             currentSpeed = 20f,
-            surcharges = listOf(surcharge)
+            surcharges = listOf(surcharge(name = "Airport Fee", value = 2.00))
         )
 
         assertEquals(2.00, breakdown.surcharges, 0.001)
@@ -127,17 +156,12 @@ class FareCalculatorTest {
 
     @Test
     fun `percentage surcharge applies to running total before surcharge`() {
-        val surcharge = Surcharge(
-            id = 1, cityId = 1, name = "Night", type = "PERCENTAGE", value = 10.0,
-            startTime = null, endTime = null, daysOfWeek = null, isActive = true
-        )
-
         val breakdown = calculator.calculateFare(
             pricing = pricing(),
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
             currentSpeed = 20f,
-            surcharges = listOf(surcharge)
+            surcharges = listOf(surcharge(name = "Night", type = "PERCENTAGE", value = 10.0))
         )
 
         // base 3.30 + distance 2.50 = 5.80; 10% of 5.80 = 0.58
@@ -150,17 +174,12 @@ class FareCalculatorTest {
         // Mirror the calculation the ViewModel performs to populate displayFare /
         // displayExtras / displayTotal. If FareBreakdown changes shape this test
         // will catch the divergence.
-        val surcharge = Surcharge(
-            id = 1, cityId = 1, name = "Tip", type = "FIXED", value = 1.50,
-            startTime = null, endTime = null, daysOfWeek = null, isActive = true
-        )
-
         val breakdown = calculator.calculateFare(
             pricing = pricing(),
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
             currentSpeed = 20f,
-            surcharges = listOf(surcharge)
+            surcharges = listOf(surcharge(name = "Tip", value = 1.50))
         )
 
         val displayFare = breakdown.baseFare + breakdown.distanceFare + breakdown.timeFare
@@ -198,5 +217,149 @@ class FareCalculatorTest {
         assertEquals(2.00, breakdown.distanceFare, 0.01)
         // base 3.30 + distance 2.00 = 5.30
         assertEquals(5.30, breakdown.totalFare, 0.01)
+    }
+
+    @Test
+    fun `time window surcharge applies when current time is strictly inside window`() {
+        // defaultClock is 14:30; window 14:00-22:00
+        val night = surcharge(
+            name = "Afternoon",
+            value = 1.25,
+            startTime = "14:00",
+            endTime = "22:00"
+        )
+
+        val breakdown = calculator.calculateFare(
+            pricing = pricing(),
+            distanceInMeters = 0.0,
+            durationInSeconds = 0L,
+            currentSpeed = 20f,
+            surcharges = listOf(night)
+        )
+
+        assertEquals(1.25, breakdown.surcharges, 0.001)
+    }
+
+    @Test
+    fun `time window surcharge is skipped when current time is outside window`() {
+        // 14:30 is outside 22:00-05:00 (exclusive isAfter/isBefore; also not overnight-aware)
+        val night = surcharge(
+            name = "Night",
+            value = 3.00,
+            startTime = "22:00",
+            endTime = "05:00"
+        )
+
+        val breakdown = calculator.calculateFare(
+            pricing = pricing(),
+            distanceInMeters = 0.0,
+            durationInSeconds = 0L,
+            currentSpeed = 20f,
+            surcharges = listOf(night)
+        )
+
+        assertEquals(0.0, breakdown.surcharges, 0.001)
+    }
+
+    @Test
+    fun `time window surcharge is skipped at exact start boundary exclusive`() {
+        // isAfter(start) is false when equal to start
+        val calc = calculatorAt(LocalDateTime.of(2026, 7, 10, 22, 0))
+        val night = surcharge(
+            name = "Night",
+            value = 3.00,
+            startTime = "22:00",
+            endTime = "23:59"
+        )
+
+        val applicable = calc.getApplicableSurcharges(listOf(night))
+        assertTrue(applicable.isEmpty())
+    }
+
+    @Test
+    fun `day of week surcharge applies on listed ISO day`() {
+        // 2026-07-10 is Friday = ISO day 5
+        val weekend = surcharge(
+            name = "Fri-Sun",
+            value = 1.00,
+            daysOfWeek = "5,6,7"
+        )
+
+        val breakdown = calculator.calculateFare(
+            pricing = pricing(),
+            distanceInMeters = 0.0,
+            durationInSeconds = 0L,
+            currentSpeed = 20f,
+            surcharges = listOf(weekend)
+        )
+
+        assertEquals(1.00, breakdown.surcharges, 0.001)
+    }
+
+    @Test
+    fun `day of week surcharge is skipped when day not listed`() {
+        // Friday (5) not in Mon-Thu
+        val weekday = surcharge(
+            name = "Mon-Thu",
+            value = 1.00,
+            daysOfWeek = "1,2,3,4"
+        )
+
+        val breakdown = calculator.calculateFare(
+            pricing = pricing(),
+            distanceInMeters = 0.0,
+            durationInSeconds = 0L,
+            currentSpeed = 20f,
+            surcharges = listOf(weekday)
+        )
+
+        assertEquals(0.0, breakdown.surcharges, 0.001)
+    }
+
+    @Test
+    fun `inactive surcharge is never applied even with open window`() {
+        val inactive = surcharge(
+            name = "Disabled",
+            value = 5.00,
+            startTime = "00:00",
+            endTime = "23:59",
+            daysOfWeek = "1,2,3,4,5,6,7",
+            isActive = false
+        )
+
+        val applicable = calculator.getApplicableSurcharges(listOf(inactive))
+        assertTrue(applicable.isEmpty())
+    }
+
+    @Test
+    fun `combined time and day filters require both to match`() {
+        // Friday 14:30: day matches, time does not
+        val rush = surcharge(
+            name = "Rush",
+            value = 2.00,
+            startTime = "07:00",
+            endTime = "09:00",
+            daysOfWeek = "5"
+        )
+
+        assertTrue(calculator.getApplicableSurcharges(listOf(rush)).isEmpty())
+
+        // Same day, inside window
+        val morning = calculatorAt(LocalDateTime.of(2026, 7, 10, 8, 0))
+        assertEquals(1, morning.getApplicableSurcharges(listOf(rush)).size)
+    }
+
+    @Test
+    fun `systemDefaultZone clock is constructible for production path smoke`() {
+        // Ensures the production default clock wiring remains a valid constructor arg.
+        val live = FareCalculator(Clock.systemDefaultZone())
+        val breakdown = live.calculateFare(
+            pricing = pricing(),
+            distanceInMeters = 0.0,
+            durationInSeconds = 0L,
+            currentSpeed = 20f,
+            surcharges = emptyList()
+        )
+        assertEquals(3.30, breakdown.totalFare, 0.001)
     }
 }

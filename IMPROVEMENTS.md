@@ -827,3 +827,35 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
   3. Do **not** mass-bump AGP/Kotlin/Compose BOM/Hilt without a dedicated upgrade PR
 - **Resume prompt:** Read Wave 8–9 session notes at end of this file. Run unit tests; if `adb devices` has a device, run instrumented suite first.
 
+---
+
+## Session 2026-07-10 - Wave 10
+
+### Status snapshot
+- `adb devices`: none attached - skipped `connectedDebugAndroidTest`
+- `assembleDebug`: PASS
+- `testDebugUnitTest`: PASS - **26/26** (FareCalculator 16, DigitalDisplayFormat 9, Example 1; was 18)
+- `lint`: PASS - no new issues; 13 baselined version-nudge warnings remain
+- No AGP/Kotlin/Compose/Hilt/lifecycle/core-ktx bumps
+
+### Work completed
+1. **P1-4 Inject `Clock` into `FareCalculator`**: constructor now takes `java.time.Clock`; `LocalTime.now(clock)` / `LocalDate.now(clock)` replace wall-clock calls so surcharge windows and day filters are deterministic in tests.
+2. **`TimeModule`**: Hilt `@Provides @Singleton Clock.systemDefaultZone()` for production wiring.
+3. **Surcharge unit tests** (8 new): time window in/out, exclusive start boundary, ISO day-of-week match/miss, inactive filter, combined time+day, production-clock smoke. `getApplicableSurcharges` made `internal` for direct filter asserts.
+
+### Not done
+- Instrument tests still need a device/emulator
+- P1-1 repositories, P1-6 DebugPanel `distanceUnit` speed label, P2-2 dead code, P2-4 `UnitConversions`, dual fare-tick merge still open
+- Lifecycle / core-ktx / AGP 9 / compileSdk 37 deferred
+
+### Next Session Resume (post Wave 10)
+
+- **Baseline:** assembleDebug + 26/26 unit tests + lint (13 baselined version nudges). No device for instrumented tests.
+- **Do next (pick one):**
+  1. **`connectedDebugAndroidTest`** when emulator/device attached
+  2. **P1-6** fix DebugPanel speed unit via `distanceUnit` (not currency `$` heuristic) - small pure UI logic
+  3. **P2-4** extract `UnitConversions` (1609.34 / 3.6 / 0.44704) + unit tests
+  4. **P2-2** remove dead `RateType` / unused `PAUSED` path / `updateDebugDistance` if unused
+  5. Avoid lifecycle 2.11 / core-ktx 1.19 / AGP 9 mass bumps
+- **Resume prompt:** Read Wave 10 session notes at end of this file. Prefer pure-logic/tests or P1-6; skip instrumented if `adb devices` empty.
+
