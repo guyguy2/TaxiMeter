@@ -775,3 +775,24 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 | P2-18 | Remove declared-but-unimplemented foreground service permissions from manifest until service is built | `AndroidManifest.xml:14-16` | S |
 | P2-19 | Configure backup rules to explicitly control whether trip history is included in Auto Backup | `backup_rules.xml`, `data_extraction_rules.xml` | S |
 | P2-20 | Sync `CLAUDE.md` version documentation with actual `libs.versions.toml` entries | `CLAUDE.md` | S |
+
+---
+
+## Session 2026-07-10 - Wave 8
+
+### Status snapshot
+- `assembleDebug`: PASS
+- `testDebugUnitTest`: PASS - 18/18 (FareCalculator 8, DigitalDisplayFormat 9, Example 1)
+- `lint`: PASS - no new issues; 16 baselined version-nudge warnings remain
+- `connectedAndroidTest`: skipped (no device/emulator attached)
+- Wave-7 carry-overs already done before this wave: `RedundantLabel` removed (`5878e52`), `CHANGES_*.md` stubs gone
+
+### Work completed
+1. **P1-8 unused deps**: removed `play-services-maps`, `maps-compose`, and `runtime-livedata` from `app/build.gradle.kts` + version catalog (no source used them).
+2. **P2-12 unused resources**: cleared template Material colors from `colors.xml` (theme uses Compose `Color.kt`).
+3. **Careful single-lib chip**: `navigation-compose` 2.9.6 -> 2.9.8.
+4. **Lint baseline refresh** via `:app:updateLintBaseline` after the above; drops maps/navigation/UnusedResources entries. Remaining baseline is Gradle/Kotlin/Hilt/coroutines version nudges only (no mass bumps).
+
+### Not done
+- Instrument tests still need a device
+- Larger version bumps (AGP 9, Kotlin 2.4, Compose BOM 2026, Hilt 2.60) intentionally deferred
