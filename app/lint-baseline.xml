@@ -80,23 +80,12 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of com.google.android.gms:play-services-location than 21.3.0 is available: 21.4.0"
-        errorLine1="playServicesLocation = &quot;21.3.0&quot;"
-        errorLine2="                       ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="17"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
         message="A newer version of com.google.devtools.ksp than 2.3.3 is available: 2.3.9"
         errorLine1="ksp = &quot;2.3.3&quot;"
         errorLine2="      ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="20"
+            line="19"
             column="7"/>
     </issue>
 
@@ -153,28 +142,6 @@
             file="../gradle/libs.versions.toml"
             line="14"
             column="8"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-android than 1.10.2 is available: 1.11.0"
-        errorLine1="coroutines = &quot;1.10.2&quot;"
-        errorLine2="             ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="18"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-play-services than 1.10.2 is available: 1.11.0"
-        errorLine1="coroutinesPlayServices = &quot;1.10.2&quot;"
-        errorLine2="                         ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="19"
-            column="26"/>
     </issue>
 
 </issues>

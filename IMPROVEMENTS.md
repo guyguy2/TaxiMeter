@@ -796,3 +796,24 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 ### Not done
 - Instrument tests still need a device
 - Larger version bumps (AGP 9, Kotlin 2.4, Compose BOM 2026, Hilt 2.60) intentionally deferred
+
+---
+
+## Session 2026-07-10 - Wave 9
+
+### Status snapshot
+- `adb devices`: none attached - skipped `connectedDebugAndroidTest`
+- `assembleDebug`: PASS
+- `testDebugUnitTest`: PASS (18/18)
+- `lint`: PASS - baseline refreshed; 13 deferred version nudges remain
+- Attempted lifecycle 2.11.0 / core-ktx 1.19.0 / androidx-hilt 1.4.0 - all require AGP 9.1+ and compileSdk 37; reverted
+
+### Work completed
+1. **play-services-location** 21.3.0 -> 21.4.0 (safe on AGP 8.13 / compileSdk 36).
+2. **kotlinx-coroutines** 1.10.2 -> 1.11.0 for both `coroutines-android` and `coroutines-play-services`.
+3. **P2-13**: dropped duplicate `coroutinesPlayServices` version key; both artifacts share `coroutines`.
+4. **Lint baseline** updated via `:app:updateLintBaseline` (removed location + coroutines baseline rows).
+
+### Not done
+- Instrument tests still need a device/emulator
+- Lifecycle / core-ktx / androidx-hilt / Compose BOM / AGP / Kotlin / Hilt mass bumps deferred until AGP 9 + compileSdk 37
