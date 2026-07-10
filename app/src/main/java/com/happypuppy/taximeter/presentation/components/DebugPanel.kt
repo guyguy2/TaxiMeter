@@ -20,7 +20,7 @@ import com.happypuppy.taximeter.domain.models.DebugTripState
 fun DebugPanel(
     debugConfig: DebugConfig,
     availableCities: List<CityPricing>,
-    currentCurrency: String,
+    distanceUnit: String,
     onToggleDebugMode: (Boolean) -> Unit,
     onCitySelected: (Int) -> Unit,
     onStateChanged: (DebugTripState) -> Unit,
@@ -140,7 +140,7 @@ fun DebugPanel(
                 // Speed Control (only when GOING)
                 if (debugConfig.manualState == DebugTripState.GOING) {
                     Text(
-                        text = "Speed (${if (currentCurrency.contains("$")) "mph" else "km/h"})",
+                        text = "Speed (${speedUnitLabel(distanceUnit)})",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -227,3 +227,11 @@ fun DebugPanel(
         }
     }
 }
+
+/**
+ * Maps city [distanceUnit] ("MILE" / "KM") to the speed label shown in the debug panel.
+ * Visibility is internal for unit tests.
+ */
+internal fun speedUnitLabel(distanceUnit: String): String =
+    if (distanceUnit.equals("MILE", ignoreCase = true)) "mph" else "km/h"
+

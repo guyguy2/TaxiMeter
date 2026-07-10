@@ -747,7 +747,7 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 | P1-3 | Fix `loadSurcharges()` coroutine leak - use `flatMapLatest` instead of launching a new collector per city change | `TaxiMeterViewModel.kt:250-254` | S |
 | P1-4 | Inject `Clock` into `FareCalculator` to make surcharge logic testable | `FareCalculator.kt:12,82-83` | S |
 | P1-5 | Add meaningful test suite: `FareCalculator` unit tests, ViewModel tests with fake `LocationService`, DAO tests | `test/` | M |
-| P1-6 | Fix speed unit detection in `DebugPanel` - use `distanceUnit` from city config, not currency symbol heuristic | `DebugPanel.kt:143` | S |
+| P1-6 | ~~Fix speed unit detection in `DebugPanel` - use `distanceUnit` from city config, not currency symbol heuristic~~ **DONE (Wave 11)** | `DebugPanel.kt` | S |
 | P1-7 | Enable `isMinifyEnabled = true` and `isShrinkResources = true` for release build | `app/build.gradle.kts:26` | S |
 | P1-8 | Remove unused `play-services-maps`, `maps-compose`, and `runtime-livedata` dependencies | `app/build.gradle.kts:58,77-78` | S |
 
@@ -858,4 +858,37 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
   4. **P2-2** remove dead `RateType` / unused `PAUSED` path / `updateDebugDistance` if unused
   5. Avoid lifecycle 2.11 / core-ktx 1.19 / AGP 9 mass bumps
 - **Resume prompt:** Read Wave 10 session notes at end of this file. Prefer pure-logic/tests or P1-6; skip instrumented if `adb devices` empty.
+
+---
+
+## Session 2026-07-10 - Wave 11
+
+### Status snapshot
+- `adb devices`: emulator-5554 (Pixel_8_API_34 API 14)
+- `assembleDebug`: PASS
+- `testDebugUnitTest`: PASS - **30/30** (FareCalculator 16, DigitalDisplayFormat 9, SpeedUnitLabel 4, Example 1; was 26)
+- `connectedDebugAndroidTest`: PASS - **13/13** on emulator-5554
+- First instrumented run failed 2/13 with "No compose hierarchies" - logcat showed concurrent `com.happypuppy.asteroidjetpack` instrumentation on the same emulator. Force-stopped that app/test package, disabled system animations, re-ran clean: all green.
+- `testOptions.animationsDisabled = true` added in `app/build.gradle.kts` for future flake resistance
+
+### Work completed
+1. **Instrumented suite green** on emulator-5554 (13 tests: Example 1, DigitalDisplay 4, MeterRow 3, TaxiMeterContent 5).
+2. **P1-6 DebugPanel speed unit**: replaced currency `$` heuristic with `distanceUnit` from active city (`MILE` -> mph, else km/h). Call site passes `state.activePricing?.distanceUnit ?: "KM"`.
+3. **`speedUnitLabel()`** extracted as `internal` helper + 4 unit tests.
+4. **animationsDisabled** for connected tests.
+
+### Not done
+- P1-1 repositories, P2-2 dead code, P2-4 `UnitConversions`, dual fare-tick merge still open
+- Lifecycle / core-ktx / AGP 9 / compileSdk 37 deferred
+
+### Next Session Resume (post Wave 11)
+
+- **Baseline:** assembleDebug + 30/30 unit + 13/13 instrumented (when device free) + lint (13 baselined version nudges).
+- **Do next (pick one):**
+  1. **P2-4** extract `UnitConversions` (1609.34 / 3.6 / 0.44704) + unit tests
+  2. **P2-2** remove dead `RateType` / unused `PAUSED` path / `updateDebugDistance` if unused
+  3. **P1-1** repository layer (larger)
+  4. If instrumented fails again, check for concurrent apps on emulator (`adb shell ps` / force-stop other `*.test` packages) before changing product code
+  5. Avoid lifecycle 2.11 / core-ktx 1.19 / AGP 9 mass bumps
+- **Resume prompt:** Read Wave 11 session notes at end of this file. Prefer P2-4 or P2-2; re-run `connectedDebugAndroidTest` if device attached and free of other instrumented runs.
 

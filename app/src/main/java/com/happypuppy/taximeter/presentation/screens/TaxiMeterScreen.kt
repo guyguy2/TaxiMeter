@@ -186,7 +186,7 @@ fun TaxiMeterContent(
         DebugPanel(
             debugConfig = state.debugConfig,
             availableCities = state.availableCities,
-            currentCurrency = state.currency,
+            distanceUnit = state.activePricing?.distanceUnit ?: "KM",
             onToggleDebugMode = actions.onToggleDebugMode,
             onCitySelected = actions.onDebugCitySelected,
             onStateChanged = actions.onDebugStateChanged,

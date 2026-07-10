@@ -47,6 +47,10 @@ android {
         abortOnError = true
         checkDependencies = true
     }
+    testOptions {
+        // Reduces Compose instrumented-test flakiness from system animations
+        animationsDisabled = true
+    }
 }
 
 dependencies {
