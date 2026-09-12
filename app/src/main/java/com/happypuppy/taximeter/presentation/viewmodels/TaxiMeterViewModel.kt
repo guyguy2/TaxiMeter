@@ -17,11 +17,14 @@ import com.happypuppy.taximeter.services.LocationService
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.utils.FareCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -43,18 +46,22 @@ class TaxiMeterViewModel @Inject constructor(
     private var lastLocation: Location? = null
     private var totalDistance: Double = 0.0
     private var tripJob: Job? = null
-    
+
+    /** City whose surcharges are currently collected; switching it cancels the previous collector. */
+    private val surchargeCityId = MutableStateFlow<Int?>(null)
+
     // Debug-related variables
     private var debugAutoIncrementJob: Job? = null
     private var debugTotalDistance: Double = 0.0
-    
+
     init {
         observeActiveCity()
+        observeSurcharges()
         observeLocationUpdates()
         loadAllCities()
         initializeDebugMode()
     }
-    
+
     private fun observeActiveCity() {
         viewModelScope.launch {
             cityPricingDao.getActiveCity().collect { city ->
@@ -63,9 +70,22 @@ class TaxiMeterViewModel @Inject constructor(
                     activePricing = city,
                     currency = city?.currency ?: "$"
                 )}
-                
-                city?.let { loadSurcharges(it.id) }
+
+                city?.let { surchargeCityId.value = it.id }
             }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeSurcharges() {
+        viewModelScope.launch {
+            surchargeCityId
+                .flatMapLatest { cityId ->
+                    cityId?.let { surchargeDao.getSurchargesForCity(it) } ?: flowOf(emptyList())
+                }
+                .collect { surcharges ->
+                    _uiState.update { it.copy(surcharges = surcharges) }
+                }
         }
     }
     
@@ -166,8 +186,10 @@ class TaxiMeterViewModel @Inject constructor(
             displayTotal = baseFare
         )}
         
-        locationService.startLocationUpdates()
-        
+        if (!locationService.startLocationUpdates()) {
+            Log.w("TaxiMeterViewModel", "Location permission missing; trip runs on elapsed time only")
+        }
+
         // Start periodic UI updates
         tripJob = viewModelScope.launch {
             while (isActive) {
@@ -243,14 +265,6 @@ class TaxiMeterViewModel @Inject constructor(
     fun selectCity(cityId: Int) {
         viewModelScope.launch {
             cityPricingDao.setActiveCity(cityId)
-        }
-    }
-    
-    private fun loadSurcharges(cityId: Int) {
-        viewModelScope.launch {
-            surchargeDao.getSurchargesForCity(cityId).collect { surcharges ->
-                _uiState.update { it.copy(surcharges = surcharges) }
-            }
         }
     }
     
@@ -379,7 +393,7 @@ class TaxiMeterViewModel @Inject constructor(
                 currency = city?.currency ?: "$"
             )
         }
-        city?.let { loadSurcharges(it.id) }
+        city?.let { surchargeCityId.value = it.id }
     }
     
     fun setDebugTripState(debugState: DebugTripState) {

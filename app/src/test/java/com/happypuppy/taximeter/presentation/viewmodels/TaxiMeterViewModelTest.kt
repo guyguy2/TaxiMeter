@@ -1,0 +1,209 @@
+package com.happypuppy.taximeter.presentation.viewmodels
+
+import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.fakes.FakeCityPricingDao
+import com.happypuppy.taximeter.fakes.FakeFusedLocationProviderClient
+import com.happypuppy.taximeter.fakes.FakeSurchargeDao
+import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.services.LocationService
+import com.happypuppy.taximeter.utils.FareCalculator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+/**
+ * Unit tests for [TaxiMeterViewModel] using in-memory DAO fakes and a no-op
+ * location client. [UnconfinedTestDispatcher] as Main makes every
+ * `viewModelScope.launch` and StateFlow emission run eagerly, so state can be
+ * asserted synchronously after each fake DB change.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class TaxiMeterViewModelTest {
+
+    private val cityDao = FakeCityPricingDao()
+    private val surchargeDao = FakeSurchargeDao()
+    private val tripDao = FakeTripHistoryDao()
+
+    /** Friday 2026-07-10 14:30 UTC, matching FareCalculatorTest. */
+    private val fixedClock: Clock =
+        Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)
+
+    private val newYork = city(id = 1, name = "New York City", isActive = true)
+    private val london = city(id = 2, name = "London", currency = "£", distanceUnit = "KM", isActive = false)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        cityDao.cities.value = listOf(newYork, london)
+        cityDao.activeCity.value = newYork
+        surchargeDao.flowFor(newYork.id).value = listOf(surcharge(id = 10, cityId = newYork.id, name = "NYC Fee"))
+        surchargeDao.flowFor(london.id).value = listOf(surcharge(id = 20, cityId = london.id, name = "London Fee"))
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun createViewModel(
+        locationService: LocationService = LocationService(FakeFusedLocationProviderClient.noOp())
+    ): TaxiMeterViewModel = TaxiMeterViewModel(
+        cityPricingDao = cityDao,
+        surchargeDao = surchargeDao,
+        tripHistoryDao = tripDao,
+        locationService = locationService,
+        fareCalculator = FareCalculator(fixedClock)
+    )
+
+    @Test
+    fun `initial state mirrors active city and its surcharges`() {
+        val viewModel = createViewModel()
+        val state = viewModel.uiState.value
+
+        assertEquals(newYork, state.activePricing)
+        assertEquals("$", state.currency)
+        assertEquals(listOf("NYC Fee"), state.surcharges.map { it.name })
+        assertEquals(2, state.availableCities.size)
+    }
+
+    @Test
+    fun `switching active city replaces surcharges with the new city's`() {
+        val viewModel = createViewModel()
+
+        cityDao.activeCity.value = london
+
+        val state = viewModel.uiState.value
+        assertEquals(london, state.activePricing)
+        assertEquals("£", state.currency)
+        assertEquals(listOf("London Fee"), state.surcharges.map { it.name })
+    }
+
+    @Test
+    fun `surcharge updates from a previously active city are ignored after switching`() {
+        // Regression for P1-3: each city change used to launch a new collector without
+        // cancelling the old one, so a late emission from the old city's query would
+        // overwrite the surcharges shown for the current city.
+        val viewModel = createViewModel()
+        cityDao.activeCity.value = london
+
+        surchargeDao.flowFor(newYork.id).value =
+            listOf(surcharge(id = 11, cityId = newYork.id, name = "Stale NYC Fee"))
+
+        assertEquals(listOf("London Fee"), viewModel.uiState.value.surcharges.map { it.name })
+    }
+
+    @Test
+    fun `surcharge changes for the current city are reflected live`() {
+        val viewModel = createViewModel()
+
+        surchargeDao.flowFor(newYork.id).value = listOf(
+            surcharge(id = 10, cityId = newYork.id, name = "NYC Fee"),
+            surcharge(id = 12, cityId = newYork.id, name = "Night", value = 1.0)
+        )
+
+        assertEquals(listOf("NYC Fee", "Night"), viewModel.uiState.value.surcharges.map { it.name })
+    }
+
+    @Test
+    fun `debug city override switches the surcharge source without touching the DB`() {
+        val viewModel = createViewModel()
+
+        viewModel.setDebugCity(london.id)
+
+        assertEquals(london, viewModel.uiState.value.activePricing)
+        assertEquals(listOf("London Fee"), viewModel.uiState.value.surcharges.map { it.name })
+        // Debug override is presentation-only; the persisted active city is unchanged.
+        assertEquals(newYork, cityDao.activeCity.value)
+    }
+
+    @Test
+    fun `startTrip without location permission still runs the meter and stopTrip saves the trip`() {
+        // Regression for P0-2: SecurityException from the location client must not
+        // propagate out of startTrip.
+        val viewModel = createViewModel(
+            locationService = LocationService(FakeFusedLocationProviderClient.withoutPermission())
+        )
+
+        viewModel.startTrip()
+
+        val running = viewModel.uiState.value
+        assertTrue(running.isRunning)
+        assertTrue(running.isHired)
+        assertEquals(TripStatus.IN_PROGRESS, running.tripStatus)
+        assertEquals(newYork.baseFare, running.displayTotal, 0.001)
+
+        viewModel.stopTrip()
+
+        val stopped = viewModel.uiState.value
+        assertEquals(TripStatus.COMPLETED, stopped.tripStatus)
+        assertEquals(1, tripDao.trips.value.size)
+        assertEquals(newYork.id, tripDao.trips.value.single().cityId)
+    }
+
+    @Test
+    fun `resetTrip clears fare and status back to idle`() {
+        val viewModel = createViewModel()
+        viewModel.startTrip()
+        viewModel.stopTrip()
+
+        viewModel.resetTrip()
+
+        val state = viewModel.uiState.value
+        assertEquals(TripStatus.IDLE, state.tripStatus)
+        assertEquals(0.0, state.displayTotal, 0.001)
+        assertEquals(0L, state.duration)
+        assertEquals(1, state.currentRateNumber)
+    }
+
+    private fun city(
+        id: Int,
+        name: String,
+        currency: String = "$",
+        distanceUnit: String = "MILE",
+        isActive: Boolean
+    ): CityPricing = CityPricing(
+        id = id,
+        cityName = name,
+        countryCode = "US",
+        isActive = isActive,
+        currency = currency,
+        baseFare = 3.30,
+        perMileRate = 2.50,
+        perKmRate = 1.55,
+        perMinuteWait = 0.70,
+        minimumFare = 3.30,
+        distanceUnit = distanceUnit,
+        speedThreshold = 12.0,
+        createdAt = 0L,
+        updatedAt = 0L
+    )
+
+    private fun surcharge(
+        id: Int,
+        cityId: Int,
+        name: String,
+        value: Double = 2.0
+    ): Surcharge = Surcharge(
+        id = id,
+        cityId = cityId,
+        name = name,
+        type = "FIXED",
+        value = value,
+        startTime = null,
+        endTime = null,
+        daysOfWeek = null,
+        isActive = true
+    )
+}
