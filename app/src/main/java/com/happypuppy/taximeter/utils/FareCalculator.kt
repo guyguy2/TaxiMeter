@@ -84,6 +84,7 @@ class FareCalculator @Inject constructor(
     /**
      * Filters surcharges by active flag, optional time window, and optional days of week.
      * Time windows use exclusive bounds ([start], [end]) matching [LocalTime.isAfter]/[isBefore].
+     * Windows whose start is not before their end (e.g. 22:00-05:00) cross midnight.
      * Day numbers follow ISO-8601 (Monday = 1 ... Sunday = 7).
      */
     internal fun getApplicableSurcharges(surcharges: List<Surcharge>): List<Surcharge> {
@@ -97,7 +98,7 @@ class FareCalculator @Inject constructor(
             if (surcharge.startTime != null && surcharge.endTime != null) {
                 val start = LocalTime.parse(surcharge.startTime)
                 val end = LocalTime.parse(surcharge.endTime)
-                applicable = applicable && currentTime.isAfter(start) && currentTime.isBefore(end)
+                applicable = applicable && isWithinWindow(currentTime, start, end)
             }
 
             // Check day-based surcharges
@@ -107,6 +108,15 @@ class FareCalculator @Inject constructor(
             }
 
             applicable
+        }
+    }
+
+    private fun isWithinWindow(now: LocalTime, start: LocalTime, end: LocalTime): Boolean {
+        return if (start.isBefore(end)) {
+            now.isAfter(start) && now.isBefore(end)
+        } else {
+            // Overnight window: after start (before midnight) or before end (after midnight)
+            now.isAfter(start) || now.isBefore(end)
         }
     }
 }

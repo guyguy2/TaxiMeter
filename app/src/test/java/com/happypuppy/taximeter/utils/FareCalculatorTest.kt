@@ -350,6 +350,56 @@ class FareCalculatorTest {
     }
 
     @Test
+    fun `overnight window surcharge applies before midnight after start`() {
+        // 23:00 is inside 22:00-05:00 (window crosses midnight)
+        val calc = calculatorAt(LocalDateTime.of(2026, 7, 10, 23, 0))
+        val night = surcharge(name = "Night", value = 1.00, startTime = "22:00", endTime = "05:00")
+
+        assertEquals(1, calc.getApplicableSurcharges(listOf(night)).size)
+    }
+
+    @Test
+    fun `overnight window surcharge applies after midnight before end`() {
+        // 02:00 is inside 22:00-05:00 (window crosses midnight)
+        val calc = calculatorAt(LocalDateTime.of(2026, 7, 11, 2, 0))
+        val night = surcharge(name = "Night", value = 1.00, startTime = "22:00", endTime = "05:00")
+
+        assertEquals(1, calc.getApplicableSurcharges(listOf(night)).size)
+    }
+
+    @Test
+    fun `overnight window surcharge is skipped at exact end boundary exclusive`() {
+        // isBefore(end) is false when equal to end
+        val calc = calculatorAt(LocalDateTime.of(2026, 7, 11, 5, 0))
+        val night = surcharge(name = "Night", value = 1.00, startTime = "22:00", endTime = "05:00")
+
+        assertTrue(calc.getApplicableSurcharges(listOf(night)).isEmpty())
+    }
+
+    @Test
+    fun `seeded NYC night surcharge applies in the evening`() {
+        // Mirrors TaxiMeterDatabase seed: 20:00-06:00 every day. Regression for P0-1.
+        val calc = calculatorAt(LocalDateTime.of(2026, 7, 10, 21, 30))
+        val night = surcharge(
+            name = "Night Surcharge",
+            value = 1.00,
+            startTime = "20:00",
+            endTime = "06:00",
+            daysOfWeek = "1,2,3,4,5,6,7"
+        )
+
+        val breakdown = calc.calculateFare(
+            pricing = pricing(),
+            distanceInMeters = 0.0,
+            durationInSeconds = 0L,
+            currentSpeed = 20f,
+            surcharges = listOf(night)
+        )
+
+        assertEquals(1.00, breakdown.surcharges, 0.001)
+    }
+
+    @Test
     fun `systemDefaultZone clock is constructible for production path smoke`() {
         // Ensures the production default clock wiring remains a valid constructor arg.
         val live = FareCalculator(Clock.systemDefaultZone())
