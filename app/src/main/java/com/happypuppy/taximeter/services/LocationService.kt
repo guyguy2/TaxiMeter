@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.services
 
 import android.location.Location
 import android.os.Looper
+import android.util.Log
 import com.google.android.gms.location.*
 import com.happypuppy.taximeter.domain.models.DebugLocationData
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,19 +33,28 @@ class LocationService @Inject constructor(
         }
     }
     
-    @Suppress("MissingPermission")
-    fun startLocationUpdates() {
+    /**
+     * Requests GPS updates. Returns false (instead of crashing the app with a
+     * SecurityException) when the runtime location permission has not been granted.
+     */
+    fun startLocationUpdates(): Boolean {
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
             .setWaitForAccurateLocation(false)
             .setMinUpdateIntervalMillis(500)
             .setMaxUpdateDelayMillis(2000)
             .build()
-        
-        fusedLocationClient.requestLocationUpdates(
-            locationRequest,
-            locationCallback,
-            Looper.getMainLooper()
-        )
+
+        return try {
+            fusedLocationClient.requestLocationUpdates(
+                locationRequest,
+                locationCallback,
+                Looper.getMainLooper()
+            )
+            true
+        } catch (e: SecurityException) {
+            Log.w("LocationService", "Location permission not granted; GPS updates unavailable", e)
+            false
+        }
     }
     
     fun stopLocationUpdates() {
