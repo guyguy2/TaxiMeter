@@ -16,7 +16,6 @@ data class TaxiMeterUiState(
     val duration: Long = 0L,
     val currentSpeed: Float = 0f,
     val currency: String = "$",
-    val currentRateType: RateType = RateType.BASE,
     val debugConfig: DebugConfig = DebugConfig(),
     val availableCities: List<CityPricing> = emptyList(), // For debug city selection
     // Digital meter display fields
@@ -28,9 +27,5 @@ data class TaxiMeterUiState(
 )
 
 enum class TripStatus {
-    IDLE, IN_PROGRESS, COMPLETED, PAUSED
-}
-
-enum class RateType {
-    BASE, DISTANCE, WAITING
+    IDLE, IN_PROGRESS, COMPLETED
 }

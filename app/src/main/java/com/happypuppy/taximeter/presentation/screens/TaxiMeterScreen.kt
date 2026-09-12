@@ -364,7 +364,6 @@ private fun MeterControlButton(
         TripStatus.IDLE -> Triple("PRESS TO START", MeterButtonTeal, onStart)
         TripStatus.IN_PROGRESS -> Triple("PRESS TO STOP", Color(0xFFFF6347), onStop)
         TripStatus.COMPLETED -> Triple("PRESS TO RESET", MeterButtonTeal, onReset)
-        TripStatus.PAUSED -> Triple("PRESS TO RESET", MeterLabelGray, onReset)
     }
 
     Button(

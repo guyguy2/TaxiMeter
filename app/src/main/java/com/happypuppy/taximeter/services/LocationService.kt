@@ -88,15 +88,6 @@ class LocationService @Inject constructor(
         }
     }
     
-    fun updateDebugDistance(additionalDistance: Double) {
-        if (isDebugModeEnabled) {
-            val currentData = _debugLocationData.value
-            _debugLocationData.value = currentData.copy(
-                distance = currentData.distance + additionalDistance
-            )
-        }
-    }
-    
     fun getCurrentLocationData(): DebugLocationData {
         return _debugLocationData.value
     }
