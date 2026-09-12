@@ -734,8 +734,8 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 
 | # | Issue | File(s) | Effort |
 |---|-------|---------|--------|
-| P0-1 | Night surcharge midnight-crossing logic always evaluates to false, disabling all night/overnight surcharges | `FareCalculator.kt:92` | S |
-| P0-2 | No runtime location permission check before calling `startLocationUpdates()` - crashes with `SecurityException` if permission not granted | `TaxiMeterViewModel.kt:169`, `LocationService.kt:36` | S |
+| P0-1 | ~~Night surcharge midnight-crossing logic always evaluates to false, disabling all night/overnight surcharges~~ **DONE (Wave 12, `2114850`)** | `FareCalculator.kt` | S |
+| P0-2 | ~~No runtime location permission check before calling `startLocationUpdates()` - crashes with `SecurityException` if permission not granted~~ **DONE (Wave 12, `7f049f4`)** - MainActivity requests permission, LocationService returns false instead of throwing | `MainActivity.kt`, `LocationService.kt` | S |
 | P0-3 | `fallbackToDestructiveMigration()` silently destroys all trip history on schema upgrades; Room is already on version 2 | `DatabaseModule.kt:29`, `TaxiMeterDatabase.kt:17` | M |
 
 ### P1 - High-value improvements (next sprint)
@@ -744,9 +744,9 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 |---|-------|---------|--------|
 | P1-1 | Introduce repository layer to decouple ViewModel from DAOs; eliminate duplicated city seed logic | `TaxiMeterViewModel.kt`, `DatabaseModule.kt` | M |
 | P1-2 | Replace `String` fields `distanceUnit` and `type` with enums; eliminate all string-comparison `when` branches | `CityPricing.kt:19`, `Surcharge.kt:23`, `FareCalculator.kt:24,33,62` | S |
-| P1-3 | Fix `loadSurcharges()` coroutine leak - use `flatMapLatest` instead of launching a new collector per city change | `TaxiMeterViewModel.kt:250-254` | S |
+| P1-3 | ~~Fix `loadSurcharges()` coroutine leak - use `flatMapLatest` instead of launching a new collector per city change~~ **DONE (Wave 12, `e1edf62`)** | `TaxiMeterViewModel.kt` | S |
 | P1-4 | Inject `Clock` into `FareCalculator` to make surcharge logic testable | `FareCalculator.kt:12,82-83` | S |
-| P1-5 | Add meaningful test suite: `FareCalculator` unit tests, ViewModel tests with fake `LocationService`, DAO tests | `test/` | M |
+| P1-5 | Add meaningful test suite: `FareCalculator` unit tests, ViewModel tests with fake `LocationService`, DAO tests - **PARTIAL (Wave 12, `7323522`/`e1edf62`)**: FareCalculator 21, ViewModel 7, LocationService 2; Room DAO tests still open | `test/` | M |
 | P1-6 | ~~Fix speed unit detection in `DebugPanel` - use `distanceUnit` from city config, not currency symbol heuristic~~ **DONE (Wave 11)** | `DebugPanel.kt` | S |
 | P1-7 | Enable `isMinifyEnabled = true` and `isShrinkResources = true` for release build | `app/build.gradle.kts:26` | S |
 | P1-8 | Remove unused `play-services-maps`, `maps-compose`, and `runtime-livedata` dependencies | `app/build.gradle.kts:58,77-78` | S |
@@ -756,7 +756,7 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 | # | Issue | File(s) | Effort |
 |---|-------|---------|--------|
 | P2-1 | Add `contentDescription` to all interactive and fare-display composables for TalkBack | Multiple screen files | S |
-| P2-2 | Remove dead code: `RateType` enum, `TripStatus.PAUSED`, `updateDebugDistance()` in `LocationService` | Multiple files | S |
+| P2-2 | ~~Remove dead code: `RateType` enum, `TripStatus.PAUSED`, `updateDebugDistance()` in `LocationService`~~ **DONE (Wave 12, `e5b9592`)** | Multiple files | S |
 | P2-3 | Remove duplicate `selectedCity`/`activePricing` fields in `TaxiMeterUiState` | `TaxiMeterUiState.kt:8-9` | S |
 | P2-4 | Extract magic number constants (`1609.34`, `3.6`, `0.44704`) to a shared `UnitConversions` object | `FareCalculator.kt`, `TaxiMeterScreen.kt`, `TaxiMeterViewModel.kt` | S |
 | P2-5 | Add `@Immutable` annotation to `TaxiMeterUiState` (or use `kotlinx.collections.immutable`) to help Compose stability | `TaxiMeterUiState.kt` | S |
@@ -768,7 +768,7 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
 | P2-11 | Replace `DebugTripState.values()` with `DebugTripState.entries` | `DebugPanel.kt:130` | S |
 | P2-12 | Remove unused template colors from `colors.xml` | `res/values/colors.xml` | S |
 | P2-13 | Consolidate duplicate `coroutines`/`coroutinesPlayServices` version refs in version catalog | `libs.versions.toml:10-11` | S |
-| P2-14 | Add `turbine`, `kotlinx-coroutines-test`, and `mockk` to `libs.versions.toml` as `testImplementation` deps | `libs.versions.toml` | S |
+| P2-14 | Add `turbine`, `kotlinx-coroutines-test`, and `mockk` to `libs.versions.toml` as `testImplementation` deps - **PARTIAL (Wave 12, `7323522`)**: `kotlinx-coroutines-test` added; turbine/mockk not needed yet (hand-written fakes) | `libs.versions.toml` | S |
 | P2-15 | Add `remember(digitCount, decimalPlaces)` to `buildBackgroundPattern` call in `DigitalDisplay` | `DigitalDisplay.kt:44` | S |
 | P2-16 | Merge dual fare-calculation triggers (timer + location) into a single tick source | `TaxiMeterViewModel.kt:97,115,178` | M |
 | P2-17 | Verify KSP version `2.3.3` is compatible with Kotlin `2.2.21`; pin to a validated pair | `libs.versions.toml:2,22` | S |
@@ -892,3 +892,39 @@ model it belongs in `domain/models/` alongside `TaxiMeterUiState` and `DebugConf
   5. Avoid lifecycle 2.11 / core-ktx 1.19 / AGP 9 mass bumps
 - **Resume prompt:** Read Wave 11 session notes at end of this file. Prefer P2-4 or P2-2; re-run `connectedDebugAndroidTest` if device attached and free of other instrumented runs.
 
+
+---
+
+## Session 2026-09-12 - Wave 12
+
+### Status snapshot
+- Baseline (before changes): `assembleDebug` PASS; `testDebugUnitTest` PASS 30/30; `lintDebug` FAIL on 9 upstream version-nudge checks only (time drift since the July baseline, no code issues); working tree clean at `eb0c96c`
+- Final: `assembleDebug` PASS; `testDebugUnitTest` PASS **44/44** (FareCalculator 21, DigitalDisplayFormat 9, TaxiMeterViewModel 7, SpeedUnitLabel 4, LocationService 2, Example 1); `lintDebug` PASS with 17 baselined version nudges
+- `connectedDebugAndroidTest`: not run (device is shared with other agents; no UI changes this wave beyond removing an unreachable `PAUSED` button branch)
+
+### Work completed
+1. **P0-1** (`2114850`): overnight surcharge windows (start > end, e.g. seeded NYC 20:00-06:00) now match after start OR before end. Previously always false. 4 new tests.
+2. **Malformed time guard** (`43ec501`): unparseable `startTime`/`endTime` rows are skipped instead of throwing `DateTimeParseException` out of `calculateFare`. 1 new test.
+3. **P2-2** (`e5b9592`): removed `RateType`/`currentRateType`, `TripStatus.PAUSED`, `LocationService.updateDebugDistance`.
+4. **Test infra** (`7323522`): `kotlinx-coroutines-test`, `unitTests.isReturnDefaultValues = true`, StateFlow-backed fakes for the 3 DAOs, Proxy-based `FusedLocationProviderClient` fake (`app/src/test/.../fakes/`).
+5. **P0-2** (`7f049f4`): `MainActivity` requests FINE/COARSE location on first launch; `LocationService.startLocationUpdates(): Boolean` catches `SecurityException`; `@Suppress("MissingPermission")` dropped (lint accepts the catch). 2 new tests.
+6. **P1-3** (`e1edf62`): `surchargeCityId` StateFlow + `flatMapLatest` replaces per-city-change `launch { collect }`; debug city override reuses the same path. 7 ViewModel tests, including the stale-emission regression (verified red on the old code).
+7. **Lint baseline** (`43849e2`): refreshed via `:app:updateLintBaseline`; all 17 entries are version nudges (AGP/Gradle/Kotlin/Compose BOM/Room/navigation/core-ktx/lifecycle/OldTargetApi).
+
+### New findings (not fixed)
+- **Fare is not monotonic across the speed threshold.** `FareCalculator.calculateFare` picks EITHER total waiting time OR total distance based on the *current* speed sample, so the displayed TOTAL can drop when the cab speeds up (loses accumulated waiting fare) or jump when it slows down. Real meters accumulate both components per tick. Fixing this changes product behavior and the FareCalculator contract; needs a decision (see P2-16 dual-tick merge, which is a prerequisite).
+- Permission denial has no user-visible state: the meter runs on elapsed time only and logs a warning. A `locationUnavailable` flag in `TaxiMeterUiState` plus a banner would close the loop.
+- `TaxiMeterViewModel.prepopulateCities()` still seeds 4 cities while `TaxiMeterDatabase` seeds 5 (Chicago) - pre-existing, tracked under P1-1.
+- Available single-lib chips seen by lint: Room 2.8.5, AGP 8.13.2, Gradle 8.14.5, navigation-compose 2.10.1 (check AGP compatibility first). core-ktx 1.19 / lifecycle 2.11 still need AGP 9.1 + compileSdk 37 (Wave 9 note).
+
+### Next Session Resume (post Wave 12)
+
+- **Baseline:** assembleDebug + 44/44 unit + lint (17 baselined version nudges). Instrumented suite is 13 tests; run only if the shared device is free.
+- **Do next (pick one):**
+  1. **P2-4** extract `UnitConversions` (1609.34 / 3.6 / 0.44704) + unit tests - small, pinned by prior waves
+  2. **Permission UX**: surface `startLocationUpdates() == false` in `TaxiMeterUiState` and show a banner; ViewModel test infra now exists in `app/src/test/.../fakes/`
+  3. **P1-1** repository layer, folding the duplicate city seed into one place
+  4. **Fare monotonicity** (new finding above) - ask the user before changing `calculateFare` semantics
+  5. Single-lib chips: Room 2.8.5 is safe; verify navigation 2.10.1 against AGP 8.13 before bumping
+  6. Avoid lifecycle 2.11 / core-ktx 1.19 / AGP 9 mass bumps
+- **Resume prompt:** Read Wave 12 session notes at end of this file. Prefer P2-4 or the permission-UX item; use `FakeCityPricingDao`/`FakeSurchargeDao`/`FakeFusedLocationProviderClient` for any new ViewModel test.
