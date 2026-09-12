@@ -400,6 +400,23 @@ class FareCalculatorTest {
     }
 
     @Test
+    fun `surcharge with malformed time window is skipped instead of throwing`() {
+        val broken = surcharge(name = "Broken", value = 9.99, startTime = "25:99", endTime = "06:00")
+        val valid = surcharge(name = "Flat", value = 1.00)
+
+        val breakdown = calculator.calculateFare(
+            pricing = pricing(),
+            distanceInMeters = 0.0,
+            durationInSeconds = 0L,
+            currentSpeed = 20f,
+            surcharges = listOf(broken, valid)
+        )
+
+        // Only the well-formed surcharge is applied; the malformed one is dropped.
+        assertEquals(1.00, breakdown.surcharges, 0.001)
+    }
+
+    @Test
     fun `systemDefaultZone clock is constructible for production path smoke`() {
         // Ensures the production default clock wiring remains a valid constructor arg.
         val live = FareCalculator(Clock.systemDefaultZone())

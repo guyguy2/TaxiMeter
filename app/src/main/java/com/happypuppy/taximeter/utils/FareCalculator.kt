@@ -5,6 +5,7 @@ import com.happypuppy.taximeter.data.database.entities.Surcharge
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
@@ -96,9 +97,7 @@ class FareCalculator @Inject constructor(
 
             // Check time-based surcharges
             if (surcharge.startTime != null && surcharge.endTime != null) {
-                val start = LocalTime.parse(surcharge.startTime)
-                val end = LocalTime.parse(surcharge.endTime)
-                applicable = applicable && isWithinWindow(currentTime, start, end)
+                applicable = applicable && isWithinWindow(currentTime, surcharge.startTime, surcharge.endTime)
             }
 
             // Check day-based surcharges
@@ -111,7 +110,19 @@ class FareCalculator @Inject constructor(
         }
     }
 
-    private fun isWithinWindow(now: LocalTime, start: LocalTime, end: LocalTime): Boolean {
+    /**
+     * Returns false for unparseable HH:mm strings so one bad row cannot abort
+     * fare calculation for the whole trip.
+     */
+    private fun isWithinWindow(now: LocalTime, startText: String, endText: String): Boolean {
+        val start: LocalTime
+        val end: LocalTime
+        try {
+            start = LocalTime.parse(startText)
+            end = LocalTime.parse(endText)
+        } catch (e: DateTimeParseException) {
+            return false
+        }
         return if (start.isBefore(end)) {
             now.isAfter(start) && now.isBefore(end)
         } else {
