@@ -50,6 +50,8 @@ android {
     testOptions {
         // Reduces Compose instrumented-test flakiness from system animations
         animationsDisabled = true
+        // Lets ViewModel unit tests run past android.util.Log / Looper calls on the JVM
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -89,6 +91,7 @@ dependencies {
     
     // Testing dependencies
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
