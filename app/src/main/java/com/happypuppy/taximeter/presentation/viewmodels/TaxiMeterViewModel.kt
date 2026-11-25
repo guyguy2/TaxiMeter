@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.max
 
 @HiltViewModel
 class TaxiMeterViewModel @Inject constructor(
@@ -56,6 +57,8 @@ class TaxiMeterViewModel @Inject constructor(
     // Debug-related variables
     private var debugAutoIncrementJob: Job? = null
     private var debugTotalDistance: Double = 0.0
+    /** Debug counter reading already folded into [totalDistance]; rebased whenever the debug source (re)starts. */
+    private var lastDebugDistance: Double = 0.0
 
     init {
         observeActiveCity()
@@ -100,6 +103,7 @@ class TaxiMeterViewModel @Inject constructor(
         }
     }
     
+    /** Stores position, distance and speed only; the once-per-second trip tick owns fare recalculation. */
     private fun updateTripMetrics(newLocation: Location) {
         if (!_uiState.value.isRunning) return
         
@@ -108,16 +112,19 @@ class TaxiMeterViewModel @Inject constructor(
         if (debugConfig.isDebugOverrideEnabled && locationService.isInDebugMode()) {
             // Use debug mode data
             val debugData = locationService.getCurrentLocationData()
+
+            // The debug counter is absolute and can be reset, so fold only its forward movement
+            // into the trip distance. The fare, the display and the saved trip then share one value.
+            totalDistance += max(0.0, debugData.distance - lastDebugDistance)
+            lastDebugDistance = debugData.distance
             
             _uiState.update { state ->
                 state.copy(
-                    distance = debugData.distance,
+                    distance = totalDistance,
                     duration = System.currentTimeMillis() - tripStartTime,
                     currentSpeed = debugData.speed
                 )
             }
-            
-            calculateCurrentFare()
         } else {
             // Use real GPS data (original behavior)
             lastLocation?.let { last ->
@@ -134,8 +141,6 @@ class TaxiMeterViewModel @Inject constructor(
                         currentSpeed = newLocation.speed
                     )
                 }
-                
-                calculateCurrentFare()
             }
             
             lastLocation = newLocation
@@ -178,6 +183,7 @@ class TaxiMeterViewModel @Inject constructor(
     fun startTrip() {
         tripStartTime = System.currentTimeMillis()
         totalDistance = 0.0
+        lastDebugDistance = debugTotalDistance
         fareState = FareState()
         lastLocation = null
 
@@ -384,7 +390,9 @@ class TaxiMeterViewModel @Inject constructor(
         }
         locationService.enableDebugMode(enabled)
         
-        if (!enabled) {
+        if (enabled) {
+            lastDebugDistance = debugTotalDistance
+        } else {
             // Reset debug state when disabling
             debugAutoIncrementJob?.cancel()
             debugTotalDistance = 0.0
