@@ -1,8 +1,7 @@
 package com.happypuppy.taximeter.services
 
 import android.location.Location
-import com.happypuppy.taximeter.domain.models.DebugLocationData
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Source of device location updates. The ViewModel depends on this interface so the
@@ -10,7 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
  * touching trip logic.
  */
 interface LocationProvider {
-    val locationUpdates: StateFlow<Location?>
+    /** Fixes in arrival order; the element type is the only place `Location` appears. */
+    val locationUpdates: Flow<Location>
 
     /** Returns false when the runtime location permission has not been granted. */
     fun startLocationUpdates(): Boolean
@@ -19,12 +19,4 @@ interface LocationProvider {
 
     /** Distance in meters between two coordinates. */
     fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float
-
-    fun enableDebugMode(enabled: Boolean)
-
-    fun setDebugLocationData(speed: Float, distance: Double)
-
-    fun getCurrentLocationData(): DebugLocationData
-
-    fun isInDebugMode(): Boolean
 }

@@ -13,6 +13,7 @@ import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.domain.models.DebugConfig
 import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.services.DebugLocationController
 import com.happypuppy.taximeter.services.LocationProvider
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.utils.FareCalculator
@@ -39,6 +40,7 @@ class TaxiMeterViewModel @Inject constructor(
     private val surchargeDao: SurchargeDao,
     private val tripHistoryDao: TripHistoryDao,
     private val locationProvider: LocationProvider,
+    private val debugLocation: DebugLocationController,
     private val fareCalculator: FareCalculator
 ) : ViewModel() {
     
@@ -98,7 +100,7 @@ class TaxiMeterViewModel @Inject constructor(
     private fun observeLocationUpdates() {
         viewModelScope.launch {
             locationProvider.locationUpdates.collect { location ->
-                location?.let { updateTripMetrics(it) }
+                updateTripMetrics(location)
             }
         }
     }
@@ -109,9 +111,9 @@ class TaxiMeterViewModel @Inject constructor(
         
         val debugConfig = _uiState.value.debugConfig
         
-        if (debugConfig.isDebugOverrideEnabled && locationProvider.isInDebugMode()) {
+        if (debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) {
             // Use debug mode data
-            val debugData = locationProvider.getCurrentLocationData()
+            val debugData = debugLocation.getCurrentLocationData()
 
             // The debug counter is absolute and can be reset, so fold only its forward movement
             // into the trip distance. The fare, the display and the saved trip then share one value.
@@ -395,7 +397,7 @@ class TaxiMeterViewModel @Inject constructor(
                 debugConfig = state.debugConfig.copy(isDebugOverrideEnabled = enabled)
             )
         }
-        locationProvider.enableDebugMode(enabled)
+        debugLocation.enableDebugMode(enabled)
         
         if (enabled) {
             lastDebugDistance = debugTotalDistance
@@ -464,7 +466,7 @@ class TaxiMeterViewModel @Inject constructor(
                 else -> UnitConversions.kmhToMs(speed.toDouble()).toFloat() // km/h to m/s
             }
             
-            locationProvider.setDebugLocationData(speedInMs, distance)
+            debugLocation.setDebugLocationData(speedInMs, distance)
             debugTotalDistance = distance
         }
     }
