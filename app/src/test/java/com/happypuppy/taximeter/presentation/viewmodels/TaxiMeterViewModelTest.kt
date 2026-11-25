@@ -8,6 +8,7 @@ import com.happypuppy.taximeter.fakes.FakeCityPricingDao
 import com.happypuppy.taximeter.fakes.FakeFusedLocationProviderClient
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.services.LocationProvider
 import com.happypuppy.taximeter.services.LocationService
 import com.happypuppy.taximeter.utils.FareCalculator
 import kotlinx.coroutines.Dispatchers
@@ -62,12 +63,12 @@ class TaxiMeterViewModelTest {
     }
 
     private fun createViewModel(
-        locationService: LocationService = LocationService(FakeFusedLocationProviderClient.noOp())
+        locationProvider: LocationProvider = LocationService(FakeFusedLocationProviderClient.noOp())
     ): TaxiMeterViewModel = TaxiMeterViewModel(
         cityPricingDao = cityDao,
         surchargeDao = surchargeDao,
         tripHistoryDao = tripDao,
-        locationService = locationService,
+        locationProvider = locationProvider,
         fareCalculator = FareCalculator(fixedClock)
     )
 
@@ -143,7 +144,7 @@ class TaxiMeterViewModelTest {
         // Regression for P0-2: SecurityException from the location client must not
         // propagate out of startTrip.
         val viewModel = createViewModel(
-            locationService = LocationService(FakeFusedLocationProviderClient.withoutPermission())
+            locationProvider = LocationService(FakeFusedLocationProviderClient.withoutPermission())
         )
 
         viewModel.startTrip()

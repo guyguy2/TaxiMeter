@@ -13,9 +13,9 @@ import javax.inject.Singleton
 @Singleton
 class LocationService @Inject constructor(
     private val fusedLocationClient: FusedLocationProviderClient
-) {
+) : LocationProvider {
     private val _locationUpdates = MutableStateFlow<Location?>(null)
-    val locationUpdates: StateFlow<Location?> = _locationUpdates
+    override val locationUpdates: StateFlow<Location?> = _locationUpdates
     
     private val _debugLocationData = MutableStateFlow(DebugLocationData())
     val debugLocationData: StateFlow<DebugLocationData> = _debugLocationData
@@ -37,7 +37,7 @@ class LocationService @Inject constructor(
      * Requests GPS updates. Returns false (instead of crashing the app with a
      * SecurityException) when the runtime location permission has not been granted.
      */
-    fun startLocationUpdates(): Boolean {
+    override fun startLocationUpdates(): Boolean {
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
             .setWaitForAccurateLocation(false)
             .setMinUpdateIntervalMillis(500)
@@ -57,18 +57,18 @@ class LocationService @Inject constructor(
         }
     }
     
-    fun stopLocationUpdates() {
+    override fun stopLocationUpdates() {
         fusedLocationClient.removeLocationUpdates(locationCallback)
     }
     
-    fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
+    override fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
         val results = FloatArray(1)
         Location.distanceBetween(lat1, lon1, lat2, lon2, results)
         return results[0] // Distance in meters
     }
     
     // Debug mode methods
-    fun enableDebugMode(enabled: Boolean) {
+    override fun enableDebugMode(enabled: Boolean) {
         isDebugModeEnabled = enabled
         if (enabled) {
             // Stop real GPS updates when debug mode is enabled
@@ -76,7 +76,7 @@ class LocationService @Inject constructor(
         }
     }
     
-    fun setDebugLocationData(speed: Float, distance: Double) {
+    override fun setDebugLocationData(speed: Float, distance: Double) {
         if (isDebugModeEnabled) {
             val debugData = DebugLocationData(
                 speed = speed,
@@ -98,9 +98,9 @@ class LocationService @Inject constructor(
         }
     }
     
-    fun getCurrentLocationData(): DebugLocationData {
+    override fun getCurrentLocationData(): DebugLocationData {
         return _debugLocationData.value
     }
     
-    fun isInDebugMode(): Boolean = isDebugModeEnabled
+    override fun isInDebugMode(): Boolean = isDebugModeEnabled
 }
