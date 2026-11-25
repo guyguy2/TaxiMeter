@@ -104,3 +104,7 @@ The app requires Google Maps API key configuration:
 ## Product Requirements
 
 See `taxi-meter-prd.md` for detailed product requirements including fare calculation algorithms, database schema specifications, and implementation guidelines.
+
+## Plan and Status
+
+See `PLAN.md` for the release plan, wave status, and session log. It is the single source for planning and progress; where it conflicts with the PRD, the plan wins.

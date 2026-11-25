@@ -1,0 +1,284 @@
+# TaxiMeter - Plan to Play Store Release
+
+Single source for planning, status and session notes. Written 2026-11-25.
+
+This file replaces `IMPROVEMENTS.md`, `specs/digital-taxi-meter-ui.md` and `digital_taxi_display.md` (the last was a byte-identical copy of the first 213 lines of the spec). All three were deleted; their open items are folded into the waves below and mapped in "Traceability". They remain in git history at commit `413ab34`. `taxi-meter-prd.md` stays as the original requirements reference; where it conflicts with this plan (driver features, payments, Maps, fleet), this plan wins.
+
+## Product definition (decided)
+
+TaxiMeter is a **passenger-side fare estimator**. A rider in any car (their own, a friend's, a ride-hail) sees what the same ride would have cost with a local taxi. It is not used by taxi drivers and is not a certified meter.
+
+- Goal: release on Google Play.
+- Rates are **bundled in the app** and **user-editable**. No remote rate source in v1, so no `INTERNET` permission.
+- Developer account: personal, older (closed-testing requirement probably does not apply; verify in Play Console).
+- The seven-segment meter look stays. All wording says "estimate".
+- The fare engine becomes **cumulative** (Wave 1). This changes what the app computes and is approved.
+
+## Language and tooling status
+
+Nothing to convert to Kotlin. The project is already 100% Kotlin: 0 `.java` files under `app/src`, and the Gradle build uses Kotlin DSL (`build.gradle.kts`, `settings.gradle.kts`, `app/build.gradle.kts`). Small Kotlin modernizations are folded into Waves 1 and 6:
+
+- `kotlinOptions { jvmTarget }` in `app/build.gradle.kts` to the `compilerOptions` DSL (check first whether Kotlin 2.2.21 warns or errors).
+- `DebugTripState.values()` to `.entries` (`DebugPanel.kt`).
+- Java/Kotlin target 11 to 17 if nothing blocks it.
+
+## Delivered so far (Phase 0, before this plan)
+
+Earlier sessions were tagged "Wave 1" to "Wave 12" in commit messages and docs. That numbering is history only; this plan's waves restart at 1, and new commits use the suffix `(Plan W1)`, `(Plan W2)` and so on to avoid confusion.
+
+- Seven-segment digital display UI (DSEG7 font), `DigitalDisplay` and `MeterRow` composables with `@Preview`s, FARE/EXTRAS/TOTAL rows, HIRED indicator, rate indicator, teal control button, debug panel. All acceptance criteria of the original display spec are met in code; the manual emulator check was never done (see Wave 7).
+- `TaxiMeterScreen` split into a stateful screen and a stateless `TaxiMeterContent`.
+- Fare engine: night/overnight surcharge windows fixed (they used to never apply), malformed time windows skipped instead of throwing, `Clock` injected via `TimeModule`.
+- Location: runtime permission requested in `MainActivity`; `startLocationUpdates()` returns false instead of throwing `SecurityException`.
+- ViewModel: surcharge collection uses `flatMapLatest` (collector leak fixed); dead `RateType`, `TripStatus.PAUSED`, `updateDebugDistance` removed; debug panel speed unit comes from `distanceUnit`.
+- Dependencies: unused Maps and LiveData removed, template colors removed, coroutines/location/navigation chips, deprecation fixes.
+- Tests: 44 unit tests (FareCalculator 21, DigitalDisplayFormat 9, TaxiMeterViewModel 7, SpeedUnitLabel 4, LocationService 2, Example 1) and 13 instrumented tests (Example 1, DigitalDisplay 4, MeterRow 3, TaxiMeterContent 5), the latter last green on an emulator in an earlier session. Hand-written fakes for the 3 DAOs and `FusedLocationProviderClient` in `app/src/test/.../fakes/`.
+- Lint: baseline file with `warningsAsErrors`; 17 baselined version nudges.
+
+## Baseline at start of Wave 1
+
+- `assembleDebug` PASS and `testDebugUnitTest` PASS 44/44, but only with JDK 21. The machine default is JDK 25, which fails the Gradle 8.13 / Kotlin 2.2 build with a bare `25.0.3` error.
+- JDK 21 is at `~/.gradle/jdks/eclipse_adoptium-21-aarch64-os_x.2/jdk-21.0.7+6/Contents/Home`.
+- Instrumented suite not re-run since the earlier green run.
+
+## How each wave runs
+
+1. Write the failing test first for any behavior change (bug fix means reproduce, then fix).
+2. One focused commit per task, conventional-commit subject with the `(Plan WN)` suffix.
+3. Wave gate, all must pass before the wave closes:
+   - `./gradlew assembleDebug testDebugUnitTest lintDebug` (JDK 21)
+   - `./gradlew connectedDebugAndroidTest` when a free device or emulator is attached (check `adb devices`; if instrumented tests fail with "No compose hierarchies", look for other apps' instrumented runs on the same emulator before touching product code)
+4. Tick the task checkboxes in this file and append a dated entry to "Session log" at the bottom: status snapshot, work done, not done, resume block.
+5. No mass bumps of AGP, Kotlin, Compose BOM or Hilt inside a feature wave. Upgrades are their own commits.
+
+## Wave overview
+
+| Wave | Theme | Why it sits here |
+|------|-------|------------------|
+| 1 | Build foundation and cumulative fare engine | Everything depends on a reproducible build and correct fares |
+| 2 | Location quality and provider abstraction | Fix distance accuracy before wrapping it in a service |
+| 3 | Foreground service and trip persistence | The core real-world requirement: phone in a pocket |
+| 4 | Data layer: repositories, enums, migrations | Must be done before real users hold data |
+| 5 | Rates as the product | City data, nearest-city, editable rates |
+| 6 | Navigation, history, polish, accessibility | Completes the user-facing feature set |
+| 7 | Release hardening | R8, manifest, backup, signing, device smoke test |
+| 8 | Play Console submission | Policy forms, listing, testing track, rollout |
+
+---
+
+## Wave 1 - Build foundation and cumulative fare engine
+
+**Goal:** reproducible builds, and a fare that never goes down during a trip.
+
+- [ ] **W1.1 Pin the JDK.** Add Gradle daemon JVM criteria (`./gradlew updateDaemonJvm --jvm-version=21`, producing `gradle/gradle-daemon-jvm.properties`) and commit it. Verify a clean build from a shell whose default JDK is 25. Document in `CLAUDE.md`. Untested approach: verify first, fall back to a toolchain or documented `JAVA_HOME` if it does not work.
+- [ ] **W1.2 Cumulative fare model.** Today `FareCalculator.calculateFare` recomputes from totals and charges either waiting time or distance depending on the current speed sample, so TOTAL can drop or jump. Replace it with an accumulator that, per tick, adds distance fare for distance travelled at or above the threshold speed and waiting fare for seconds below it. Both components only grow.
+  - Failing tests first: fare is monotonic across a speed sequence that crosses the threshold both ways; a stop-and-go trip equals the sum of its legs; flag drop and minimum fare still apply; percentage surcharges apply to the running subtotal.
+  - Decide and document how percentage surcharges and the minimum fare interact with accumulation.
+- [ ] **W1.3 Single tick source.** One loop in the ViewModel owns fare recalculation. Location updates only update position and distance. Removes the double `calculateCurrentFare()` per second.
+- [ ] **W1.4 Debug-mode distance bug.** `calculateCurrentFare()` passes `totalDistance` while debug override updates `state.distance` from the debug data, so debug fares appear to use zero distance. Reproduce with a ViewModel test, then fix.
+- [ ] **W1.5 `UnitConversions`** object for `1609.34`, `3.6`, `0.44704`, with tests. Move `FareBreakdown` to `domain/models/`.
+- [ ] **W1.6 Kotlin DSL cleanups** (see "Language and tooling status"). Un-comment `org.gradle.parallel=true`.
+
+Exit criteria: all tests green on JDK 21 through the pinned daemon; monotonicity test present and green.
+
+Risk: the accumulator changes the `FareCalculator` contract and every caller and test. Remove the old signature unless something still needs it.
+
+## Wave 2 - Location quality and provider abstraction
+
+**Goal:** distance that does not drift, and a location layer that is testable and free of debug code in production.
+
+- [ ] **W2.1 `LocationProvider` interface**, bound in `LocationModule`. The ViewModel depends on the interface; the real implementation wraps `FusedLocationProviderClient`.
+- [ ] **W2.2 Move debug simulation out of production `LocationService`.** `enableDebugMode`, `setDebugLocationData` and the simulated `Location` currently live in the production singleton. Provide them as a separate implementation used only in debug builds.
+- [ ] **W2.3 Accuracy and jitter filter.** Drop fixes with poor `accuracy` (threshold a named constant), ignore displacements smaller than the fix accuracy at near-zero speed, ignore implausible jumps. Pure function with unit tests on synthetic fix sequences: stationary noise adds zero distance, a straight drive adds the expected distance, a bad fix is dropped.
+- [ ] **W2.4 Prefer Doppler speed** (`Location.speed` when `hasSpeed()`), fall back to distance over time.
+- [ ] **W2.5 Capture real start coordinates** so `TripHistory.startLatitude/Longitude` are set (today `startLatitude` is always 0.0).
+- [ ] **W2.6 Permission and availability state.** Add `locationUnavailable` (permission denied or location off) to `TaxiMeterUiState` and show a banner with a "grant permission" action. Today a denial only logs a warning and the meter silently runs on elapsed time.
+- [ ] **W2.7 Callback thread.** Move location callbacks off the main looper if profiling or the Wave 3 service calls for it.
+
+Exit criteria: filter tests green; ViewModel test covers the permission-denied state; no debug location code in the release variant (check with a release build).
+
+## Wave 3 - Foreground service and trip persistence
+
+**Goal:** a trip keeps measuring with the screen off, the app backgrounded, or the process killed.
+
+- [ ] **W3.1 `TripTrackingService`** with `foregroundServiceType="location"`, started from a foreground user action (the Start button). Android 14+ restricts starting a location foreground service from the background, so never start it from a background path.
+- [ ] **W3.2 Shared trip session.** Move trip state (start time, distance, accumulated fare components, status) out of the ViewModel into a singleton session holder used by both the service and the ViewModel. Collapse the duplicate `selectedCity` and `activePricing` fields in `TaxiMeterUiState` while reshaping it. This also removes the loose mutable `var`s in the ViewModel.
+- [ ] **W3.3 Notification** with a channel, an ongoing running total and a Stop action. Request `POST_NOTIFICATIONS` (Android 13+; `minSdk` is 31). The trip must still run if notifications are denied, so handle that state.
+- [ ] **W3.4 Persist an in-progress snapshot** (Room table or DataStore) on a short interval and on each state change, and restore on relaunch. Decide and document one behavior: resume the trip, or offer to finish it.
+- [ ] **W3.5 Manifest.** Declare the service, keep `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` (now actually used), remove the stale `TODO`.
+- [ ] **W3.6 Lifecycle edges:** rotation, process death mid-trip, force-stop, location turned off mid-trip, battery saver. Also guard the interaction of the debug auto-increment job with a real trip.
+- [ ] **W3.7 Optional:** keep-screen-on toggle.
+
+Tests: session holder unit tests with the existing fakes; service start/stop and restore instrumented tests; a manual 15-minute screen-off drive or simulated route, result recorded in the session log.
+
+Exit criteria: a route driven with the screen off produces a sensible total; killing the process mid-trip and relaunching restores or recovers it.
+
+## Wave 4 - Data layer: repositories, enums, migrations
+
+**Goal:** a data layer that can ship updates without destroying user data.
+
+Assumption to confirm: the app has never been published, so no users hold schema v2 data and the current schema can be the migration baseline.
+
+- [ ] **W4.1 Repositories:** `CityRepository`, `SurchargeRepository`, `TripRepository`. The ViewModel stops importing DAOs and entities. Use explicit dispatchers where non-Room work is involved. Fakes in the existing style.
+- [ ] **W4.2 Enums:** `DistanceUnit { MILE, KM }` and `SurchargeType { FIXED, PERCENTAGE }` with Room `@TypeConverter`s. Remove the string `when` branches in `FareCalculator` and the ViewModel.
+- [ ] **W4.3 Single seed source.** Delete both seed paths (SQL in `TaxiMeterDatabase.prepopulateDatabase` and `TaxiMeterViewModel.prepopulateCities`, which already disagree: 5 cities vs 4). Seeding is designed in Wave 5. Remove the hard-coded `cityId` values in the surcharge SQL (they depend on insert order).
+- [ ] **W4.4 Migrations:** `exportSchema = true` with `room.schemaLocation`, commit the schema JSON, replace `fallbackToDestructiveMigration` with explicit `Migration`s, add `room-testing` and a migration test. Destructive fallback may stay for debug builds only.
+- [ ] **W4.5 DAO tests:** in-memory Room instrumented tests for `CityPricingDao.setActiveCity` (a `@Transaction`), surcharge queries and trip inserts.
+- [ ] **W4.6 Error handling:** a `CoroutineExceptionHandler` or `Result` at the repository boundary, surfaced as `errorMessage` in UI state. Wrap seeding so an exception cannot silently cancel the city collector.
+- [ ] **W4.7 Logging:** guard all `Log.d` calls with `BuildConfig.DEBUG`.
+
+Exit criteria: no DAO or entity import remains in `presentation/`; migration test green; schema JSON committed.
+
+## Wave 5 - Rates as the product
+
+**Goal:** a rider in a supported city gets that city's taxi rates automatically and can correct them.
+
+- [ ] **W5.1 Bundled rates dataset.** A versioned JSON asset (for example `assets/rates/cities.json`) with a `dataVersion`. Each city: name, country code, centroid latitude/longitude, currency, distance unit, base fare, per-distance rate, waiting rate, speed threshold, minimum fare, surcharges, and a **source URL and "verified on" date**. Seed on first run; on app update merge new or changed cities without overwriting user-edited rows.
+- [ ] **W5.2 Choose the city list.** Which cities and how many is a product decision. Every entry needs a citable source; do not ship a city whose rates cannot be sourced. This is the largest non-code effort in the plan.
+- [ ] **W5.3 Schema additions:** centroid coordinates, `isUserEdited`, `sourceUrl`, `verifiedOn`, with a migration from the Wave 4 baseline.
+- [ ] **W5.4 Nearest-city selection.** On first launch (with permission) pick the nearest city within a sane radius, otherwise show the picker. Never change the city silently mid-trip.
+- [ ] **W5.5 City picker** with search and "nearest" on top.
+- [ ] **W5.6 Rates editor screen:** base fare, per-distance, waiting rate, threshold, minimum fare, surcharges. Validation (non-negative, sane ranges), reset-to-default per city, a clear "edited" marker.
+- [ ] **W5.7 Model gaps to evaluate per chosen city** (do not over-build): included initial distance in the flag fall, tiered rates, per-trip fees, tolls. Extend `CityPricing` and `Surcharge` only if a chosen city needs it.
+- [ ] **W5.8 Disclaimer** on first run and the about screen: estimate only, rates may be out of date, not a certified meter.
+
+Tests: dataset parse and merge tests (edited rows preserved), nearest-city tests with fixed coordinates, validation tests, editor ViewModel tests.
+
+Exit criteria: a fresh install in a covered city selects it automatically; an edit survives a dataset update.
+
+## Wave 6 - Navigation, history, polish, accessibility
+
+**Goal:** the full user-facing feature set, usable by everyone.
+
+- [ ] **W6.1 Navigation graph** (`navigation-compose` is currently unused): Meter, History, Trip detail, Rates, About/Disclaimer.
+- [ ] **W6.2 History screen:** past trips with date, city, distance, duration, estimate; totals; delete with undo; empty state.
+- [ ] **W6.3 Trip detail:** fare breakdown (base, distance, waiting, surcharges). `routePolyline` is always null today: implement it or drop the column (see open decisions).
+- [ ] **W6.4 Optional, small:** a "what I actually paid" field with the difference versus the estimate; share-trip-summary intent (this is the passenger version of the PRD's receipt idea).
+- [ ] **W6.5 Accessibility:** `contentDescription` and semantics on meter rows, status indicator and controls (there are none today). Test with TalkBack. Test the seven-segment font at large system font scale and on small screens and add scaling or a constrained layout.
+- [ ] **W6.6 Compose stability:** `@Immutable` or immutable collections for UI state; a `CityUiModel` instead of passing `CityPricing` entities to composables; `remember` the digital display background pattern; move `String.format(Locale.US, ...)` out of per-recomposition paths.
+- [ ] **W6.7 Debug UI:** confirm the debug panel and override are unreachable in release builds; remove the `android.util.Log` import from `DebugPanel`.
+- [ ] **W6.8 Strings and locale:** user-facing text to `strings.xml`; check RTL (`supportsRtl` is on) and locale-aware currency formatting. Full translation is deferred.
+- [ ] **W6.9 Previews and UI tests** for new screens in the existing style, plus a Hilt-wired end-to-end instrumented test of `TaxiMeterScreen` (`HiltTestApplication` and a custom runner; an old unfinished item).
+- [ ] **W6.10 Housekeeping:** `DebugTripState.entries`, document that the theme is intentionally always dark, optional large-screen layout with `WindowSizeClass` if time allows.
+
+Exit criteria: all screens reachable and tested; TalkBack pass on meter and history screens.
+
+## Wave 7 - Release hardening
+
+**Goal:** a signed release build that behaves like the debug build.
+
+- [ ] **W7.1 R8 and shrinking:** `isMinifyEnabled = true`, `isShrinkResources = true`, keep rules for Room, Hilt and anything reflected; strip debug logging.
+- [ ] **W7.2 Manifest cleanup:** remove `INTERNET`, `ACCESS_NETWORK_STATE` and the Maps API key meta-data. Remove the `secrets-gradle-plugin` and its `MAPS_API_KEY` requirement if nothing else uses it. Confirm only location, foreground-service and notification permissions remain.
+- [ ] **W7.3 Backup rules:** decide whether the trip database goes to Auto Backup and configure both `backup_rules.xml` and `data_extraction_rules.xml` explicitly. Database encryption was considered and is not planned: the data stays on the device and the backup decision covers the exposure.
+- [ ] **W7.4 Signing:** release `signingConfig` reading from untracked properties (never commit keystores or passwords); enroll in Play App Signing; create and back up the upload key.
+- [ ] **W7.5 Versioning and identity:** `versionCode`/`versionName` policy; the application ID is final once published.
+- [ ] **W7.6 Launcher icon:** replace the template icon if it is still the default; add a monochrome layer.
+- [ ] **W7.7 Dependencies:** a dedicated upgrade pass for the baselined nudges that are safe on the current stack (for example Room 2.8.5, AGP 8.13.2); verify KSP 2.3.3 against Kotlin 2.2.21; refresh the lint baseline last. Lifecycle 2.11, core-ktx 1.19 and androidx-hilt 1.4 need AGP 9.1+ and compileSdk 37 and are deferred until after release.
+- [ ] **W7.8 Docs:** update `CLAUDE.md` (stale Room, Hilt, Compose BOM, Navigation versions; point to this plan; JDK note).
+- [ ] **W7.9 Device smoke test of the release build** (R8 problems only show up here): full trip, screen-off tracking, kill and restore, city switch, rates edit, history. Include the manual emulator verification of the digital display that was never done.
+- [ ] **W7.10 Release criteria** (from the PRD, adjusted): battery drain measured over a long trip with a stated target (the PRD said under 5% per hour); estimate compared against a few real taxi rides in a covered city, reporting the error honestly instead of promising a fixed accuracy; a trip starts in 3 taps or fewer.
+- [ ] **W7.11 Platform checks Play flags:** 16 KB page size support (no native code of our own; confirm for bundled libraries) and the target API requirement.
+
+Exit criteria: signed AAB builds from a clean checkout; smoke-test checklist recorded in the session log; lint clean with a minimal baseline.
+
+## Wave 8 - Play Console submission
+
+**Goal:** an approved listing and a staged rollout.
+
+- [ ] **W8.1 Privacy policy** at a public URL: what location data is used, that it is processed on the device, and that nothing is transmitted (true while there is no `INTERNET` permission). Keep it accurate if that changes.
+- [ ] **W8.2 Data safety form**, declared accordingly. Verify current form wording in Play Console.
+- [ ] **W8.3 Foreground service declaration** for the `location` type, with the justification and the demo video Play asks for (screen-off tracking of a trip).
+- [ ] **W8.4 Store listing:** title and descriptions that say "estimate" and "fare estimator", an explicit not-a-certified-meter disclaimer, screenshots, feature graphic, category.
+- [ ] **W8.5 Content rating** questionnaire and target audience.
+- [ ] **W8.6 Testing track:** internal testing first, review the pre-launch report (crashes, accessibility, device coverage), then production with a staged rollout.
+- [ ] **W8.7 Post-launch:** monitor crashes and ANRs in Play Console vitals; plan rate-data update releases.
+
+Exit criteria: submitted, approved, live on a staged rollout.
+
+---
+
+## Deferred and out of scope
+
+- Remote or updatable rates (Wave 4's repository boundary keeps this possible later).
+- Full multi-language translation (Wave 6 only prepares strings and formatting).
+- From the PRD, not relevant to a passenger estimator: driver profiles, payment integration, fleet management, customer ratings, cloud sync, analytics dashboards, surge pricing, route optimization, voice commands.
+- Lifecycle 2.11, core-ktx 1.19, androidx-hilt 1.4, AGP 9, compileSdk 37 and other mass upgrades: after release, as a dedicated upgrade effort.
+- Pre-trip estimate from a destination (needs a routing API and a different cost model).
+
+## Open decisions
+
+| Decision | Needed by | Notes |
+|----------|-----------|-------|
+| Which cities ship in v1, and the source for each | Wave 5 | Biggest non-code task; each entry needs a source URL and date |
+| Resume or finish an in-progress trip after process death | Wave 3 | Pick one behavior |
+| Include the trip database in Auto Backup | Wave 7 | Privacy versus convenience |
+| Keep `routePolyline` (store the route) or drop the column | Wave 6 | Dropping simplifies the privacy answers |
+| Confirm the app was never published | Wave 4 | Decides whether schema v2 needs a real migration path |
+| Final app name and listing wording | Wave 8 | Must read as an estimator, not a meter |
+
+## Risks
+
+- **GPS accuracy in pockets and urban canyons** limits how good any estimate can be. Wave 2 reduces but cannot remove this. Say so in the listing.
+- **Rate data goes stale.** Bundled-only means rates change only with app releases. The editor and the "verified on" date mitigate it.
+- **Foreground service review.** Play reviews `location` foreground services closely. Wave 8 prepares the justification and video, and Wave 3 keeps the service strictly tied to a user-started trip.
+- **Fare model change** in Wave 1 touches the core contract. Tests first, and done before anything depends on it.
+- **Toolchain drift.** JDK 25 already breaks the build. Pin it in Wave 1; do dependency upgrades only in dedicated commits.
+
+## Traceability (items from the retired docs)
+
+Item IDs are from the deleted `IMPROVEMENTS.md`. "Done" items were completed in Phase 0.
+
+| Old item | Status or wave |
+|----------|----------------|
+| P0-1 overnight surcharge windows | Done |
+| P0-2 runtime location permission | Done (denied-state UX in W2.6) |
+| P0-3 destructive migration | W4.4 |
+| P1-1 repository layer, duplicate city seed | W4.1, W4.3 |
+| P1-2 enums for `distanceUnit` and surcharge `type` | W4.2 |
+| P1-3 surcharge collector leak | Done |
+| P1-4 inject `Clock` | Done |
+| P1-5 test suite | FareCalculator, ViewModel, LocationService done; DAO tests W4.5 |
+| P1-6 speed unit from `distanceUnit` | Done |
+| P1-7 R8 minify | W7.1 |
+| P1-8 unused Maps and LiveData deps | Done; leftover manifest entries W7.2 |
+| P2-1 `contentDescription` | W6.5 |
+| P2-2 dead code (`RateType`, `PAUSED`, `updateDebugDistance`) | Done |
+| P2-3 duplicate `selectedCity` / `activePricing` | W3.2 |
+| P2-4 `UnitConversions` | W1.5 |
+| P2-5 Compose stability | W6.6 |
+| P2-6 guard `Log.d` | W4.7 (DebugPanel `Log` import W6.7) |
+| P2-7 Room schema export | W4.4 |
+| P2-8 `@Preview`s | `DigitalDisplay`, `MeterRow` done; new screens W6.9 |
+| P2-9 `FareBreakdown` to `domain/models/` | W1.5 |
+| P2-10 real start coordinates | W2.5 |
+| P2-11 `DebugTripState.entries` | W6.10 |
+| P2-12 template colors | Done |
+| P2-13 coroutines version refs | Done |
+| P2-14 test deps | `kotlinx-coroutines-test` done; turbine and mockk not needed (hand-written fakes) |
+| P2-15 `remember` background pattern | W6.6 |
+| P2-16 merge fare tick sources | W1.3 |
+| P2-17 KSP versus Kotlin | W7.7 |
+| P2-18 foreground-service permissions | Made real in W3.5 |
+| P2-19 backup rules | W7.3 |
+| P2-20 sync `CLAUDE.md` versions | W7.8 |
+| Fare not monotonic across speed threshold | W1.2 |
+| Permission denial has no UI | W2.6 |
+| `LocationService` concrete class | W2.1 |
+| Location callbacks on main looper | W2.7 |
+| `prepopulateCities` 4 vs 5 cities | W4.3 |
+| Debug auto-increment job and trip job both live | W3.6 |
+| Room database encryption | Considered, not planned (W7.3) |
+| Large-screen adaptation | W6.10, optional |
+| Hilt-wired end-to-end `TaxiMeterScreen` test | W6.9 |
+| Manual emulator check of the display | W7.9 |
+| Small version chips (Room 2.8.5, AGP 8.13.2, navigation 2.10.1 after an AGP check) | W7.7 |
+
+## Session log
+
+Append one dated entry per session: status snapshot, work completed, not done, and a resume block (what to do next, and a one-line prompt).
+
+### 2026-11-25 - Planning
+
+- Status: no code changes. Build verified with JDK 21 (`assembleDebug` PASS, 44/44 unit tests PASS). Default JDK 25 fails the build.
+- Done: wrote this plan, consolidated three older planning docs into it, renumbered waves from 1.
+- Resume: start Wave 1 with W1.1 (JDK pin) and the failing monotonic-fare tests from W1.2.
