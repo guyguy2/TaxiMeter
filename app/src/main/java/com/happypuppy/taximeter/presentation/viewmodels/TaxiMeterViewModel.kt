@@ -100,6 +100,7 @@ class TaxiMeterViewModel @Inject constructor(
         }
     }
     
+    /** Stores position, distance and speed only; the once-per-second trip tick owns fare recalculation. */
     private fun updateTripMetrics(newLocation: Location) {
         if (!_uiState.value.isRunning) return
         
@@ -116,8 +117,6 @@ class TaxiMeterViewModel @Inject constructor(
                     currentSpeed = debugData.speed
                 )
             }
-            
-            calculateCurrentFare()
         } else {
             // Use real GPS data (original behavior)
             lastLocation?.let { last ->
@@ -134,8 +133,6 @@ class TaxiMeterViewModel @Inject constructor(
                         currentSpeed = newLocation.speed
                     )
                 }
-                
-                calculateCurrentFare()
             }
             
             lastLocation = newLocation
