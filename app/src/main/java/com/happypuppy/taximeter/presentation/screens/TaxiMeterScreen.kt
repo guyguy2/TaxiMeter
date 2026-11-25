@@ -10,12 +10,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
@@ -41,7 +44,8 @@ data class TaxiMeterActions(
     val onDebugCitySelected: (Int) -> Unit = {},
     val onDebugStateChanged: (DebugTripState) -> Unit = {},
     val onDebugSpeedChanged: (Float) -> Unit = {},
-    val onDebugAddDistance: (Double) -> Unit = {}
+    val onDebugAddDistance: (Double) -> Unit = {},
+    val onGrantLocationPermission: () -> Unit = {}
 )
 
 /**
@@ -52,6 +56,7 @@ data class TaxiMeterActions(
 @Composable
 fun TaxiMeterScreen(
     modifier: Modifier = Modifier,
+    onRequestLocationPermission: () -> Unit = {},
     viewModel: TaxiMeterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,7 +72,8 @@ fun TaxiMeterScreen(
             onDebugCitySelected = viewModel::setDebugCity,
             onDebugStateChanged = viewModel::setDebugTripState,
             onDebugSpeedChanged = viewModel::setDebugSpeed,
-            onDebugAddDistance = viewModel::addDebugDistance
+            onDebugAddDistance = viewModel::addDebugDistance,
+            onGrantLocationPermission = onRequestLocationPermission
         ),
         modifier = modifier
     )
@@ -93,6 +99,10 @@ fun TaxiMeterContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (state.locationUnavailable) {
+            LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
+        }
+
         // City Selector - Compact header
         CitySelector(
             selectedCity = state.selectedCity?.cityName,
@@ -194,6 +204,57 @@ fun TaxiMeterContent(
             onSpeedChanged = actions.onDebugSpeedChanged,
             onAddDistance = actions.onDebugAddDistance
         )
+    }
+}
+
+/**
+ * Warns that location is off-limits to the app, so distance is not measured and the estimate is
+ * time-only. [onGrantPermission] re-requests the runtime permission.
+ */
+@Composable
+fun LocationUnavailableBanner(
+    onGrantPermission: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MeterDigitAmber.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+            .border(1.dp, MeterDigitAmber, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.location_unavailable_message),
+            color = MeterLabelWhite,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f)
+        )
+        Button(
+            onClick = onGrantPermission,
+            colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.location_unavailable_grant_action),
+                color = Color.Black,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Preview(
+    name = "LocationUnavailableBanner",
+    showBackground = true,
+    backgroundColor = 0xFF0A0A0A,
+    widthDp = 360
+)
+@Composable
+private fun LocationUnavailableBannerPreview() {
+    Box(modifier = Modifier.background(MeterBackground).padding(12.dp)) {
+        LocationUnavailableBanner(onGrantPermission = {})
     }
 }
 

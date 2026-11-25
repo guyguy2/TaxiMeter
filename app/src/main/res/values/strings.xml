@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Taxi Meter</string>
+    <string name="location_unavailable_message">Location is needed to measure distance. Without it, the estimate is based on time only.</string>
+    <string name="location_unavailable_grant_action">Grant permission</string>
 </resources>
