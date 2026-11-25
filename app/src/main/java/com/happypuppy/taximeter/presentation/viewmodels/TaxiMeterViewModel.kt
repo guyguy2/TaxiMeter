@@ -16,6 +16,7 @@ import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.services.LocationService
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.utils.FareCalculator
+import com.happypuppy.taximeter.utils.FareState
 import com.happypuppy.taximeter.utils.UnitConversions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +47,7 @@ class TaxiMeterViewModel @Inject constructor(
     private var tripStartTime: Long = 0
     private var lastLocation: Location? = null
     private var totalDistance: Double = 0.0
+    private var fareState = FareState()
     private var tripJob: Job? = null
 
     /** City whose surcharges are currently collected; switching it cancels the previous collector. */
@@ -144,13 +146,15 @@ class TaxiMeterViewModel @Inject constructor(
         val pricing = _uiState.value.activePricing ?: return
         val surcharges = _uiState.value.surcharges
 
-        val fareBreakdown = fareCalculator.calculateFare(
+        fareState = fareCalculator.advance(
+            state = fareState,
             pricing = pricing,
-            distanceInMeters = totalDistance,
-            durationInSeconds = (_uiState.value.duration / 1000),
-            currentSpeed = _uiState.value.currentSpeed,
+            totalDistanceMeters = totalDistance,
+            elapsedMillis = _uiState.value.duration,
+            speedMetersPerSecond = _uiState.value.currentSpeed,
             surcharges = surcharges
         )
+        val fareBreakdown = fareCalculator.breakdown(fareState, pricing)
 
         // Calculate display values for the digital meter
         val displayFare = fareBreakdown.baseFare + fareBreakdown.distanceFare + fareBreakdown.timeFare
@@ -174,6 +178,7 @@ class TaxiMeterViewModel @Inject constructor(
     fun startTrip() {
         tripStartTime = System.currentTimeMillis()
         totalDistance = 0.0
+        fareState = FareState()
         lastLocation = null
 
         val baseFare = _uiState.value.activePricing?.baseFare ?: 0.0
@@ -221,6 +226,7 @@ class TaxiMeterViewModel @Inject constructor(
         locationService.stopLocationUpdates()
 
         totalDistance = 0.0
+        fareState = FareState()
         lastLocation = null
         tripStartTime = 0
 
