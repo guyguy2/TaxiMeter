@@ -9,6 +9,7 @@ import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
 import com.happypuppy.taximeter.utils.FareCalculator
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +71,8 @@ class TaxiMeterViewModelTest {
         tripHistoryDao = tripDao,
         locationProvider = locationProvider,
         debugLocation = FakeDebugLocationController(locationProvider),
-        fareCalculator = FareCalculator(fixedClock)
+        fareCalculator = FareCalculator(fixedClock),
+        clock = SchedulerClock(dispatcher.scheduler)
     )
 
     /** Runs one trip tick (the ViewModel's once-per-second loop) in virtual time. */
@@ -283,6 +285,83 @@ class TaxiMeterViewModelTest {
         }
 
         assertEquals(300.0, viewModel.uiState.value.distance, 1.0)
+    }
+
+    @Test
+    fun `reported doppler speed is preferred over the speed implied by the fixes`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // The fixes are 20 m apart one second apart, but the receiver reports 12 m/s.
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 12f))
+        provider.emit(fix(northMeters = 20.0, secondsAfterStart = 1, speed = 12f))
+
+        assertEquals(12f, viewModel.uiState.value.currentSpeed, 0.001f)
+    }
+
+    @Test
+    fun `speed falls back to distance over time when the fix reports none`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..5) {
+            provider.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = null))
+        }
+
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.1f)
+    }
+
+    @Test
+    fun `speed of a low accuracy fix is ignored`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f))
+        provider.emit(fix(northMeters = 15.0, secondsAfterStart = 1, speed = 15f))
+
+        provider.emit(fix(northMeters = 30.0, secondsAfterStart = 2, accuracy = 150f, speed = 40f))
+
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+    }
+
+    @Test
+    fun `speed counts as unknown after a few seconds without a fix so waiting is billed`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f))
+        provider.emit(fix(northMeters = 15.0, secondsAfterStart = 1, speed = 15f))
+
+        // Just inside the timeout the last speed still holds.
+        repeat((STALE_SPEED_TIMEOUT_MS / 1000).toInt() - 1) { tick() }
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+        assertEquals(1, viewModel.uiState.value.currentRateNumber)
+
+        // A tunnel: no fix for the whole timeout.
+        tick()
+        assertEquals(0f, viewModel.uiState.value.currentSpeed, 0.0f)
+        assertEquals(2, viewModel.uiState.value.currentRateNumber)
+
+        // Fixes resume and the speed comes back.
+        provider.emit(fix(northMeters = 100.0, secondsAfterStart = 8, speed = 15f))
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+    }
+
+    @Test
+    fun `a steady stream of fixes never goes stale`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..20) {
+            provider.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = 15f))
+            tick()
+        }
+
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+        assertEquals(1, viewModel.uiState.value.currentRateNumber)
     }
 
     @Test

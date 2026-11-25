@@ -19,6 +19,7 @@ import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.utils.FareCalculator
 import com.happypuppy.taximeter.utils.FareState
 import com.happypuppy.taximeter.utils.LocationFilter
+import com.happypuppy.taximeter.utils.hasAcceptableAccuracy
 import com.happypuppy.taximeter.utils.UnitConversions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,8 +33,12 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Clock
 import javax.inject.Inject
 import kotlin.math.max
+
+/** With no usable fix for this long (a tunnel), the last speed is dropped and treated as zero. */
+const val STALE_SPEED_TIMEOUT_MS = 5_000L
 
 @HiltViewModel
 class TaxiMeterViewModel @Inject constructor(
@@ -42,7 +47,8 @@ class TaxiMeterViewModel @Inject constructor(
     private val tripHistoryDao: TripHistoryDao,
     private val locationProvider: LocationProvider,
     private val debugLocation: DebugLocationController,
-    private val fareCalculator: FareCalculator
+    private val fareCalculator: FareCalculator,
+    private val clock: Clock
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(TaxiMeterUiState())
@@ -51,6 +57,8 @@ class TaxiMeterViewModel @Inject constructor(
     private var tripStartTime: Long = 0
     /** Every real fix passes through this before it may add distance. */
     private val locationFilter = LocationFilter()
+    /** Clock time of the last fix that gave a speed; drives the stale-speed timeout. */
+    private var lastSpeedUpdateMs: Long = 0
     private var totalDistance: Double = 0.0
     private var fareState = FareState()
     private var tripJob: Job? = null
@@ -125,26 +133,49 @@ class TaxiMeterViewModel @Inject constructor(
             _uiState.update { state ->
                 state.copy(
                     distance = totalDistance,
-                    duration = System.currentTimeMillis() - tripStartTime,
+                    duration = clock.millis() - tripStartTime,
                     currentSpeed = debugData.speed
                 )
             }
         } else {
             // Real GPS: the filter drops bad, jittery and implausible fixes before they add distance.
-            totalDistance += locationFilter.accept(newLocation)
+            val previousAnchor = locationFilter.anchorFix
+            val added = locationFilter.accept(newLocation)
+            totalDistance += added
+
+            // Doppler speed when the fix has it, else distance over time between accepted fixes.
+            // A fix with unusable accuracy says nothing about speed either.
+            val speed = if (!newLocation.hasAcceptableAccuracy()) {
+                null
+            } else {
+                newLocation.speedMps?.takeUnless { it.isNaN() || it < 0f }
+                    ?: previousAnchor?.takeIf { added > 0.0 }?.let {
+                        (added / ((newLocation.timestampMs - it.timestampMs) / 1000.0)).toFloat()
+                    }
+            }
+            if (speed != null) lastSpeedUpdateMs = clock.millis()
 
             if (locationFilter.hasAnchor) {
                 _uiState.update { state ->
                     state.copy(
                         distance = totalDistance,
-                        duration = System.currentTimeMillis() - tripStartTime,
-                        currentSpeed = newLocation.speedMps ?: 0f
+                        duration = clock.millis() - tripStartTime,
+                        currentSpeed = speed ?: state.currentSpeed
                     )
                 }
             }
         }
     }
     
+    /** Treats the speed as zero once real GPS has gone quiet, so waiting time is billed. */
+    private fun expireStaleSpeed() {
+        val debugConfig = _uiState.value.debugConfig
+        if (debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) return
+        if (clock.millis() - lastSpeedUpdateMs >= STALE_SPEED_TIMEOUT_MS) {
+            _uiState.update { it.copy(currentSpeed = 0f) }
+        }
+    }
+
     private fun calculateCurrentFare() {
         val pricing = _uiState.value.activePricing ?: return
         val surcharges = _uiState.value.surcharges
@@ -180,7 +211,8 @@ class TaxiMeterViewModel @Inject constructor(
     
     fun startTrip() {
         tripJob?.cancel()
-        tripStartTime = System.currentTimeMillis()
+        tripStartTime = clock.millis()
+        lastSpeedUpdateMs = tripStartTime
         totalDistance = 0.0
         lastDebugDistance = debugTotalDistance
         fareState = FareState()
@@ -206,8 +238,9 @@ class TaxiMeterViewModel @Inject constructor(
             while (isActive) {
                 delay(1000) // Update every second
                 _uiState.update { it.copy(
-                    duration = System.currentTimeMillis() - tripStartTime
+                    duration = clock.millis() - tripStartTime
                 )}
+                expireStaleSpeed()
                 calculateCurrentFare()
             }
         }
@@ -218,7 +251,8 @@ class TaxiMeterViewModel @Inject constructor(
         locationProvider.stopLocationUpdates()
 
         // Final tick so the saved fare and duration are not up to a second stale.
-        _uiState.update { it.copy(duration = System.currentTimeMillis() - tripStartTime) }
+        _uiState.update { it.copy(duration = clock.millis() - tripStartTime) }
+        expireStaleSpeed()
         calculateCurrentFare()
 
         _uiState.update { it.copy(
@@ -263,7 +297,7 @@ class TaxiMeterViewModel @Inject constructor(
                     TripHistory(
                         cityId = pricing.id,
                         startTime = tripStartTime,
-                        endTime = System.currentTimeMillis(),
+                        endTime = clock.millis(),
                         totalDistance = totalDistance,
                         totalDuration = state.duration / 1000,
                         totalFare = state.currentFare,
