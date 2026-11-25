@@ -123,6 +123,25 @@ class LocationFilterTest {
     }
 
     @Test
+    fun unknownAccuracyOfZero_isTreatedAsBadFix() {
+        // Location.getAccuracy() returns 0 when the accuracy is unknown.
+        val added = filter.accept(fix(accuracy = 0f))
+
+        assertEquals(0.0, added, 0.0)
+        assertEquals(false, filter.hasAnchor)
+    }
+
+    @Test
+    fun nanSpeed_isTreatedAsUnknownSoJitterIsStillIgnored() {
+        filter.accept(fix(accuracy = 10f))
+        val added = filter.accept(
+            fix(northMeters = 3.0, secondsAfterStart = 1, accuracy = 10f, speed = Float.NaN)
+        )
+
+        assertEquals(0.0, added, 0.0)
+    }
+
+    @Test
     fun stationaryNoise_withZeroSpeed_addsZeroDistance() {
         filter.accept(fix(accuracy = 10f, speed = 0f))
         val wobble = doubleArrayOf(2.1, -1.4, 3.0, -2.7, 0.6, -3.0, 1.8, 2.9, -0.5, -2.2)

@@ -76,7 +76,10 @@ class LocationFilter {
 
     /** Feeds one fix and returns the distance in meters it adds (0.0 if dropped or first). */
     fun accept(fix: GpsFix): Double {
-        if (fix.accuracyMeters.isNaN() || fix.accuracyMeters > MAX_ACCEPTABLE_ACCURACY_METERS) {
+        // Location.getAccuracy() returns 0 when the accuracy is unknown, so 0 is not a perfect fix.
+        if (fix.accuracyMeters.isNaN() || fix.accuracyMeters <= 0f ||
+            fix.accuracyMeters > MAX_ACCEPTABLE_ACCURACY_METERS
+        ) {
             return 0.0
         }
         val previous = anchor
@@ -93,7 +96,8 @@ class LocationFilter {
         )
         if (distance / elapsedSeconds > MAX_PLAUSIBLE_SPEED_MPS) return 0.0
 
-        val stationary = fix.speedMps?.let { it < STATIONARY_SPEED_MPS } ?: true
+        val stationary = fix.speedMps?.takeUnless { it.isNaN() || it < 0f }
+            ?.let { it < STATIONARY_SPEED_MPS } ?: true
         if (stationary && distance < fix.accuracyMeters) return 0.0
 
         anchor = fix
