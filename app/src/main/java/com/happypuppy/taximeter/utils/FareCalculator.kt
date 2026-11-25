@@ -37,7 +37,7 @@ data class FareState(
  * Semantics:
  * - The flag drop (`baseFare`) is always charged.
  * - Each tick is classified by its speed sample against `speedThreshold`, which is read as
- *   km/h regardless of `distanceUnit`. At or above the threshold, the distance travelled since the
+ *   mph for MILE cities and km/h for KM cities (see [speedThresholdMetersPerSecond]). At or above the threshold, the distance travelled since the
  *   last tick is charged at the distance rate and elapsed time is free. Below it, the elapsed
  *   seconds are charged at `perMinuteWait` and the distance covered is not charged. Distance is
  *   never charged later for slow intervals, so [FareState.distanceFare] and
@@ -58,6 +58,18 @@ data class FareState(
 class FareCalculator @Inject constructor(
     private val clock: Clock
 ) {
+
+    companion object {
+        /**
+         * The city's `speedThreshold` in m/s, read as mph for MILE cities and km/h otherwise.
+         * Returned as a Float, rounded the same way as the Float speed samples it is compared
+         * with, so a sample built from the threshold itself is not classified as below it.
+         */
+        fun speedThresholdMetersPerSecond(pricing: CityPricing): Float = when (pricing.distanceUnit) {
+            "MILE" -> UnitConversions.mphToMs(pricing.speedThreshold)
+            else -> UnitConversions.kmhToMs(pricing.speedThreshold)
+        }.toFloat()
+    }
 
     /**
      * Charges the interval since the previous tick.
@@ -80,7 +92,7 @@ class FareCalculator @Inject constructor(
 
         var distanceFare = state.distanceFare
         var waitingFare = state.waitingFare
-        if (speedMetersPerSecond >= UnitConversions.kmhToMs(pricing.speedThreshold).toFloat()) {
+        if (speedMetersPerSecond >= speedThresholdMetersPerSecond(pricing)) {
             val distanceInUnit = when (pricing.distanceUnit) {
                 "MILE" -> UnitConversions.metersToMiles(distanceDelta)
                 else -> distanceDelta / 1000.0 // KM

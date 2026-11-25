@@ -167,7 +167,7 @@ class TaxiMeterViewModel @Inject constructor(
         val displayTotal = fareBreakdown.totalFare
 
         // Determine rate number based on current speed vs threshold
-        val speedThresholdMs = UnitConversions.kmhToMs(pricing.speedThreshold).toFloat()
+        val speedThresholdMs = FareCalculator.speedThresholdMetersPerSecond(pricing)
         val currentRateNumber = if (_uiState.value.currentSpeed < speedThresholdMs) 2 else 1
 
         _uiState.update { it.copy(

@@ -150,7 +150,7 @@ class FareCalculatorTest {
 
     @Test
     fun `below speed threshold charges waiting time fare instead of distance`() {
-        // currentSpeed in m/s; threshold 12 km/h -> ~3.33 m/s. 1.0 m/s is below.
+        // currentSpeed in m/s; threshold 12 mph -> ~5.36 m/s. 1.0 m/s is below.
         val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 500.0,
@@ -598,24 +598,75 @@ class FareCalculatorTest {
 
     @Test
     fun `speed exactly at the threshold is charged as distance`() {
-        // 36 km/h is exactly 10 m/s.
-        val trip = Trip(rates = pricing(speedThreshold = 36.0))
+        // KM city: 36 km/h is exactly 10 m/s.
+        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 36.0))
         val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = 10f))
+
+        assertEquals(0.1 * 2.00, breakdown.distanceFare, 0.001)
+        assertEquals(0.0, breakdown.timeFare, 1e-9)
+    }
+
+    @Test
+    fun `float speed rounded from the km threshold is charged as distance`() {
+        // The debug panel builds speeds as kmhToMs(x).toFloat(); for 12 km/h that Float is
+        // below the exact Double threshold, which used to bill the interval as waiting.
+        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 12.0))
+        val speedAtThreshold = UnitConversions.kmhToMs(12.0).toFloat()
+        val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = speedAtThreshold))
+
+        assertEquals(0.1 * 2.00, breakdown.distanceFare, 0.001)
+        assertEquals(0.0, breakdown.timeFare, 1e-9)
+    }
+
+    @Test
+    fun `float speed rounded from the mph threshold is charged as distance`() {
+        // Same rounding case for a MILE city, where the threshold is read as mph.
+        val trip = Trip(rates = pricing(speedThreshold = 12.0))
+        val speedAtThreshold = UnitConversions.mphToMs(12.0).toFloat()
+        val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = speedAtThreshold))
 
         assertEquals(100.0 / mile * 2.50, breakdown.distanceFare, 0.001)
         assertEquals(0.0, breakdown.timeFare, 1e-9)
     }
 
     @Test
-    fun `float speed rounded from the threshold is charged as distance`() {
-        // The debug panel builds speeds as kmhToMs(x).toFloat(); for 12 km/h that Float is
-        // below the exact Double threshold, which used to bill the interval as waiting.
-        val trip = Trip(rates = pricing(speedThreshold = 12.0))
-        val speedAtThreshold = UnitConversions.kmhToMs(12.0).toFloat()
-        val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = speedAtThreshold))
+    fun `mile city reads the threshold as mph so 12 mph is the boundary`() {
+        // 12 mph is about 5.36 m/s; 12 km/h (3.33 m/s) used to be the boundary for every city.
+        val trip = Trip(rates = pricing(distanceUnit = "MILE", speedThreshold = 12.0))
+        val below = trip.drive(Leg(meters = 100.0, seconds = 60, speed = 5.3f))
 
-        assertEquals(100.0 / mile * 2.50, breakdown.distanceFare, 0.001)
-        assertEquals(0.0, breakdown.timeFare, 1e-9)
+        assertEquals(0.0, below.distanceFare, 1e-9)
+        assertEquals(0.70, below.timeFare, 1e-9)
+
+        val above = trip.drive(Leg(meters = 100.0, seconds = 10, speed = 5.4f))
+
+        assertEquals(100.0 / mile * 2.50, above.distanceFare, 0.001)
+        assertEquals(0.70, above.timeFare, 1e-9)
+    }
+
+    @Test
+    fun `mile city speed between the km and mph readings of the threshold is waiting`() {
+        // 4 m/s is about 8.9 mph: above 12 km/h but below 12 mph.
+        val trip = Trip(rates = pricing(distanceUnit = "MILE", speedThreshold = 12.0))
+        val breakdown = trip.drive(Leg(meters = 240.0, seconds = 60, speed = 4f))
+
+        assertEquals(0.0, breakdown.distanceFare, 1e-9)
+        assertEquals(0.70, breakdown.timeFare, 1e-9)
+    }
+
+    @Test
+    fun `km city keeps reading the threshold as km per hour`() {
+        // 12 km/h is about 3.33 m/s: 3.3 m/s waits, 3.4 m/s bills distance.
+        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 12.0))
+        val below = trip.drive(Leg(meters = 100.0, seconds = 60, speed = 3.3f))
+
+        assertEquals(0.0, below.distanceFare, 1e-9)
+        assertEquals(0.70, below.timeFare, 1e-9)
+
+        val above = trip.drive(Leg(meters = 100.0, seconds = 10, speed = 3.4f))
+
+        assertEquals(0.1 * 2.00, above.distanceFare, 0.001)
+        assertEquals(0.70, above.timeFare, 1e-9)
     }
 
     @Test

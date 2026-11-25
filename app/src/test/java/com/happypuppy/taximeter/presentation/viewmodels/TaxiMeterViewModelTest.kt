@@ -204,6 +204,40 @@ class TaxiMeterViewModelTest {
     }
 
     @Test
+    fun `rate indicator reads the mile city threshold as mph`() {
+        // New York's threshold of 12 is 12 mph: 11 mph waits (rate 2), 12 mph bills distance (rate 1).
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(11f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(10.0)
+        tick()
+        assertEquals(2, viewModel.uiState.value.currentRateNumber)
+
+        viewModel.setDebugSpeed(12f)
+        viewModel.addDebugDistance(10.0)
+        tick()
+        assertEquals(1, viewModel.uiState.value.currentRateNumber)
+    }
+
+    @Test
+    fun `rate indicator reads the km city threshold as km per hour`() {
+        val viewModel = createViewModel()
+        viewModel.setDebugCity(london.id)
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(11f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(10.0)
+        tick()
+        assertEquals(2, viewModel.uiState.value.currentRateNumber)
+
+        viewModel.setDebugSpeed(12f)
+        viewModel.addDebugDistance(10.0)
+        tick()
+        assertEquals(1, viewModel.uiState.value.currentRateNumber)
+    }
+
+    @Test
     fun `debug override bills the displayed debug distance`() {
         // Regression for W1.4: debug fares were computed from the real-GPS distance (always zero
         // in debug), while the screen showed the debug distance.
