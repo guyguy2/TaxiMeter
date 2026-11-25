@@ -72,6 +72,7 @@ This is an Android taxi meter application built with Jetpack Compose that calcul
 - **Target SDK**: 36
 - **Kotlin version**: 2.2.0
 - **Compose version**: 2025.07.00
+- **JDK**: The Gradle daemon is pinned to JDK 21 via `gradle/gradle-daemon-jvm.properties` (Daemon JVM criteria). Gradle 8.13 and Kotlin 2.2 fail on newer default JDKs (for example 25). Run `./gradlew ...` normally; the launcher JDK can be any version and the daemon runs on JDK 21, found in `~/.gradle/jdks` or auto-downloaded through the foojay toolchain resolver in `settings.gradle.kts`. Do not set `JAVA_HOME` to work around it. To change the version run `./gradlew updateDaemonJvm --jvm-version=<n>`.
 
 ## Google Maps API Setup
 
