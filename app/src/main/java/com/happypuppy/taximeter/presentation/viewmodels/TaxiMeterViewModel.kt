@@ -233,9 +233,7 @@ class TaxiMeterViewModel @Inject constructor(
             displayTotal = baseFare
         )}
         
-        if (!locationProvider.startLocationUpdates()) {
-            Log.w("TaxiMeterViewModel", "Location permission missing; trip runs on elapsed time only")
-        }
+        startLocationUpdates()
 
         // Start periodic UI updates
         tripJob = viewModelScope.launch {
@@ -250,6 +248,27 @@ class TaxiMeterViewModel @Inject constructor(
         }
     }
     
+    /** Starts GPS updates and records whether they could start; the banner follows this flag. */
+    private fun startLocationUpdates() {
+        val started = locationProvider.startLocationUpdates()
+        if (!started) {
+            Log.w("TaxiMeterViewModel", "Location permission missing; trip runs on elapsed time only")
+        }
+        _uiState.update { it.copy(locationUnavailable = !started) }
+    }
+
+    /**
+     * Called with the outcome of the runtime permission request. A grant during a trip starts the
+     * updates that [startTrip] could not, so the trip begins measuring distance without a restart.
+     */
+    fun onLocationPermissionResult(granted: Boolean) {
+        if (granted && _uiState.value.isRunning) {
+            startLocationUpdates()
+        } else {
+            _uiState.update { it.copy(locationUnavailable = !granted) }
+        }
+    }
+
     fun stopTrip() {
         tripJob?.cancel()
         locationProvider.stopLocationUpdates()
