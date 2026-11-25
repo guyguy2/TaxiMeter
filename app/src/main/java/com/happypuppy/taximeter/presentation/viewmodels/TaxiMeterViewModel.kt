@@ -439,6 +439,9 @@ class TaxiMeterViewModel @Inject constructor(
             lastDebugDistance = debugTotalDistance
         } else {
             // Reset debug state when disabling
+            // The real-GPS anchor predates the simulated stretch; the first real fix must not be
+            // measured from it.
+            locationFilter.reset()
             debugAutoIncrementJob?.cancel()
             debugTotalDistance = 0.0
         }

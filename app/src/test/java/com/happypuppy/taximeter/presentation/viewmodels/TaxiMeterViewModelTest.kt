@@ -418,6 +418,27 @@ class TaxiMeterViewModelTest {
     }
 
     @Test
+    fun `switching the debug override off mid trip does not turn the first real fix into a jump`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f))
+        provider.emit(fix(northMeters = 15.0, secondsAfterStart = 1, speed = 15f))
+        assertEquals(15.0, viewModel.uiState.value.distance, 0.5)
+
+        viewModel.toggleDebugOverride(true)
+        viewModel.toggleDebugOverride(false)
+
+        // 2 km on after 100 s is a plausible 20 m/s, so only a stale anchor would bill it.
+        provider.emit(fix(northMeters = 2_000.0, secondsAfterStart = 100, speed = 20f))
+        assertEquals(15.0, viewModel.uiState.value.distance, 0.5)
+
+        // The jump fix is the new anchor, so driving on is billed normally.
+        provider.emit(fix(northMeters = 2_020.0, secondsAfterStart = 101, speed = 20f))
+        assertEquals(35.0, viewModel.uiState.value.distance, 0.5)
+    }
+
+    @Test
     fun `rate indicator reads the mile city threshold as mph`() {
         // New York's threshold of 12 is 12 mph: 11 mph waits (rate 2), 12 mph bills distance (rate 1).
         val viewModel = createViewModel()
