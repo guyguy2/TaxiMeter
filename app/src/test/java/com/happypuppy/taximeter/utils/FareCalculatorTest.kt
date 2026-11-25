@@ -607,6 +607,18 @@ class FareCalculatorTest {
     }
 
     @Test
+    fun `float speed rounded from the threshold is charged as distance`() {
+        // The debug panel builds speeds as kmhToMs(x).toFloat(); for 12 km/h that Float is
+        // below the exact Double threshold, which used to bill the interval as waiting.
+        val trip = Trip(rates = pricing(speedThreshold = 12.0))
+        val speedAtThreshold = UnitConversions.kmhToMs(12.0).toFloat()
+        val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = speedAtThreshold))
+
+        assertEquals(100.0 / mile * 2.50, breakdown.distanceFare, 0.001)
+        assertEquals(0.0, breakdown.timeFare, 1e-9)
+    }
+
+    @Test
     fun `km pricing accumulates distance and waiting together`() {
         val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 10.0))
         trip.drive(Leg(meters = 1000.0, seconds = 100, speed = 10f))

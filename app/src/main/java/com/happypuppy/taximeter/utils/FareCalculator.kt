@@ -80,7 +80,7 @@ class FareCalculator @Inject constructor(
 
         var distanceFare = state.distanceFare
         var waitingFare = state.waitingFare
-        if (speedMetersPerSecond >= UnitConversions.kmhToMs(pricing.speedThreshold)) {
+        if (speedMetersPerSecond >= UnitConversions.kmhToMs(pricing.speedThreshold).toFloat()) {
             val distanceInUnit = when (pricing.distanceUnit) {
                 "MILE" -> UnitConversions.metersToMiles(distanceDelta)
                 else -> distanceDelta / 1000.0 // KM

@@ -181,6 +181,7 @@ class TaxiMeterViewModel @Inject constructor(
     }
     
     fun startTrip() {
+        tripJob?.cancel()
         tripStartTime = System.currentTimeMillis()
         totalDistance = 0.0
         lastDebugDistance = debugTotalDistance
@@ -217,6 +218,10 @@ class TaxiMeterViewModel @Inject constructor(
     fun stopTrip() {
         tripJob?.cancel()
         locationService.stopLocationUpdates()
+
+        // Final tick so the saved fare and duration are not up to a second stale.
+        _uiState.update { it.copy(duration = System.currentTimeMillis() - tripStartTime) }
+        calculateCurrentFare()
 
         _uiState.update { it.copy(
             isRunning = false,
@@ -276,6 +281,8 @@ class TaxiMeterViewModel @Inject constructor(
     }
     
     fun selectCity(cityId: Int) {
+        // Pricing must stay fixed for the length of a trip, or the fare could drop.
+        if (_uiState.value.isRunning) return
         viewModelScope.launch {
             cityPricingDao.setActiveCity(cityId)
         }
@@ -400,6 +407,7 @@ class TaxiMeterViewModel @Inject constructor(
     }
     
     fun setDebugCity(cityId: Int) {
+        if (_uiState.value.isRunning) return
         val city = _uiState.value.availableCities.find { it.id == cityId }
         _uiState.update { state ->
             state.copy(

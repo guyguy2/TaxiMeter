@@ -295,6 +295,50 @@ class TaxiMeterViewModelTest {
         )
     }
 
+    @Test
+    fun `city selection is ignored while a trip is running`() {
+        val viewModel = createViewModel()
+        viewModel.startTrip()
+
+        viewModel.selectCity(london.id)
+        viewModel.setDebugCity(london.id)
+
+        assertEquals(newYork, cityDao.activeCity.value)
+        assertEquals(newYork, viewModel.uiState.value.activePricing)
+
+        viewModel.stopTrip()
+        viewModel.selectCity(london.id)
+
+        assertEquals(london.id, viewModel.uiState.value.activePricing?.id)
+    }
+
+    @Test
+    fun `stopTrip saves a fare that already includes the minimum fare`() {
+        val pricey = newYork.copy(minimumFare = 8.00)
+        cityDao.cities.value = listOf(pricey, london)
+        cityDao.activeCity.value = pricey
+        val viewModel = createViewModel()
+
+        viewModel.startTrip()
+        viewModel.stopTrip()
+
+        assertEquals(8.00, tripDao.trips.value.single().totalFare, 0.001)
+    }
+
+    @Test
+    fun `calling startTrip twice does not start a second tick loop`() {
+        val viewModel = createViewModel()
+        viewModel.startTrip()
+        viewModel.startTrip()
+        viewModel.stopTrip()
+
+        // After stop, no tick loop may still be alive: advancing time must not change state.
+        val before = viewModel.uiState.value
+        tick()
+        tick()
+        assertEquals(before, viewModel.uiState.value)
+    }
+
     private fun city(
         id: Int,
         name: String,
