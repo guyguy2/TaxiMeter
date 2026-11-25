@@ -17,7 +17,7 @@ data class CityPricing(
     val perMinuteWait: Double,         // Waiting time rate
     val minimumFare: Double,           // Minimum fare amount
     val distanceUnit: String,          // "MILE" or "KM"
-    val speedThreshold: Double,        // Speed below which waiting rate applies (mph/kph)
+    val speedThreshold: Double,        // Speed below which waiting rate applies (mph for MILE cities, km/h for KM cities)
     val createdAt: Long,
     val updatedAt: Long
 )
