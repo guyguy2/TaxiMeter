@@ -1,6 +1,5 @@
 package com.happypuppy.taximeter.presentation.viewmodels
 
-import android.location.Location
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +8,7 @@ import com.happypuppy.taximeter.data.database.dao.SurchargeDao
 import com.happypuppy.taximeter.data.database.dao.TripHistoryDao
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.TripHistory
+import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.domain.models.DebugConfig
@@ -48,7 +48,7 @@ class TaxiMeterViewModel @Inject constructor(
     val uiState: StateFlow<TaxiMeterUiState> = _uiState.asStateFlow()
     
     private var tripStartTime: Long = 0
-    private var lastLocation: Location? = null
+    private var lastLocation: GpsFix? = null
     private var totalDistance: Double = 0.0
     private var fareState = FareState()
     private var tripJob: Job? = null
@@ -106,7 +106,7 @@ class TaxiMeterViewModel @Inject constructor(
     }
     
     /** Stores position, distance and speed only; the once-per-second trip tick owns fare recalculation. */
-    private fun updateTripMetrics(newLocation: Location) {
+    private fun updateTripMetrics(newLocation: GpsFix) {
         if (!_uiState.value.isRunning) return
         
         val debugConfig = _uiState.value.debugConfig
@@ -140,7 +140,7 @@ class TaxiMeterViewModel @Inject constructor(
                     state.copy(
                         distance = totalDistance,
                         duration = System.currentTimeMillis() - tripStartTime,
-                        currentSpeed = newLocation.speed
+                        currentSpeed = newLocation.speedMps ?: 0f
                     )
                 }
             }

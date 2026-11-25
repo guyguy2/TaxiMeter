@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.utils
 
+import com.happypuppy.taximeter.domain.models.GpsFix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

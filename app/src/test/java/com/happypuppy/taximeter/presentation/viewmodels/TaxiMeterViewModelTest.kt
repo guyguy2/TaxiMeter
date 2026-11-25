@@ -9,6 +9,7 @@ import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.GpsFixes.fix
 import com.happypuppy.taximeter.utils.FareCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -202,6 +203,22 @@ class TaxiMeterViewModelTest {
         val afterTick = viewModel.uiState.value
         assertNotNull(afterTick.fareBreakdown)
         assertTrue(afterTick.displayTotal > beforeLocation.displayTotal)
+    }
+
+    @Test
+    fun `real gps fixes along a straight drive add the driven distance`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // 15 m/s due north for 20 s, one fix per second.
+        for (i in 0..20) {
+            provider.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = 15f))
+        }
+
+        val state = viewModel.uiState.value
+        assertEquals(300.0, state.distance, 1.0)
+        assertEquals(15f, state.currentSpeed, 0.001f)
     }
 
     @Test

@@ -1,11 +1,11 @@
 package com.happypuppy.taximeter.services
 
-import android.location.Location
 import com.happypuppy.taximeter.domain.models.DebugLocationData
+import com.happypuppy.taximeter.domain.models.GpsFix
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.merge
 
 /**
@@ -17,13 +17,18 @@ class DebugLocationProvider(
     private val real: LocationProvider
 ) : LocationProvider, DebugLocationController {
 
-    private val simulated = MutableStateFlow<Location?>(null)
+    // Shared, not state: every setDebugLocationData call must reach the ViewModel even when the
+    // resulting fix equals the previous one.
+    private val simulated = MutableSharedFlow<GpsFix>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     private var debugData = DebugLocationData()
     private var isDebugModeEnabled = false
 
-    override val locationUpdates: Flow<Location> = merge(
+    override val locationUpdates: Flow<GpsFix> = merge(
         real.locationUpdates.filter { !isDebugModeEnabled },
-        simulated.filterNotNull()
+        simulated
     )
 
     override fun startLocationUpdates(): Boolean = real.startLocationUpdates()
@@ -50,12 +55,15 @@ class DebugLocationProvider(
             )
 
             // Create a simulated location with the debug speed
-            simulated.value = Location("debug").apply {
-                this.speed = speed
-                latitude = 0.0 // Can be set to a default or last known location
-                longitude = 0.0
-                time = System.currentTimeMillis()
-            }
+            simulated.tryEmit(
+                GpsFix(
+                    latitude = 0.0, // Can be set to a default or last known location
+                    longitude = 0.0,
+                    accuracyMeters = 1f,
+                    timestampMs = System.currentTimeMillis(),
+                    speedMps = speed
+                )
+            )
         }
     }
 

@@ -1,12 +1,12 @@
 package com.happypuppy.taximeter.fakes
 
-import android.location.Location
 import com.happypuppy.taximeter.domain.models.DebugLocationData
+import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.services.DebugLocationController
 import com.happypuppy.taximeter.services.LocationProvider
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -19,16 +19,19 @@ import kotlin.math.sqrt
  */
 class FakeLocationProvider(private val permissionGranted: Boolean = true) : LocationProvider {
 
-    private val updates = MutableStateFlow<Location?>(null)
-    override val locationUpdates: Flow<Location> = updates.filterNotNull()
+    private val updates = MutableSharedFlow<GpsFix>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    override val locationUpdates: Flow<GpsFix> = updates
 
     var startCalls = 0
         private set
     var stopCalls = 0
         private set
 
-    fun emit(location: Location) {
-        updates.value = location
+    fun emit(fix: GpsFix) {
+        updates.tryEmit(fix)
     }
 
     override fun startLocationUpdates(): Boolean {
@@ -70,7 +73,7 @@ class FakeDebugLocationController(private val provider: FakeLocationProvider) : 
     override fun setDebugLocationData(speed: Float, distance: Double) {
         if (!enabled) return
         data = DebugLocationData(speed = speed, distance = distance, isManual = true)
-        provider.emit(Location("debug"))
+        provider.emit(GpsFix(0.0, 0.0, accuracyMeters = 1f, timestampMs = 0L, speedMps = speed))
     }
 
     override fun getCurrentLocationData(): DebugLocationData = data

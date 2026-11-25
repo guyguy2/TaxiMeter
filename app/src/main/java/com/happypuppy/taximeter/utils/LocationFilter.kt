@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.utils
 
+import com.happypuppy.taximeter.domain.models.GpsFix
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.min
@@ -20,18 +21,6 @@ const val MAX_PLAUSIBLE_SPEED_MPS = 70.0
 
 /** Mean Earth radius used by the haversine formula. */
 const val EARTH_RADIUS_METERS = 6_371_000.0
-
-/**
- * A GPS fix as plain data, independent of android.location.Location so the filter can be
- * unit tested on the JVM. [speedMps] is null when the provider does not report a speed.
- */
-data class GpsFix(
-    val latitude: Double,
-    val longitude: Double,
-    val accuracyMeters: Float,
-    val timestampMs: Long,
-    val speedMps: Float? = null
-)
 
 /**
  * Great-circle distance in meters. Differs from android.location.Location.distanceBetween
