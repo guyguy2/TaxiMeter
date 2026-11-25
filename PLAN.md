@@ -94,6 +94,7 @@ Risk: the accumulator changes the `FareCalculator` contract and every caller and
 - [ ] **W2.5 Capture real start coordinates** so `TripHistory.startLatitude/Longitude` are set (today `startLatitude` is always 0.0).
 - [ ] **W2.6 Permission and availability state.** Add `locationUnavailable` (permission denied or location off) to `TaxiMeterUiState` and show a banner with a "grant permission" action. Today a denial only logs a warning and the meter silently runs on elapsed time.
 - [ ] **W2.7 Callback thread.** Move location callbacks off the main looper if profiling or the Wave 3 service calls for it.
+- [ ] **W2.8 Speed threshold unit (decided 2026-11-25).** Read `CityPricing.speedThreshold` as mph for MILE cities and km/h for KM cities (today the engine reads it as km/h for every city, so New York's 12 means about 7.5 mph). Failing tests first in `FareCalculatorTest`; update the `ViewModel` rate indicator to share one helper with the calculator; fix the "(mph/kph)" comment in `CityPricing`.
 
 Exit criteria: filter tests green; ViewModel test covers the permission-denied state; no debug location code in the release variant (check with a release build).
 
@@ -303,6 +304,6 @@ Append one dated entry per session: status snapshot, work completed, not done, a
   - Debug-only: `lastLocation` is not cleared when debug override is toggled off mid-trip, so the first real fix can add a jump.
   - Display: at trip start the display shows `baseFare`, then jumps to the minimum fare on the first tick when the minimum exceeds the flag drop (monotonic, cosmetic).
   - Tests: ViewModel tests cannot assert waiting accrual through the tick because elapsed time uses `System.currentTimeMillis()`; inject a time source when W3 reshapes the session.
-  - W5 (open product question): `CityPricing.speedThreshold` is commented "mph/kph" but the engine reads it as km/h for every city, so a mile city's 12 means about 7.5 mph. Needs a decision when city data is sourced.
+  - Threshold unit (decided: follow `distanceUnit`, scheduled as W2.8): `CityPricing.speedThreshold` is commented "mph/kph" but the engine reads it as km/h for every city, so a mile city's 12 means about 7.5 mph.
   - Pre-existing em dash in `androidTest/.../TaxiMeterContentUiTest.kt:23`.
 - Resume: Wave 2. Start with W2.1 (`LocationProvider` interface) and wire `LocationFilter` as W2.3, then W2.4. One-line prompt: "Start Wave 2 of PLAN.md on a new branch `plan-w2` from `plan-w1`; LocationFilter already exists in utils/, so W2.3 is wiring plus tests."
