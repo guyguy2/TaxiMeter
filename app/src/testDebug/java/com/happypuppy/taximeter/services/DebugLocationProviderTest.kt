@@ -1,7 +1,8 @@
 package com.happypuppy.taximeter.services
 
-import android.location.Location
+import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
+import com.happypuppy.taximeter.fakes.GpsFixes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
@@ -22,8 +23,8 @@ class DebugLocationProviderTest {
     private val real = FakeLocationProvider()
     private val provider = DebugLocationProvider(real)
 
-    private fun TestScope.collect(flow: Flow<Location>): List<Location> {
-        val received = mutableListOf<Location>()
+    private fun TestScope.collect(flow: Flow<GpsFix>): List<GpsFix> {
+        val received = mutableListOf<GpsFix>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { flow.toList(received) }
         return received
     }
@@ -31,7 +32,7 @@ class DebugLocationProviderTest {
     @Test
     fun `real fixes pass through while debug mode is off`() = runTest {
         val received = collect(provider.locationUpdates)
-        val fix = Location("gps")
+        val fix = GpsFixes.fix()
 
         real.emit(fix)
 
@@ -44,7 +45,7 @@ class DebugLocationProviderTest {
         val received = collect(provider.locationUpdates)
         provider.enableDebugMode(true)
 
-        real.emit(Location("gps"))
+        real.emit(GpsFixes.fix())
 
         assertTrue(received.isEmpty())
     }
@@ -89,12 +90,11 @@ class DebugLocationProviderTest {
     }
 
     @Test
-    fun `lifecycle and distance calls are delegated to the real provider`() {
+    fun `lifecycle calls are delegated to the real provider`() {
         assertTrue(provider.startLocationUpdates())
         provider.stopLocationUpdates()
 
         assertEquals(1, real.startCalls)
         assertEquals(1, real.stopCalls)
-        assertEquals(real.calculateDistance(0.0, 0.0, 0.0, 1.0), provider.calculateDistance(0.0, 0.0, 0.0, 1.0), 0.0f)
     }
 }

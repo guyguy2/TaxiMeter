@@ -9,6 +9,8 @@ import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.SchedulerClock
+import com.happypuppy.taximeter.fakes.GpsFixes.fix
 import com.happypuppy.taximeter.utils.FareCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,7 +71,8 @@ class TaxiMeterViewModelTest {
         tripHistoryDao = tripDao,
         locationProvider = locationProvider,
         debugLocation = FakeDebugLocationController(locationProvider),
-        fareCalculator = FareCalculator(fixedClock)
+        fareCalculator = FareCalculator(fixedClock),
+        clock = SchedulerClock(dispatcher.scheduler)
     )
 
     /** Runs one trip tick (the ViewModel's once-per-second loop) in virtual time. */
@@ -202,6 +205,237 @@ class TaxiMeterViewModelTest {
         val afterTick = viewModel.uiState.value
         assertNotNull(afterTick.fareBreakdown)
         assertTrue(afterTick.displayTotal > beforeLocation.displayTotal)
+    }
+
+    @Test
+    fun `real gps fixes along a straight drive add the driven distance`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // 15 m/s due north for 20 s, one fix per second.
+        for (i in 0..20) {
+            provider.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = 15f))
+        }
+
+        val state = viewModel.uiState.value
+        assertEquals(300.0, state.distance, 1.0)
+        assertEquals(15f, state.currentSpeed, 0.001f)
+    }
+
+    @Test
+    fun `stationary gps noise adds no distance`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // Wobble of up to 3 m around one spot, well inside the 10 m accuracy radius.
+        val wobble = doubleArrayOf(2.1, -1.4, 3.0, -2.7, 0.6, -3.0, 1.8, 2.9, -0.5, -2.2)
+        for (i in 0..60) {
+            provider.emit(
+                fix(
+                    northMeters = wobble[i % wobble.size],
+                    eastMeters = wobble[(i * 7) % wobble.size],
+                    secondsAfterStart = i,
+                    accuracy = 10f,
+                    speed = 0.1f
+                )
+            )
+        }
+
+        assertEquals(0.0, viewModel.uiState.value.distance, 0.0)
+    }
+
+    @Test
+    fun `a low accuracy fix mid drive is dropped and the full drive is still billed`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..20) {
+            val bad = i == 10
+            provider.emit(
+                fix(
+                    northMeters = if (bad) 15.0 * i + 400.0 else 15.0 * i,
+                    secondsAfterStart = i,
+                    accuracy = if (bad) 150f else 5f,
+                    speed = 15f
+                )
+            )
+        }
+
+        assertEquals(300.0, viewModel.uiState.value.distance, 1.0)
+    }
+
+    @Test
+    fun `an isolated glitch fix far from the route adds no distance`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..20) {
+            val glitch = i == 10
+            provider.emit(
+                fix(
+                    northMeters = if (glitch) 50_000.0 else 15.0 * i,
+                    secondsAfterStart = i,
+                    speed = 15f
+                )
+            )
+        }
+
+        assertEquals(300.0, viewModel.uiState.value.distance, 1.0)
+    }
+
+    @Test
+    fun `reported doppler speed is preferred over the speed implied by the fixes`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // The fixes are 20 m apart one second apart, but the receiver reports 12 m/s.
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 12f))
+        provider.emit(fix(northMeters = 20.0, secondsAfterStart = 1, speed = 12f))
+
+        assertEquals(12f, viewModel.uiState.value.currentSpeed, 0.001f)
+    }
+
+    @Test
+    fun `speed falls back to distance over time when the fix reports none`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..5) {
+            provider.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = null))
+        }
+
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.1f)
+    }
+
+    @Test
+    fun `speed of a low accuracy fix is ignored`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f))
+        provider.emit(fix(northMeters = 15.0, secondsAfterStart = 1, speed = 15f))
+
+        provider.emit(fix(northMeters = 30.0, secondsAfterStart = 2, accuracy = 150f, speed = 40f))
+
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+    }
+
+    @Test
+    fun `speed counts as unknown after a few seconds without a fix so waiting is billed`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f))
+        provider.emit(fix(northMeters = 15.0, secondsAfterStart = 1, speed = 15f))
+
+        // Just inside the timeout the last speed still holds.
+        repeat((STALE_SPEED_TIMEOUT_MS / 1000).toInt() - 1) { tick() }
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+        assertEquals(1, viewModel.uiState.value.currentRateNumber)
+
+        // A tunnel: no fix for the whole timeout.
+        tick()
+        assertEquals(0f, viewModel.uiState.value.currentSpeed, 0.0f)
+        assertEquals(2, viewModel.uiState.value.currentRateNumber)
+
+        // Fixes resume and the speed comes back.
+        provider.emit(fix(northMeters = 100.0, secondsAfterStart = 8, speed = 15f))
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+    }
+
+    @Test
+    fun `a steady stream of fixes never goes stale`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..20) {
+            provider.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = 15f))
+            tick()
+        }
+
+        assertEquals(15f, viewModel.uiState.value.currentSpeed, 0.001f)
+        assertEquals(1, viewModel.uiState.value.currentRateNumber)
+    }
+
+    @Test
+    fun `saved trip records the first accepted fix as start and the last as end`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // A poor first fix is skipped; the start is the first one the filter accepts.
+        provider.emit(fix(northMeters = 900.0, secondsAfterStart = 0, accuracy = 150f))
+        val first = fix(northMeters = 0.0, secondsAfterStart = 1)
+        val last = fix(northMeters = 300.0, secondsAfterStart = 21)
+        provider.emit(first)
+        for (i in 2..20) provider.emit(fix(northMeters = 15.0 * (i - 1), secondsAfterStart = i))
+        provider.emit(last)
+        viewModel.stopTrip()
+
+        val trip = tripDao.trips.value.single()
+        assertEquals(first.latitude, trip.startLatitude, 1e-9)
+        assertEquals(first.longitude, trip.startLongitude, 1e-9)
+        assertEquals(last.latitude, trip.endLatitude!!, 1e-9)
+        assertEquals(last.longitude, trip.endLongitude!!, 1e-9)
+    }
+
+    @Test
+    fun `a second trip records its own start coordinates`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0))
+        viewModel.stopTrip()
+        viewModel.resetTrip()
+
+        viewModel.startTrip()
+        val secondStart = fix(northMeters = 1_000.0, secondsAfterStart = 600)
+        provider.emit(secondStart)
+        viewModel.stopTrip()
+
+        val trip = tripDao.trips.value.last()
+        assertEquals(secondStart.latitude, trip.startLatitude, 1e-9)
+    }
+
+    @Test
+    fun `a trip without any fix saves zero start coordinates and no end coordinates`() {
+        val viewModel = createViewModel(FakeLocationProvider())
+        viewModel.startTrip()
+        viewModel.stopTrip()
+
+        val trip = tripDao.trips.value.single()
+        assertEquals(0.0, trip.startLatitude, 0.0)
+        assertEquals(0.0, trip.startLongitude, 0.0)
+        assertNull(trip.endLatitude)
+        assertNull(trip.endLongitude)
+    }
+
+    @Test
+    fun `switching the debug override off mid trip does not turn the first real fix into a jump`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f))
+        provider.emit(fix(northMeters = 15.0, secondsAfterStart = 1, speed = 15f))
+        assertEquals(15.0, viewModel.uiState.value.distance, 0.5)
+
+        viewModel.toggleDebugOverride(true)
+        viewModel.toggleDebugOverride(false)
+
+        // 2 km on after 100 s is a plausible 20 m/s, so only a stale anchor would bill it.
+        provider.emit(fix(northMeters = 2_000.0, secondsAfterStart = 100, speed = 20f))
+        assertEquals(15.0, viewModel.uiState.value.distance, 0.5)
+
+        // The jump fix is the new anchor, so driving on is billed normally.
+        provider.emit(fix(northMeters = 2_020.0, secondsAfterStart = 101, speed = 20f))
+        assertEquals(35.0, viewModel.uiState.value.distance, 0.5)
     }
 
     @Test

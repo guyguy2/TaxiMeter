@@ -1,6 +1,6 @@
 package com.happypuppy.taximeter.services
 
-import android.location.Location
+import com.happypuppy.taximeter.domain.models.GpsFix
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -9,14 +9,11 @@ import kotlinx.coroutines.flow.Flow
  * touching trip logic.
  */
 interface LocationProvider {
-    /** Fixes in arrival order; the element type is the only place `Location` appears. */
-    val locationUpdates: Flow<Location>
+    /** Fixes in arrival order, as plain [GpsFix] data so the ViewModel never sees `Location`. */
+    val locationUpdates: Flow<GpsFix>
 
     /** Returns false when the runtime location permission has not been granted. */
     fun startLocationUpdates(): Boolean
 
     fun stopLocationUpdates()
-
-    /** Distance in meters between two coordinates. */
-    fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float
 }
