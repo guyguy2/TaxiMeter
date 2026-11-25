@@ -14,7 +14,7 @@
 
     <issue
         id="AndroidGradlePluginVersion"
-        message="A newer version of Gradle than 8.13 is available: 8.14.5"
+        message="A newer version of Gradle than 8.13 is available: 8.14.8"
         errorLine1="distributionUrl=https\://services.gradle.org/distributions/gradle-8.13-bin.zip"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -25,7 +25,7 @@
 
     <issue
         id="AndroidGradlePluginVersion"
-        message="A newer version of com.android.application than 8.13.1 is available: 9.4.0. (There is also a newer version of 8.13.𝑥 available, if upgrading to 9.4.0 is difficult: 8.13.2)"
+        message="A newer version of com.android.application than 8.13.1 is available: 9.5.3. (There is also a newer version of 8.13.𝑥 available, if upgrading to 9.5.3 is difficult: 8.13.2)"
         errorLine1="agp = &quot;8.13.1&quot;"
         errorLine2="      ~~~~~~~~">
         <location
@@ -36,7 +36,7 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.core:core-ktx than 1.18.0 is available: 1.19.0"
+        message="A newer version of androidx.core:core-ktx than 1.18.0 is available: 1.19.1"
         errorLine1="coreKtx = &quot;1.18.0&quot;"
         errorLine2="          ~~~~~~~~">
         <location
@@ -47,7 +47,7 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.10.0 is available: 2.11.0"
+        message="A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.10.0 is available: 2.11.1"
         errorLine1="lifecycleRuntimeKtx = &quot;2.10.0&quot;"
         errorLine2="                      ~~~~~~~~">
         <location
@@ -58,7 +58,7 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.compose:compose-bom than 2025.12.00 is available: 2026.09.00"
+        message="A newer version of androidx.compose:compose-bom than 2025.12.00 is available: 2026.11.01"
         errorLine1="composeBom = &quot;2025.12.00&quot;"
         errorLine2="             ~~~~~~~~~~~~">
         <location
@@ -124,7 +124,7 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.navigation:navigation-compose than 2.9.8 is available: 2.10.1"
+        message="A newer version of androidx.navigation:navigation-compose than 2.9.8 is available: 2.10.2"
         errorLine1="navigationCompose = &quot;2.9.8&quot;"
         errorLine2="                    ~~~~~~~">
         <location
@@ -134,8 +134,19 @@
     </issue>
 
     <issue
+        id="GradleDependency"
+        message="A newer version of com.google.devtools.ksp than 2.3.3 is available: 2.3.14"
+        errorLine1="ksp = &quot;2.3.3&quot;"
+        errorLine2="      ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="19"
+            column="7"/>
+    </issue>
+
+    <issue
         id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlin.android than 2.2.21 is available: 2.4.20"
+        message="A newer version of org.jetbrains.kotlin.android than 2.2.21 is available: 2.4.21"
         errorLine1="kotlin = &quot;2.2.21&quot;"
         errorLine2="         ~~~~~~~~">
         <location
@@ -146,7 +157,7 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.2.21 is available: 2.4.20"
+        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.2.21 is available: 2.4.21"
         errorLine1="kotlin = &quot;2.2.21&quot;"
         errorLine2="         ~~~~~~~~">
         <location
