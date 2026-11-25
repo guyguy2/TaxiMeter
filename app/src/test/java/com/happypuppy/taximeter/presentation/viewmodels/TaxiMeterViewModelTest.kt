@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.presentation.viewmodels
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.fakes.FakeCityPricingDao
 import com.happypuppy.taximeter.fakes.FakeFusedLocationProviderClient
@@ -200,6 +201,98 @@ class TaxiMeterViewModelTest {
         val afterTick = viewModel.uiState.value
         assertNotNull(afterTick.fareBreakdown)
         assertTrue(afterTick.displayTotal > beforeLocation.displayTotal)
+    }
+
+    @Test
+    fun `debug override bills the displayed debug distance`() {
+        // Regression for W1.4: debug fares were computed from the real-GPS distance (always zero
+        // in debug), while the screen showed the debug distance.
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+
+        val state = viewModel.uiState.value
+        assertEquals(METERS_PER_MILE, state.distance, 0.001)
+        assertEquals(newYork.perMileRate, state.fareBreakdown!!.distanceFare, 0.001)
+        assertEquals(newYork.baseFare + newYork.perMileRate + 2.0, state.displayTotal, 0.001)
+    }
+
+    @Test
+    fun `debug distance reset mid-trip never lowers the fare and later distance is still billed`() {
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+        val beforeReset = viewModel.uiState.value
+
+        // IDLE zeroes the debug counter (it goes backwards); then 500 m more are driven.
+        viewModel.setDebugTripState(DebugTripState.IDLE)
+        tick()
+        assertTrue(viewModel.uiState.value.displayTotal >= beforeReset.displayTotal)
+        assertEquals(METERS_PER_MILE, viewModel.uiState.value.distance, 0.001)
+        viewModel.addDebugDistance(500.0)
+        tick()
+
+        val afterReset = viewModel.uiState.value
+        assertTrue(afterReset.displayTotal >= beforeReset.displayTotal)
+        assertEquals(METERS_PER_MILE + 500.0, afterReset.distance, 0.001)
+        assertEquals(
+            (METERS_PER_MILE + 500.0) / METERS_PER_MILE * newYork.perMileRate,
+            afterReset.fareBreakdown!!.distanceFare,
+            0.001
+        )
+    }
+
+    @Test
+    fun `debug distance from before the trip is not billed to the next trip`() {
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+        viewModel.stopTrip()
+        viewModel.resetTrip()
+
+        viewModel.startTrip()
+        viewModel.addDebugDistance(100.0)
+        tick()
+
+        val state = viewModel.uiState.value
+        assertEquals(100.0, state.distance, 0.001)
+        assertEquals(100.0 / METERS_PER_MILE * newYork.perMileRate, state.fareBreakdown!!.distanceFare, 0.001)
+    }
+
+    @Test
+    fun `re-enabling debug override mid-trip bills only distance driven after the switch`() {
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+        val beforeSwitch = viewModel.uiState.value
+
+        // Switching the source off and on again restarts the debug counter from zero.
+        viewModel.toggleDebugOverride(false)
+        viewModel.toggleDebugOverride(true)
+        viewModel.addDebugDistance(200.0)
+        tick()
+
+        val afterSwitch = viewModel.uiState.value
+        assertTrue(afterSwitch.displayTotal >= beforeSwitch.displayTotal)
+        assertEquals(METERS_PER_MILE + 200.0, afterSwitch.distance, 0.001)
+        assertEquals(
+            (METERS_PER_MILE + 200.0) / METERS_PER_MILE * newYork.perMileRate,
+            afterSwitch.fareBreakdown!!.distanceFare,
+            0.001
+        )
     }
 
     private fun city(
