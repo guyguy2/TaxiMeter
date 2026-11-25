@@ -127,7 +127,7 @@ fun DebugPanel(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    DebugTripState.values().forEach { state ->
+                    DebugTripState.entries.forEach { state ->
                         FilterChip(
                             selected = debugConfig.manualState == state,
                             onClick = { onStateChanged(state) },
