@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.utils
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.FareBreakdown
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -25,7 +26,7 @@ class FareCalculator @Inject constructor(
 
         // Convert distance based on unit preference
         val distance = when (pricing.distanceUnit) {
-            "MILE" -> distanceInMeters / 1609.34
+            "MILE" -> UnitConversions.metersToMiles(distanceInMeters)
             else -> distanceInMeters / 1000.0 // KM
         }
 
@@ -39,7 +40,7 @@ class FareCalculator @Inject constructor(
         }
 
         // Calculate based on speed threshold
-        val speedThresholdMs = pricing.speedThreshold / 3.6 // Convert km/h to m/s
+        val speedThresholdMs = UnitConversions.kmhToMs(pricing.speedThreshold) // km/h to m/s
 
         val distanceFare: Double
         val timeFare: Double
@@ -131,11 +132,3 @@ class FareCalculator @Inject constructor(
         }
     }
 }
-
-data class FareBreakdown(
-    val baseFare: Double,
-    val distanceFare: Double,
-    val timeFare: Double,
-    val surcharges: Double,
-    val totalFare: Double
-)

@@ -23,6 +23,7 @@ import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.presentation.components.DebugPanel
 import com.happypuppy.taximeter.presentation.components.MeterRow
 import com.happypuppy.taximeter.ui.theme.*
+import com.happypuppy.taximeter.utils.UnitConversions
 
 /**
  * Action callbacks bundled together so the stateless [TaxiMeterContent]
@@ -388,7 +389,7 @@ private fun MeterControlButton(
 
 private fun formatDistance(meters: Double, unit: String): String {
     return when (unit) {
-        "MILE" -> String.format(java.util.Locale.US, "%.2f mi", meters / 1609.34)
+        "MILE" -> String.format(java.util.Locale.US, "%.2f mi", UnitConversions.metersToMiles(meters))
         else -> String.format(java.util.Locale.US, "%.2f km", meters / 1000)
     }
 }

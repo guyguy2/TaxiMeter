@@ -16,6 +16,7 @@ import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.services.LocationService
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.utils.FareCalculator
+import com.happypuppy.taximeter.utils.UnitConversions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -157,7 +158,7 @@ class TaxiMeterViewModel @Inject constructor(
         val displayTotal = fareBreakdown.totalFare
 
         // Determine rate number based on current speed vs threshold
-        val speedThresholdMs = (pricing.speedThreshold / 3.6).toFloat()
+        val speedThresholdMs = UnitConversions.kmhToMs(pricing.speedThreshold).toFloat()
         val currentRateNumber = if (_uiState.value.currentSpeed < speedThresholdMs) 2 else 1
 
         _uiState.update { it.copy(
@@ -437,8 +438,8 @@ class TaxiMeterViewModel @Inject constructor(
         if (config.isDebugOverrideEnabled) {
             // Convert speed from config units to m/s for internal use
             val speedInMs = when (_uiState.value.activePricing?.distanceUnit) {
-                "MILE" -> speed * 0.44704f // mph to m/s
-                else -> speed / 3.6f // km/h to m/s
+                "MILE" -> UnitConversions.mphToMs(speed.toDouble()).toFloat() // mph to m/s
+                else -> UnitConversions.kmhToMs(speed.toDouble()).toFloat() // km/h to m/s
             }
             
             locationService.setDebugLocationData(speedInMs, distance)
