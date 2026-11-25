@@ -57,6 +57,8 @@ class TaxiMeterViewModel @Inject constructor(
     private var tripStartTime: Long = 0
     /** Every real fix passes through this before it may add distance. */
     private val locationFilter = LocationFilter()
+    /** First fix the filter accepted during the current trip; null until one arrives. */
+    private var tripStartFix: GpsFix? = null
     /** Clock time of the last fix that gave a speed; drives the stale-speed timeout. */
     private var lastSpeedUpdateMs: Long = 0
     private var totalDistance: Double = 0.0
@@ -142,6 +144,7 @@ class TaxiMeterViewModel @Inject constructor(
             val previousAnchor = locationFilter.anchorFix
             val added = locationFilter.accept(newLocation)
             totalDistance += added
+            if (tripStartFix == null) tripStartFix = locationFilter.anchorFix
 
             // Doppler speed when the fix has it, else distance over time between accepted fixes.
             // A fix with unusable accuracy says nothing about speed either.
@@ -217,6 +220,7 @@ class TaxiMeterViewModel @Inject constructor(
         lastDebugDistance = debugTotalDistance
         fareState = FareState()
         locationFilter.reset()
+        tripStartFix = null
 
         val baseFare = _uiState.value.activePricing?.baseFare ?: 0.0
         _uiState.update { it.copy(
@@ -271,6 +275,7 @@ class TaxiMeterViewModel @Inject constructor(
         totalDistance = 0.0
         fareState = FareState()
         locationFilter.reset()
+        tripStartFix = null
         tripStartTime = 0
 
         _uiState.update { it.copy(
@@ -301,8 +306,9 @@ class TaxiMeterViewModel @Inject constructor(
                         totalDistance = totalDistance,
                         totalDuration = state.duration / 1000,
                         totalFare = state.currentFare,
-                        startLatitude = 0.0, // TODO: Store actual start coordinates
-                        startLongitude = 0.0,
+                        // The column is non-null, so a trip with no fix at all is stored as 0.0.
+                        startLatitude = tripStartFix?.latitude ?: 0.0,
+                        startLongitude = tripStartFix?.longitude ?: 0.0,
                         endLatitude = locationFilter.anchorFix?.latitude,
                         endLongitude = locationFilter.anchorFix?.longitude,
                         routePolyline = null

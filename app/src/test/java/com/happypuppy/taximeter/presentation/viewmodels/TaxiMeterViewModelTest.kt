@@ -365,6 +365,59 @@ class TaxiMeterViewModelTest {
     }
 
     @Test
+    fun `saved trip records the first accepted fix as start and the last as end`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // A poor first fix is skipped; the start is the first one the filter accepts.
+        provider.emit(fix(northMeters = 900.0, secondsAfterStart = 0, accuracy = 150f))
+        val first = fix(northMeters = 0.0, secondsAfterStart = 1)
+        val last = fix(northMeters = 300.0, secondsAfterStart = 21)
+        provider.emit(first)
+        for (i in 2..20) provider.emit(fix(northMeters = 15.0 * (i - 1), secondsAfterStart = i))
+        provider.emit(last)
+        viewModel.stopTrip()
+
+        val trip = tripDao.trips.value.single()
+        assertEquals(first.latitude, trip.startLatitude, 1e-9)
+        assertEquals(first.longitude, trip.startLongitude, 1e-9)
+        assertEquals(last.latitude, trip.endLatitude!!, 1e-9)
+        assertEquals(last.longitude, trip.endLongitude!!, 1e-9)
+    }
+
+    @Test
+    fun `a second trip records its own start coordinates`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0))
+        viewModel.stopTrip()
+        viewModel.resetTrip()
+
+        viewModel.startTrip()
+        val secondStart = fix(northMeters = 1_000.0, secondsAfterStart = 600)
+        provider.emit(secondStart)
+        viewModel.stopTrip()
+
+        val trip = tripDao.trips.value.last()
+        assertEquals(secondStart.latitude, trip.startLatitude, 1e-9)
+    }
+
+    @Test
+    fun `a trip without any fix saves zero start coordinates and no end coordinates`() {
+        val viewModel = createViewModel(FakeLocationProvider())
+        viewModel.startTrip()
+        viewModel.stopTrip()
+
+        val trip = tripDao.trips.value.single()
+        assertEquals(0.0, trip.startLatitude, 0.0)
+        assertEquals(0.0, trip.startLongitude, 0.0)
+        assertNull(trip.endLatitude)
+        assertNull(trip.endLongitude)
+    }
+
+    @Test
     fun `rate indicator reads the mile city threshold as mph`() {
         // New York's threshold of 12 is 12 mph: 11 mph waits (rate 2), 12 mph bills distance (rate 1).
         val viewModel = createViewModel()
