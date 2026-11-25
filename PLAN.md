@@ -70,14 +70,14 @@ Earlier sessions were tagged "Wave 1" to "Wave 12" in commit messages and docs. 
 
 **Goal:** reproducible builds, and a fare that never goes down during a trip.
 
-- [ ] **W1.1 Pin the JDK.** Add Gradle daemon JVM criteria (`./gradlew updateDaemonJvm --jvm-version=21`, producing `gradle/gradle-daemon-jvm.properties`) and commit it. Verify a clean build from a shell whose default JDK is 25. Document in `CLAUDE.md`. Untested approach: verify first, fall back to a toolchain or documented `JAVA_HOME` if it does not work.
-- [ ] **W1.2 Cumulative fare model.** Today `FareCalculator.calculateFare` recomputes from totals and charges either waiting time or distance depending on the current speed sample, so TOTAL can drop or jump. Replace it with an accumulator that, per tick, adds distance fare for distance travelled at or above the threshold speed and waiting fare for seconds below it. Both components only grow.
+- [x] **W1.1 Pin the JDK.** Add Gradle daemon JVM criteria (`./gradlew updateDaemonJvm --jvm-version=21`, producing `gradle/gradle-daemon-jvm.properties`) and commit it. Verify a clean build from a shell whose default JDK is 25. Document in `CLAUDE.md`. Untested approach: verify first, fall back to a toolchain or documented `JAVA_HOME` if it does not work.
+- [x] **W1.2 Cumulative fare model.** Today `FareCalculator.calculateFare` recomputes from totals and charges either waiting time or distance depending on the current speed sample, so TOTAL can drop or jump. Replace it with an accumulator that, per tick, adds distance fare for distance travelled at or above the threshold speed and waiting fare for seconds below it. Both components only grow.
   - Failing tests first: fare is monotonic across a speed sequence that crosses the threshold both ways; a stop-and-go trip equals the sum of its legs; flag drop and minimum fare still apply; percentage surcharges apply to the running subtotal.
   - Decide and document how percentage surcharges and the minimum fare interact with accumulation.
-- [ ] **W1.3 Single tick source.** One loop in the ViewModel owns fare recalculation. Location updates only update position and distance. Removes the double `calculateCurrentFare()` per second.
-- [ ] **W1.4 Debug-mode distance bug.** `calculateCurrentFare()` passes `totalDistance` while debug override updates `state.distance` from the debug data, so debug fares appear to use zero distance. Reproduce with a ViewModel test, then fix.
-- [ ] **W1.5 `UnitConversions`** object for `1609.34`, `3.6`, `0.44704`, with tests. Move `FareBreakdown` to `domain/models/`.
-- [ ] **W1.6 Kotlin DSL cleanups** (see "Language and tooling status"). Un-comment `org.gradle.parallel=true`.
+- [x] **W1.3 Single tick source.** One loop in the ViewModel owns fare recalculation. Location updates only update position and distance. Removes the double `calculateCurrentFare()` per second.
+- [x] **W1.4 Debug-mode distance bug.** `calculateCurrentFare()` passes `totalDistance` while debug override updates `state.distance` from the debug data, so debug fares appear to use zero distance. Reproduce with a ViewModel test, then fix.
+- [x] **W1.5 `UnitConversions`** object for `1609.34`, `3.6`, `0.44704`, with tests. Move `FareBreakdown` to `domain/models/`.
+- [x] **W1.6 Kotlin DSL cleanups** (see "Language and tooling status"). Un-comment `org.gradle.parallel=true`.
 
 Exit criteria: all tests green on JDK 21 through the pinned daemon; monotonicity test present and green.
 
@@ -89,7 +89,7 @@ Risk: the accumulator changes the `FareCalculator` contract and every caller and
 
 - [ ] **W2.1 `LocationProvider` interface**, bound in `LocationModule`. The ViewModel depends on the interface; the real implementation wraps `FusedLocationProviderClient`.
 - [ ] **W2.2 Move debug simulation out of production `LocationService`.** `enableDebugMode`, `setDebugLocationData` and the simulated `Location` currently live in the production singleton. Provide them as a separate implementation used only in debug builds.
-- [ ] **W2.3 Accuracy and jitter filter.** Drop fixes with poor `accuracy` (threshold a named constant), ignore displacements smaller than the fix accuracy at near-zero speed, ignore implausible jumps. Pure function with unit tests on synthetic fix sequences: stationary noise adds zero distance, a straight drive adds the expected distance, a bad fix is dropped.
+- [ ] **W2.3 Accuracy and jitter filter.** PARTIAL: the pure `utils/LocationFilter.kt` and its tests landed in Wave 1; wiring it into the location path is still open. Drop fixes with poor `accuracy` (threshold a named constant), ignore displacements smaller than the fix accuracy at near-zero speed, ignore implausible jumps. Pure function with unit tests on synthetic fix sequences: stationary noise adds zero distance, a straight drive adds the expected distance, a bad fix is dropped.
 - [ ] **W2.4 Prefer Doppler speed** (`Location.speed` when `hasSpeed()`), fall back to distance over time.
 - [ ] **W2.5 Capture real start coordinates** so `TripHistory.startLatitude/Longitude` are set (today `startLatitude` is always 0.0).
 - [ ] **W2.6 Permission and availability state.** Add `locationUnavailable` (permission denied or location off) to `TaxiMeterUiState` and show a banner with a "grant permission" action. Today a denial only logs a warning and the meter silently runs on elapsed time.
@@ -282,3 +282,27 @@ Append one dated entry per session: status snapshot, work completed, not done, a
 - Status: no code changes. Build verified with JDK 21 (`assembleDebug` PASS, 44/44 unit tests PASS). Default JDK 25 fails the build.
 - Done: wrote this plan, consolidated three older planning docs into it, renumbered waves from 1.
 - Resume: start Wave 1 with W1.1 (JDK pin) and the failing monotonic-fare tests from W1.2.
+
+### 2026-11-25 - Wave 1 (branch `plan-w1`, not merged into main, not pushed)
+
+- Status: `assembleDebug`, `testDebugUnitTest`, `lintDebug` PASS through the pinned daemon with `JAVA_HOME` unset. 101 unit tests, 0 failures (44 before: FareCalculator 39, LocationFilter 25, ViewModel 15, UnitConversions 6, others unchanged). `connectedDebugAndroidTest` 13/13 PASS on the emulator.
+- Done: W1.1 to W1.6, plus the pure GPS filter pulled forward from W2.3 (filter only; wiring open). Built with parallel subagent streams A (build), B (fare engine), D (filter), then C (ViewModel) from the merged tip, then a reviewer pass; real findings fixed test-first.
+- Setup notes: the planning-doc commit landed on main (as the kickoff ordered) before `plan-w1` was cut. A dedicated lint baseline refresh was needed first (9 upstream version nudges drifted, KSP is a new baseline entry); no code issues.
+- JDK pin: `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=21`) works, with the foojay toolchain resolver plugin added to `settings.gradle.kts` (required for `updateDaemonJvm`). Verified with `JAVA_HOME` unset on a machine whose default JDK is newer than 21.
+- Fare semantics decided (product behavior):
+  - Per tick, a speed at or above the threshold bills the distance since the last tick and no time; below it bills the elapsed seconds at the waiting rate and the distance is not billed, ever.
+  - Percentage surcharges apply to base + distance + waiting at read time (not to fixed surcharges or each other). Minimum fare applies to the total including surcharges on every read.
+  - Surcharges are latched by id once applicable, so a time window closing mid-trip cannot lower the total. Side effect: a surcharge can outlive its window for the rest of that trip.
+  - Backwards distance or time readings are clamped to zero delta.
+  - City selection (including debug city) is ignored while a trip is running, so pricing is fixed for the trip.
+  - Debug override distance shown is now trip-relative (forward movement since trip or source start) and is what is billed and saved.
+  - The fare refreshes once per second only; a GPS fix no longer updates it immediately. `stopTrip` runs a final tick.
+- Review fixes after the reviewer pass: Float-versus-Double threshold comparison (debug speeds at the threshold billed as waiting), mid-trip city change could lower the total, stale fare on quick stop, double tick loop on repeated `startTrip`, `LocationFilter` zero accuracy and NaN speed.
+- Not done, from the review (deferred, none block Wave 1):
+  - W2: `currentSpeed` is stale when GPS goes quiet (no waiting billed in a tunnel); `LocationFilter` has no re-anchor path after a bad first fix (self-heals slowly); the real-GPS branch of `updateTripMetrics` has no JVM test (`Location` is stubbed); a tighter `slowCreep` test assertion.
+  - Debug-only: `lastLocation` is not cleared when debug override is toggled off mid-trip, so the first real fix can add a jump.
+  - Display: at trip start the display shows `baseFare`, then jumps to the minimum fare on the first tick when the minimum exceeds the flag drop (monotonic, cosmetic).
+  - Tests: ViewModel tests cannot assert waiting accrual through the tick because elapsed time uses `System.currentTimeMillis()`; inject a time source when W3 reshapes the session.
+  - W5 (open product question): `CityPricing.speedThreshold` is commented "mph/kph" but the engine reads it as km/h for every city, so a mile city's 12 means about 7.5 mph. Needs a decision when city data is sourced.
+  - Pre-existing em dash in `androidTest/.../TaxiMeterContentUiTest.kt:23`.
+- Resume: Wave 2. Start with W2.1 (`LocationProvider` interface) and wire `LocationFilter` as W2.3, then W2.4. One-line prompt: "Start Wave 2 of PLAN.md on a new branch `plan-w2` from `plan-w1`; LocationFilter already exists in utils/, so W2.3 is wiring plus tests."

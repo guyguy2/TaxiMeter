@@ -16,6 +16,8 @@ import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.services.LocationService
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.utils.FareCalculator
+import com.happypuppy.taximeter.utils.FareState
+import com.happypuppy.taximeter.utils.UnitConversions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.max
 
 @HiltViewModel
 class TaxiMeterViewModel @Inject constructor(
@@ -45,6 +48,7 @@ class TaxiMeterViewModel @Inject constructor(
     private var tripStartTime: Long = 0
     private var lastLocation: Location? = null
     private var totalDistance: Double = 0.0
+    private var fareState = FareState()
     private var tripJob: Job? = null
 
     /** City whose surcharges are currently collected; switching it cancels the previous collector. */
@@ -53,6 +57,8 @@ class TaxiMeterViewModel @Inject constructor(
     // Debug-related variables
     private var debugAutoIncrementJob: Job? = null
     private var debugTotalDistance: Double = 0.0
+    /** Debug counter reading already folded into [totalDistance]; rebased whenever the debug source (re)starts. */
+    private var lastDebugDistance: Double = 0.0
 
     init {
         observeActiveCity()
@@ -97,6 +103,7 @@ class TaxiMeterViewModel @Inject constructor(
         }
     }
     
+    /** Stores position, distance and speed only; the once-per-second trip tick owns fare recalculation. */
     private fun updateTripMetrics(newLocation: Location) {
         if (!_uiState.value.isRunning) return
         
@@ -105,16 +112,19 @@ class TaxiMeterViewModel @Inject constructor(
         if (debugConfig.isDebugOverrideEnabled && locationService.isInDebugMode()) {
             // Use debug mode data
             val debugData = locationService.getCurrentLocationData()
+
+            // The debug counter is absolute and can be reset, so fold only its forward movement
+            // into the trip distance. The fare, the display and the saved trip then share one value.
+            totalDistance += max(0.0, debugData.distance - lastDebugDistance)
+            lastDebugDistance = debugData.distance
             
             _uiState.update { state ->
                 state.copy(
-                    distance = debugData.distance,
+                    distance = totalDistance,
                     duration = System.currentTimeMillis() - tripStartTime,
                     currentSpeed = debugData.speed
                 )
             }
-            
-            calculateCurrentFare()
         } else {
             // Use real GPS data (original behavior)
             lastLocation?.let { last ->
@@ -131,8 +141,6 @@ class TaxiMeterViewModel @Inject constructor(
                         currentSpeed = newLocation.speed
                     )
                 }
-                
-                calculateCurrentFare()
             }
             
             lastLocation = newLocation
@@ -143,13 +151,15 @@ class TaxiMeterViewModel @Inject constructor(
         val pricing = _uiState.value.activePricing ?: return
         val surcharges = _uiState.value.surcharges
 
-        val fareBreakdown = fareCalculator.calculateFare(
+        fareState = fareCalculator.advance(
+            state = fareState,
             pricing = pricing,
-            distanceInMeters = totalDistance,
-            durationInSeconds = (_uiState.value.duration / 1000),
-            currentSpeed = _uiState.value.currentSpeed,
+            totalDistanceMeters = totalDistance,
+            elapsedMillis = _uiState.value.duration,
+            speedMetersPerSecond = _uiState.value.currentSpeed,
             surcharges = surcharges
         )
+        val fareBreakdown = fareCalculator.breakdown(fareState, pricing)
 
         // Calculate display values for the digital meter
         val displayFare = fareBreakdown.baseFare + fareBreakdown.distanceFare + fareBreakdown.timeFare
@@ -157,7 +167,7 @@ class TaxiMeterViewModel @Inject constructor(
         val displayTotal = fareBreakdown.totalFare
 
         // Determine rate number based on current speed vs threshold
-        val speedThresholdMs = (pricing.speedThreshold / 3.6).toFloat()
+        val speedThresholdMs = UnitConversions.kmhToMs(pricing.speedThreshold).toFloat()
         val currentRateNumber = if (_uiState.value.currentSpeed < speedThresholdMs) 2 else 1
 
         _uiState.update { it.copy(
@@ -171,8 +181,11 @@ class TaxiMeterViewModel @Inject constructor(
     }
     
     fun startTrip() {
+        tripJob?.cancel()
         tripStartTime = System.currentTimeMillis()
         totalDistance = 0.0
+        lastDebugDistance = debugTotalDistance
+        fareState = FareState()
         lastLocation = null
 
         val baseFare = _uiState.value.activePricing?.baseFare ?: 0.0
@@ -206,6 +219,10 @@ class TaxiMeterViewModel @Inject constructor(
         tripJob?.cancel()
         locationService.stopLocationUpdates()
 
+        // Final tick so the saved fare and duration are not up to a second stale.
+        _uiState.update { it.copy(duration = System.currentTimeMillis() - tripStartTime) }
+        calculateCurrentFare()
+
         _uiState.update { it.copy(
             isRunning = false,
             tripStatus = TripStatus.COMPLETED,
@@ -220,6 +237,7 @@ class TaxiMeterViewModel @Inject constructor(
         locationService.stopLocationUpdates()
 
         totalDistance = 0.0
+        fareState = FareState()
         lastLocation = null
         tripStartTime = 0
 
@@ -263,6 +281,8 @@ class TaxiMeterViewModel @Inject constructor(
     }
     
     fun selectCity(cityId: Int) {
+        // Pricing must stay fixed for the length of a trip, or the fare could drop.
+        if (_uiState.value.isRunning) return
         viewModelScope.launch {
             cityPricingDao.setActiveCity(cityId)
         }
@@ -377,7 +397,9 @@ class TaxiMeterViewModel @Inject constructor(
         }
         locationService.enableDebugMode(enabled)
         
-        if (!enabled) {
+        if (enabled) {
+            lastDebugDistance = debugTotalDistance
+        } else {
             // Reset debug state when disabling
             debugAutoIncrementJob?.cancel()
             debugTotalDistance = 0.0
@@ -385,6 +407,7 @@ class TaxiMeterViewModel @Inject constructor(
     }
     
     fun setDebugCity(cityId: Int) {
+        if (_uiState.value.isRunning) return
         val city = _uiState.value.availableCities.find { it.id == cityId }
         _uiState.update { state ->
             state.copy(
@@ -437,8 +460,8 @@ class TaxiMeterViewModel @Inject constructor(
         if (config.isDebugOverrideEnabled) {
             // Convert speed from config units to m/s for internal use
             val speedInMs = when (_uiState.value.activePricing?.distanceUnit) {
-                "MILE" -> speed * 0.44704f // mph to m/s
-                else -> speed / 3.6f // km/h to m/s
+                "MILE" -> UnitConversions.mphToMs(speed.toDouble()).toFloat() // mph to m/s
+                else -> UnitConversions.kmhToMs(speed.toDouble()).toFloat() // km/h to m/s
             }
             
             locationService.setDebugLocationData(speedInMs, distance)

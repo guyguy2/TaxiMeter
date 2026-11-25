@@ -2,7 +2,6 @@ package com.happypuppy.taximeter.domain.models
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
-import com.happypuppy.taximeter.utils.FareBreakdown
 
 data class TaxiMeterUiState(
     val selectedCity: CityPricing? = null,

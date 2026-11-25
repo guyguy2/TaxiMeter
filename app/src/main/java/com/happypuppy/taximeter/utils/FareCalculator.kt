@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.utils
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.FareBreakdown
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -10,75 +11,119 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
 
+/**
+ * Immutable running fare of one trip, advanced by [FareCalculator.advance].
+ * Start a trip with `FareState()`; every field only ever grows.
+ *
+ * @property distanceFare money accrued for distance travelled at or above the speed threshold
+ * @property waitingFare money accrued for seconds spent below the speed threshold
+ * @property lastDistanceMeters highest cumulative distance reading seen so far
+ * @property lastElapsedMillis highest cumulative elapsed-time reading seen so far
+ * @property surcharges surcharges that have applied at any point during the trip, latched by id
+ */
+data class FareState(
+    val distanceFare: Double = 0.0,
+    val waitingFare: Double = 0.0,
+    val lastDistanceMeters: Double = 0.0,
+    val lastElapsedMillis: Long = 0L,
+    val surcharges: List<Surcharge> = emptyList()
+)
+
+/**
+ * Cumulative fare model. A trip is a [FareState] advanced once per tick with the
+ * cumulative distance and elapsed-time readings; the calculator works out the delta since the
+ * previous tick, so a repeated or extra tick in the same instant charges nothing.
+ *
+ * Semantics:
+ * - The flag drop (`baseFare`) is always charged.
+ * - Each tick is classified by its speed sample against `speedThreshold`, which is read as
+ *   km/h regardless of `distanceUnit`. At or above the threshold, the distance travelled since the
+ *   last tick is charged at the distance rate and elapsed time is free. Below it, the elapsed
+ *   seconds are charged at `perMinuteWait` and the distance covered is not charged. Distance is
+ *   never charged later for slow intervals, so [FareState.distanceFare] and
+ *   [FareState.waitingFare] only grow and speed changes cannot make the total fall.
+ * - Percentage surcharges apply to the running subtotal (flag drop + distance fare + waiting fare)
+ *   at the time of the read, not to fixed surcharges and not to each other. The subtotal only grows,
+ *   so they do too.
+ * - A surcharge is latched for the rest of the trip the first time [advance] sees it applicable
+ *   (matched by id). Without this, a time window closing mid-trip would remove the surcharge and
+ *   lower the fare. A surcharge whose window opens mid-trip applies from that tick onward at its
+ *   full value (fixed) or at its percentage of the whole running subtotal.
+ * - The minimum fare is applied last, to the total including surcharges (`max(total, minimum)`).
+ *   It is applied on every read, which keeps the total monotonic.
+ * - Readings that go backwards are ignored: deltas are clamped to zero and the high-water mark is
+ *   kept. The pricing is expected to stay fixed for the length of a trip.
+ */
 @Singleton
 class FareCalculator @Inject constructor(
     private val clock: Clock
 ) {
 
-    fun calculateFare(
+    /**
+     * Charges the interval since the previous tick.
+     *
+     * @param totalDistanceMeters cumulative distance since the trip started
+     * @param elapsedMillis cumulative elapsed time since the trip started
+     * @param speedMetersPerSecond current speed sample, used to classify this interval
+     * @param surcharges all surcharges configured for the city; those applicable now are latched
+     */
+    fun advance(
+        state: FareState,
         pricing: CityPricing,
-        distanceInMeters: Double,
-        durationInSeconds: Long,
-        currentSpeed: Float,
+        totalDistanceMeters: Double,
+        elapsedMillis: Long,
+        speedMetersPerSecond: Float,
         surcharges: List<Surcharge>
-    ): FareBreakdown {
+    ): FareState {
+        val distanceDelta = max(0.0, totalDistanceMeters - state.lastDistanceMeters)
+        val secondsDelta = max(0L, elapsedMillis - state.lastElapsedMillis) / 1000.0
 
-        // Convert distance based on unit preference
-        val distance = when (pricing.distanceUnit) {
-            "MILE" -> distanceInMeters / 1609.34
-            else -> distanceInMeters / 1000.0 // KM
-        }
-
-        // Base fare (flag drop)
-        var totalFare = pricing.baseFare
-
-        // Distance-based fare calculation
-        val distanceRate = when (pricing.distanceUnit) {
-            "MILE" -> pricing.perMileRate
-            else -> pricing.perKmRate
-        }
-
-        // Calculate based on speed threshold
-        val speedThresholdMs = pricing.speedThreshold / 3.6 // Convert km/h to m/s
-
-        val distanceFare: Double
-        val timeFare: Double
-
-        if (currentSpeed < speedThresholdMs) {
-            // Waiting/slow traffic rate
-            val waitingMinutes = durationInSeconds / 60.0
-            timeFare = waitingMinutes * pricing.perMinuteWait
-            distanceFare = 0.0
-            totalFare += timeFare
+        var distanceFare = state.distanceFare
+        var waitingFare = state.waitingFare
+        if (speedMetersPerSecond >= UnitConversions.kmhToMs(pricing.speedThreshold).toFloat()) {
+            val distanceInUnit = when (pricing.distanceUnit) {
+                "MILE" -> UnitConversions.metersToMiles(distanceDelta)
+                else -> distanceDelta / 1000.0 // KM
+            }
+            val distanceRate = when (pricing.distanceUnit) {
+                "MILE" -> pricing.perMileRate
+                else -> pricing.perKmRate
+            }
+            distanceFare += distanceInUnit * distanceRate
         } else {
-            // Distance rate
-            distanceFare = distance * distanceRate
-            timeFare = 0.0
-            totalFare += distanceFare
+            waitingFare += secondsDelta / 60.0 * pricing.perMinuteWait
         }
 
-        // Apply surcharges
-        val applicableSurcharges = getApplicableSurcharges(surcharges)
-        var surchargeTotal = 0.0
+        val newlyApplicable = getApplicableSurcharges(surcharges)
+            .filter { candidate -> state.surcharges.none { it.id == candidate.id } }
 
-        applicableSurcharges.forEach { surcharge ->
+        return FareState(
+            distanceFare = distanceFare,
+            waitingFare = waitingFare,
+            lastDistanceMeters = max(state.lastDistanceMeters, totalDistanceMeters),
+            lastElapsedMillis = max(state.lastElapsedMillis, elapsedMillis),
+            surcharges = state.surcharges + newlyApplicable
+        )
+    }
+
+    /** Prices the running [state]: flag drop, accrued fares, latched surcharges, minimum fare. */
+    fun breakdown(state: FareState, pricing: CityPricing): FareBreakdown {
+        val subtotal = pricing.baseFare + state.distanceFare + state.waitingFare
+
+        var surchargeTotal = 0.0
+        state.surcharges.forEach { surcharge ->
             when (surcharge.type) {
                 "FIXED" -> surchargeTotal += surcharge.value
-                "PERCENTAGE" -> surchargeTotal += totalFare * (surcharge.value / 100)
+                "PERCENTAGE" -> surchargeTotal += subtotal * (surcharge.value / 100)
             }
         }
 
-        totalFare += surchargeTotal
-
-        // Ensure minimum fare
-        totalFare = max(totalFare, pricing.minimumFare)
-
         return FareBreakdown(
             baseFare = pricing.baseFare,
-            distanceFare = distanceFare,
-            timeFare = timeFare,
+            distanceFare = state.distanceFare,
+            timeFare = state.waitingFare,
             surcharges = surchargeTotal,
-            totalFare = totalFare
+            totalFare = max(subtotal + surchargeTotal, pricing.minimumFare)
         )
     }
 
@@ -131,11 +176,3 @@ class FareCalculator @Inject constructor(
         }
     }
 }
-
-data class FareBreakdown(
-    val baseFare: Double,
-    val distanceFare: Double,
-    val timeFare: Double,
-    val surcharges: Double,
-    val totalFare: Double
-)

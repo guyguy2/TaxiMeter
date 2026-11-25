@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.presentation.viewmodels
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.fakes.FakeCityPricingDao
 import com.happypuppy.taximeter.fakes.FakeFusedLocationProviderClient
@@ -16,6 +17,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,6 +38,7 @@ class TaxiMeterViewModelTest {
     private val cityDao = FakeCityPricingDao()
     private val surchargeDao = FakeSurchargeDao()
     private val tripDao = FakeTripHistoryDao()
+    private val dispatcher = UnconfinedTestDispatcher()
 
     /** Friday 2026-07-10 14:30 UTC, matching FareCalculatorTest. */
     private val fixedClock: Clock =
@@ -45,7 +49,7 @@ class TaxiMeterViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(dispatcher)
         cityDao.cities.value = listOf(newYork, london)
         cityDao.activeCity.value = newYork
         surchargeDao.flowFor(newYork.id).value = listOf(surcharge(id = 10, cityId = newYork.id, name = "NYC Fee"))
@@ -66,6 +70,12 @@ class TaxiMeterViewModelTest {
         locationService = locationService,
         fareCalculator = FareCalculator(fixedClock)
     )
+
+    /** Runs one trip tick (the ViewModel's once-per-second loop) in virtual time. */
+    private fun tick() {
+        dispatcher.scheduler.advanceTimeBy(1000)
+        dispatcher.scheduler.runCurrent()
+    }
 
     @Test
     fun `initial state mirrors active city and its surcharges`() {
@@ -167,6 +177,168 @@ class TaxiMeterViewModelTest {
         assertEquals(1, state.currentRateNumber)
     }
 
+    @Test
+    fun `location updates move distance and speed but only the tick recalculates the fare`() {
+        // Regression for W1.3: the location callback used to recalculate the fare as well as the
+        // once-per-second tick, so the fare was advanced twice per second.
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+        val beforeLocation = viewModel.uiState.value
+
+        viewModel.addDebugDistance(METERS_PER_MILE)
+
+        val afterLocation = viewModel.uiState.value
+        assertEquals(METERS_PER_MILE, afterLocation.distance, 0.001)
+        assertTrue(afterLocation.currentSpeed > 0f)
+        assertNull(afterLocation.fareBreakdown)
+        assertEquals(beforeLocation.displayTotal, afterLocation.displayTotal, 0.0)
+        assertEquals(beforeLocation.currentFare, afterLocation.currentFare, 0.0)
+
+        tick()
+
+        val afterTick = viewModel.uiState.value
+        assertNotNull(afterTick.fareBreakdown)
+        assertTrue(afterTick.displayTotal > beforeLocation.displayTotal)
+    }
+
+    @Test
+    fun `debug override bills the displayed debug distance`() {
+        // Regression for W1.4: debug fares were computed from the real-GPS distance (always zero
+        // in debug), while the screen showed the debug distance.
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+
+        val state = viewModel.uiState.value
+        assertEquals(METERS_PER_MILE, state.distance, 0.001)
+        assertEquals(newYork.perMileRate, state.fareBreakdown!!.distanceFare, 0.001)
+        assertEquals(newYork.baseFare + newYork.perMileRate + 2.0, state.displayTotal, 0.001)
+    }
+
+    @Test
+    fun `debug distance reset mid-trip never lowers the fare and later distance is still billed`() {
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+        val beforeReset = viewModel.uiState.value
+
+        // IDLE zeroes the debug counter (it goes backwards); then 500 m more are driven.
+        viewModel.setDebugTripState(DebugTripState.IDLE)
+        tick()
+        assertTrue(viewModel.uiState.value.displayTotal >= beforeReset.displayTotal)
+        assertEquals(METERS_PER_MILE, viewModel.uiState.value.distance, 0.001)
+        viewModel.addDebugDistance(500.0)
+        tick()
+
+        val afterReset = viewModel.uiState.value
+        assertTrue(afterReset.displayTotal >= beforeReset.displayTotal)
+        assertEquals(METERS_PER_MILE + 500.0, afterReset.distance, 0.001)
+        assertEquals(
+            (METERS_PER_MILE + 500.0) / METERS_PER_MILE * newYork.perMileRate,
+            afterReset.fareBreakdown!!.distanceFare,
+            0.001
+        )
+    }
+
+    @Test
+    fun `debug distance from before the trip is not billed to the next trip`() {
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+        viewModel.stopTrip()
+        viewModel.resetTrip()
+
+        viewModel.startTrip()
+        viewModel.addDebugDistance(100.0)
+        tick()
+
+        val state = viewModel.uiState.value
+        assertEquals(100.0, state.distance, 0.001)
+        assertEquals(100.0 / METERS_PER_MILE * newYork.perMileRate, state.fareBreakdown!!.distanceFare, 0.001)
+    }
+
+    @Test
+    fun `re-enabling debug override mid-trip bills only distance driven after the switch`() {
+        val viewModel = createViewModel()
+        viewModel.toggleDebugOverride(true)
+        viewModel.setDebugSpeed(60f)
+        viewModel.startTrip()
+        viewModel.addDebugDistance(METERS_PER_MILE)
+        tick()
+        val beforeSwitch = viewModel.uiState.value
+
+        // Switching the source off and on again restarts the debug counter from zero.
+        viewModel.toggleDebugOverride(false)
+        viewModel.toggleDebugOverride(true)
+        viewModel.addDebugDistance(200.0)
+        tick()
+
+        val afterSwitch = viewModel.uiState.value
+        assertTrue(afterSwitch.displayTotal >= beforeSwitch.displayTotal)
+        assertEquals(METERS_PER_MILE + 200.0, afterSwitch.distance, 0.001)
+        assertEquals(
+            (METERS_PER_MILE + 200.0) / METERS_PER_MILE * newYork.perMileRate,
+            afterSwitch.fareBreakdown!!.distanceFare,
+            0.001
+        )
+    }
+
+    @Test
+    fun `city selection is ignored while a trip is running`() {
+        val viewModel = createViewModel()
+        viewModel.startTrip()
+
+        viewModel.selectCity(london.id)
+        viewModel.setDebugCity(london.id)
+
+        assertEquals(newYork, cityDao.activeCity.value)
+        assertEquals(newYork, viewModel.uiState.value.activePricing)
+
+        viewModel.stopTrip()
+        viewModel.selectCity(london.id)
+
+        assertEquals(london.id, viewModel.uiState.value.activePricing?.id)
+    }
+
+    @Test
+    fun `stopTrip saves a fare that already includes the minimum fare`() {
+        val pricey = newYork.copy(minimumFare = 8.00)
+        cityDao.cities.value = listOf(pricey, london)
+        cityDao.activeCity.value = pricey
+        val viewModel = createViewModel()
+
+        viewModel.startTrip()
+        viewModel.stopTrip()
+
+        assertEquals(8.00, tripDao.trips.value.single().totalFare, 0.001)
+    }
+
+    @Test
+    fun `calling startTrip twice does not start a second tick loop`() {
+        val viewModel = createViewModel()
+        viewModel.startTrip()
+        viewModel.startTrip()
+        viewModel.stopTrip()
+
+        // After stop, no tick loop may still be alive: advancing time must not change state.
+        val before = viewModel.uiState.value
+        tick()
+        tick()
+        assertEquals(before, viewModel.uiState.value)
+    }
+
     private fun city(
         id: Int,
         name: String,
@@ -206,4 +378,8 @@ class TaxiMeterViewModelTest {
         daysOfWeek = null,
         isActive = true
     )
+
+    private companion object {
+        const val METERS_PER_MILE = 1609.344
+    }
 }

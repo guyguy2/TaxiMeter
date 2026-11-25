@@ -2,12 +2,15 @@ package com.happypuppy.taximeter.utils
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.FareBreakdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
@@ -66,7 +69,31 @@ class FareCalculatorTest {
         updatedAt = 0L
     )
 
+    /**
+     * One [FareCalculator.advance] from the start of a trip to the given cumulative readings,
+     * followed by [FareCalculator.breakdown]. Lets the single-interval tests keep their
+     * original inputs and expected values.
+     */
+    private fun FareCalculator.fareAfterOneTick(
+        pricing: CityPricing,
+        distanceInMeters: Double,
+        durationInSeconds: Long,
+        currentSpeed: Float,
+        surcharges: List<Surcharge>
+    ): FareBreakdown {
+        val state = advance(
+            state = FareState(),
+            pricing = pricing,
+            totalDistanceMeters = distanceInMeters,
+            elapsedMillis = durationInSeconds * 1000L,
+            speedMetersPerSecond = currentSpeed,
+            surcharges = surcharges
+        )
+        return breakdown(state, pricing)
+    }
+
     private fun surcharge(
+        id: Int = 1,
         name: String = "Fee",
         type: String = "FIXED",
         value: Double = 2.00,
@@ -75,7 +102,7 @@ class FareCalculatorTest {
         daysOfWeek: String? = null,
         isActive: Boolean = true
     ): Surcharge = Surcharge(
-        id = 1,
+        id = id,
         cityId = 1,
         name = name,
         type = type,
@@ -88,7 +115,7 @@ class FareCalculatorTest {
 
     @Test
     fun `at start of trip returns base fare with zero distance and time fare`() {
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -107,7 +134,7 @@ class FareCalculatorTest {
     @Test
     fun `above speed threshold charges distance fare and no time fare`() {
         // 1 mile in meters, speed clearly above threshold.
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
@@ -124,7 +151,7 @@ class FareCalculatorTest {
     @Test
     fun `below speed threshold charges waiting time fare instead of distance`() {
         // currentSpeed in m/s; threshold 12 km/h -> ~3.33 m/s. 1.0 m/s is below.
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 500.0,
             durationInSeconds = 120L, // 2 minutes
@@ -141,7 +168,7 @@ class FareCalculatorTest {
 
     @Test
     fun `fixed surcharge is added on top of base and distance fare`() {
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
@@ -156,7 +183,7 @@ class FareCalculatorTest {
 
     @Test
     fun `percentage surcharge applies to running total before surcharge`() {
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
@@ -174,7 +201,7 @@ class FareCalculatorTest {
         // Mirror the calculation the ViewModel performs to populate displayFare /
         // displayExtras / displayTotal. If FareBreakdown changes shape this test
         // will catch the divergence.
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
@@ -193,7 +220,7 @@ class FareCalculatorTest {
 
     @Test
     fun `minimum fare is enforced when computed fare is below it`() {
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(minimumFare = 10.0),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -206,7 +233,7 @@ class FareCalculatorTest {
 
     @Test
     fun `km pricing path uses perKmRate when distance unit is KM`() {
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 10.0),
             distanceInMeters = 1000.0, // 1 km
             durationInSeconds = 60L,
@@ -229,7 +256,7 @@ class FareCalculatorTest {
             endTime = "22:00"
         )
 
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -250,7 +277,7 @@ class FareCalculatorTest {
             endTime = "05:00"
         )
 
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -285,7 +312,7 @@ class FareCalculatorTest {
             daysOfWeek = "5,6,7"
         )
 
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -305,7 +332,7 @@ class FareCalculatorTest {
             daysOfWeek = "1,2,3,4"
         )
 
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -388,7 +415,7 @@ class FareCalculatorTest {
             daysOfWeek = "1,2,3,4,5,6,7"
         )
 
-        val breakdown = calc.calculateFare(
+        val breakdown = calc.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -404,7 +431,7 @@ class FareCalculatorTest {
         val broken = surcharge(name = "Broken", value = 9.99, startTime = "25:99", endTime = "06:00")
         val valid = surcharge(name = "Flat", value = 1.00)
 
-        val breakdown = calculator.calculateFare(
+        val breakdown = calculator.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -420,7 +447,7 @@ class FareCalculatorTest {
     fun `systemDefaultZone clock is constructible for production path smoke`() {
         // Ensures the production default clock wiring remains a valid constructor arg.
         val live = FareCalculator(Clock.systemDefaultZone())
-        val breakdown = live.calculateFare(
+        val breakdown = live.fareAfterOneTick(
             pricing = pricing(),
             distanceInMeters = 0.0,
             durationInSeconds = 0L,
@@ -428,5 +455,295 @@ class FareCalculatorTest {
             surcharges = emptyList()
         )
         assertEquals(3.30, breakdown.totalFare, 0.001)
+    }
+
+    // ---- Cumulative accumulator behavior -------------------------------------------------
+
+    /** A leg of a trip: distance covered, seconds elapsed, and the speed sample (m/s) at its end. */
+    private data class Leg(val meters: Double, val seconds: Int, val speed: Float)
+
+    /** Drives [FareCalculator.advance] with cumulative readings, the way the ViewModel does. */
+    private inner class Trip(
+        private val calc: FareCalculator = calculator,
+        private val rates: CityPricing = pricing(),
+        private val surcharges: List<Surcharge> = emptyList()
+    ) {
+        var state = FareState()
+            private set
+        private var meters = 0.0
+        private var millis = 0L
+
+        fun drive(leg: Leg): FareBreakdown {
+            meters += leg.meters
+            millis += leg.seconds * 1000L
+            return reading(meters, millis, leg.speed)
+        }
+
+        /** Feeds raw cumulative readings, which may repeat or go backwards. */
+        fun reading(totalMeters: Double, elapsedMillis: Long, speed: Float): FareBreakdown {
+            state = calc.advance(state, rates, totalMeters, elapsedMillis, speed, surcharges)
+            return calc.breakdown(state, rates)
+        }
+    }
+
+    private val mile = 1609.34
+
+    @Test
+    fun `total and components never decrease across a speed sequence crossing the threshold both ways`() {
+        // Threshold 12 km/h is about 3.33 m/s. Sequence crosses it upward and downward repeatedly,
+        // including samples just below and just above. The old calculator dropped TOTAL on every
+        // downward crossing because it switched from distance fare to waiting fare.
+        val speeds = listOf(15f, 15f, 1f, 1f, 0f, 15f, 2f, 15f, 3.3f, 3.4f, 0f, 20f, 0.5f, 12f)
+        val trip = Trip(surcharges = listOf(
+            surcharge(id = 1, value = 1.00),
+            surcharge(id = 2, type = "PERCENTAGE", value = 10.0)
+        ))
+
+        var previous = trip.drive(Leg(0.0, 0, 15f))
+        speeds.forEach { speed ->
+            // Distance is always travelled, even when the sample is slow.
+            val current = trip.drive(Leg(meters = speed * 10.0, seconds = 10, speed = speed))
+            assertTrue("total fell: ${previous.totalFare} -> ${current.totalFare}", current.totalFare >= previous.totalFare)
+            assertTrue("distance fare fell", current.distanceFare >= previous.distanceFare)
+            assertTrue("time fare fell", current.timeFare >= previous.timeFare)
+            assertTrue("surcharges fell", current.surcharges >= previous.surcharges)
+            previous = current
+        }
+        assertTrue(previous.distanceFare > 0.0)
+        assertTrue(previous.timeFare > 0.0)
+    }
+
+    @Test
+    fun `every charged tick strictly increases the total`() {
+        val trip = Trip()
+        var previous = trip.drive(Leg(0.0, 0, 0f)).totalFare
+        listOf(Leg(150.0, 10, 15f), Leg(5.0, 10, 0.5f), Leg(0.0, 10, 0f), Leg(150.0, 10, 15f)).forEach { leg ->
+            val total = trip.drive(leg).totalFare
+            assertTrue("expected $total > $previous", total > previous)
+            previous = total
+        }
+    }
+
+    @Test
+    fun `stop and go trip equals the sum of its legs`() {
+        val moving1 = Leg(meters = mile, seconds = 120, speed = 13.4f) // 1 mi at the distance rate
+        val stopped = Leg(meters = 0.0, seconds = 120, speed = 0f)     // 2 min waiting
+        val moving2 = Leg(meters = mile / 2, seconds = 60, speed = 13.4f) // 0.5 mi
+        val creeping = Leg(meters = 60.0, seconds = 60, speed = 1f)    // 1 min below threshold, 60 m not billed
+
+        val trip = Trip()
+        listOf(moving1, stopped, moving2).forEach { trip.drive(it) }
+        val whole = trip.drive(creeping)
+
+        // 3.30 flag + 2.50 + 1.40 + 1.25 + 0.70
+        assertEquals(9.15, whole.totalFare, 0.01)
+
+        // Each leg priced on its own from a fresh trip, minus the flag drop, sums to the same total.
+        val legsOnly = listOf(moving1, stopped, moving2, creeping).sumOf { leg ->
+            val single = calculator.fareAfterOneTick(pricing(), leg.meters, leg.seconds.toLong(), leg.speed, emptyList())
+            single.totalFare - single.baseFare
+        }
+        assertEquals(3.30 + legsOnly, whole.totalFare, 0.01)
+        assertEquals(3.75, whole.distanceFare, 0.01)
+        assertEquals(2.10, whole.timeFare, 0.01)
+    }
+
+    @Test
+    fun `distance covered below the threshold is not billed when speed rises again`() {
+        val trip = Trip()
+        trip.drive(Leg(meters = 500.0, seconds = 500, speed = 1f)) // creeping: billed by time only
+        val after = trip.drive(Leg(meters = 100.0, seconds = 10, speed = 10f))
+
+        // Only the 100 m travelled at speed is billed, not the 600 m cumulative odometer.
+        assertEquals(100.0 / mile * 2.50, after.distanceFare, 0.001)
+        assertEquals(500 / 60.0 * 0.70, after.timeFare, 0.001)
+    }
+
+    @Test
+    fun `repeating the same cumulative reading does not charge twice`() {
+        val trip = Trip()
+        val first = trip.reading(mile, 60_000L, 20f)
+        val again = trip.reading(mile, 60_000L, 20f)
+        val stoppedAgain = trip.reading(mile, 60_000L, 0f)
+
+        assertEquals(first.totalFare, again.totalFare, 1e-9)
+        assertEquals(first.totalFare, stoppedAgain.totalFare, 1e-9)
+    }
+
+    @Test
+    fun `readings that go backwards never reduce the fare or bill the same distance twice`() {
+        val trip = Trip()
+        val ahead = trip.reading(mile, 60_000L, 20f)
+        val back = trip.reading(mile / 2, 30_000L, 20f)
+        assertEquals(ahead.totalFare, back.totalFare, 1e-9)
+
+        // Returning to the old odometer position is not new distance.
+        val recovered = trip.reading(mile, 60_000L, 20f)
+        assertEquals(ahead.totalFare, recovered.totalFare, 1e-9)
+
+        val onward = trip.reading(mile * 2, 120_000L, 20f)
+        assertEquals(ahead.totalFare + 2.50, onward.totalFare, 0.01)
+    }
+
+    @Test
+    fun `one second ticks accumulate waiting time without truncation`() {
+        val trip = Trip()
+        var last = trip.drive(Leg(0.0, 0, 0f))
+        repeat(90) { last = trip.drive(Leg(0.0, 1, 0f)) }
+
+        // 90 s = 1.5 min * 0.70 = 1.05
+        assertEquals(1.05, last.timeFare, 1e-9)
+        assertEquals(3.30 + 1.05, last.totalFare, 1e-9)
+    }
+
+    @Test
+    fun `speed exactly at the threshold is charged as distance`() {
+        // 36 km/h is exactly 10 m/s.
+        val trip = Trip(rates = pricing(speedThreshold = 36.0))
+        val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = 10f))
+
+        assertEquals(100.0 / mile * 2.50, breakdown.distanceFare, 0.001)
+        assertEquals(0.0, breakdown.timeFare, 1e-9)
+    }
+
+    @Test
+    fun `float speed rounded from the threshold is charged as distance`() {
+        // The debug panel builds speeds as kmhToMs(x).toFloat(); for 12 km/h that Float is
+        // below the exact Double threshold, which used to bill the interval as waiting.
+        val trip = Trip(rates = pricing(speedThreshold = 12.0))
+        val speedAtThreshold = UnitConversions.kmhToMs(12.0).toFloat()
+        val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = speedAtThreshold))
+
+        assertEquals(100.0 / mile * 2.50, breakdown.distanceFare, 0.001)
+        assertEquals(0.0, breakdown.timeFare, 1e-9)
+    }
+
+    @Test
+    fun `km pricing accumulates distance and waiting together`() {
+        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 10.0))
+        trip.drive(Leg(meters = 1000.0, seconds = 100, speed = 10f))
+        val breakdown = trip.drive(Leg(meters = 0.0, seconds = 60, speed = 0f))
+
+        assertEquals(2.00, breakdown.distanceFare, 0.001)
+        assertEquals(0.70, breakdown.timeFare, 0.001)
+        assertEquals(3.30 + 2.00 + 0.70, breakdown.totalFare, 0.001)
+    }
+
+    @Test
+    fun `flag drop is charged from the first reading with nothing else`() {
+        val trip = Trip(rates = pricing(baseFare = 5.00, minimumFare = 0.0))
+        val breakdown = trip.drive(Leg(0.0, 0, 20f))
+
+        assertEquals(5.00, breakdown.baseFare, 0.001)
+        assertEquals(0.0, breakdown.distanceFare, 0.001)
+        assertEquals(0.0, breakdown.timeFare, 0.001)
+        assertEquals(5.00, breakdown.totalFare, 0.001)
+    }
+
+    @Test
+    fun `minimum fare holds the total until the metered fare passes it and stays monotonic`() {
+        val trip = Trip(rates = pricing(minimumFare = 10.0))
+        val totals = mutableListOf(trip.drive(Leg(0.0, 0, 20f)).totalFare)
+        repeat(6) { totals += trip.drive(Leg(meters = mile / 2, seconds = 60, speed = 13.4f)).totalFare }
+
+        // base 3.30 + 1.25 per half mile: 4.55, 5.80, 7.05, 8.30, 9.55, then 10.80 beyond the minimum.
+        assertEquals(10.0, totals[0], 0.001)
+        assertEquals(10.0, totals[5], 0.001)
+        assertEquals(10.80, totals[6], 0.01)
+        totals.zipWithNext().forEach { (a, b) -> assertTrue(b >= a) }
+    }
+
+    @Test
+    fun `minimum fare applies after surcharges`() {
+        val trip = Trip(
+            rates = pricing(minimumFare = 10.0),
+            surcharges = listOf(surcharge(value = 2.00))
+        )
+        val breakdown = trip.drive(Leg(0.0, 0, 20f))
+
+        // 3.30 + 2.00 = 5.30 is below the minimum.
+        assertEquals(2.00, breakdown.surcharges, 0.001)
+        assertEquals(10.0, breakdown.totalFare, 0.001)
+    }
+
+    @Test
+    fun `percentage surcharge tracks the running subtotal as it grows`() {
+        val trip = Trip(surcharges = listOf(surcharge(type = "PERCENTAGE", value = 10.0)))
+
+        val first = trip.drive(Leg(meters = mile, seconds = 60, speed = 20f))
+        // subtotal 3.30 + 2.50 = 5.80
+        assertEquals(0.58, first.surcharges, 0.001)
+        assertEquals(6.38, first.totalFare, 0.001)
+
+        val second = trip.drive(Leg(meters = 0.0, seconds = 120, speed = 0f))
+        // subtotal 5.80 + 1.40 waiting = 7.20
+        assertEquals(0.72, second.surcharges, 0.001)
+        assertEquals(7.92, second.totalFare, 0.001)
+    }
+
+    @Test
+    fun `percentage surcharge is not applied to fixed surcharges`() {
+        val trip = Trip(surcharges = listOf(
+            surcharge(id = 1, value = 2.00),
+            surcharge(id = 2, type = "PERCENTAGE", value = 10.0)
+        ))
+        val breakdown = trip.drive(Leg(meters = mile, seconds = 60, speed = 20f))
+
+        // 10% of 5.80 only, plus the 2.00 flat fee.
+        assertEquals(2.58, breakdown.surcharges, 0.001)
+        assertEquals(8.38, breakdown.totalFare, 0.001)
+    }
+
+    @Test
+    fun `a surcharge keeps applying after its time window closes mid trip`() {
+        val clock = MutableClock(Instant.parse("2026-07-10T14:30:00Z"))
+        val afternoon = surcharge(id = 7, value = 2.00, startTime = "14:00", endTime = "15:00")
+        val trip = Trip(calc = FareCalculator(clock), surcharges = listOf(afternoon))
+
+        val inside = trip.drive(Leg(meters = 200.0, seconds = 30, speed = 10f))
+        assertEquals(2.00, inside.surcharges, 0.001)
+
+        clock.now = Instant.parse("2026-07-10T15:30:00Z")
+        val after = trip.drive(Leg(meters = 200.0, seconds = 30, speed = 10f))
+
+        // Dropping the surcharge here would make TOTAL fall.
+        assertEquals(2.00, after.surcharges, 0.001)
+        assertTrue(after.totalFare >= inside.totalFare)
+    }
+
+    @Test
+    fun `a percentage surcharge latched mid trip keeps growing with the subtotal after its window closes`() {
+        val clock = MutableClock(Instant.parse("2026-07-10T14:30:00Z"))
+        val afternoon = surcharge(id = 7, type = "PERCENTAGE", value = 10.0, startTime = "14:00", endTime = "15:00")
+        val trip = Trip(calc = FareCalculator(clock), surcharges = listOf(afternoon))
+
+        trip.drive(Leg(meters = mile, seconds = 60, speed = 20f))
+        clock.now = Instant.parse("2026-07-10T16:00:00Z")
+        val after = trip.drive(Leg(meters = mile, seconds = 60, speed = 20f))
+
+        // subtotal 3.30 + 2 * 2.50 = 8.30; 10% = 0.83
+        assertEquals(0.83, after.surcharges, 0.001)
+    }
+
+    @Test
+    fun `a surcharge whose window opens mid trip applies once and only once`() {
+        val clock = MutableClock(Instant.parse("2026-07-10T14:30:00Z"))
+        val evening = surcharge(id = 8, value = 3.00, startTime = "15:00", endTime = "16:00")
+        val trip = Trip(calc = FareCalculator(clock), surcharges = listOf(evening))
+
+        val before = trip.drive(Leg(meters = 200.0, seconds = 30, speed = 10f))
+        assertEquals(0.0, before.surcharges, 0.001)
+
+        clock.now = Instant.parse("2026-07-10T15:30:00Z")
+        trip.drive(Leg(meters = 200.0, seconds = 30, speed = 10f))
+        val later = trip.drive(Leg(meters = 200.0, seconds = 30, speed = 10f))
+
+        assertEquals(3.00, later.surcharges, 0.001)
+    }
+
+    private class MutableClock(var now: Instant) : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId): Clock = this
+        override fun instant(): Instant = now
     }
 }
