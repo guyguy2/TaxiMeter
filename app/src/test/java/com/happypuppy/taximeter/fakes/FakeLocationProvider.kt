@@ -4,14 +4,9 @@ import com.happypuppy.taximeter.domain.models.DebugLocationData
 import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.services.DebugLocationController
 import com.happypuppy.taximeter.services.LocationProvider
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * In-memory [LocationProvider]. Tests push fixes with [emit]; [startCalls] and [stopCalls]
@@ -41,19 +36,6 @@ class FakeLocationProvider(private val permissionGranted: Boolean = true) : Loca
 
     override fun stopLocationUpdates() {
         stopCalls++
-    }
-
-    /** Haversine; `Location.distanceBetween` is a no-op stub on the JVM. */
-    override fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLon = Math.toRadians(lon2 - lon1)
-        val a = sin(dLat / 2).pow(2) +
-            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2)
-        return (2 * EARTH_RADIUS_METERS * asin(sqrt(a))).toFloat()
-    }
-
-    private companion object {
-        const val EARTH_RADIUS_METERS = 6_371_000.0
     }
 }
 

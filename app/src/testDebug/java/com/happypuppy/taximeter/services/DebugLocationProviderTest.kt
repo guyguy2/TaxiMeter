@@ -90,12 +90,11 @@ class DebugLocationProviderTest {
     }
 
     @Test
-    fun `lifecycle and distance calls are delegated to the real provider`() {
+    fun `lifecycle calls are delegated to the real provider`() {
         assertTrue(provider.startLocationUpdates())
         provider.stopLocationUpdates()
 
         assertEquals(1, real.startCalls)
         assertEquals(1, real.stopCalls)
-        assertEquals(real.calculateDistance(0.0, 0.0, 0.0, 1.0), provider.calculateDistance(0.0, 0.0, 0.0, 1.0), 0.0f)
     }
 }

@@ -18,6 +18,7 @@ import com.happypuppy.taximeter.services.LocationProvider
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.utils.FareCalculator
 import com.happypuppy.taximeter.utils.FareState
+import com.happypuppy.taximeter.utils.LocationFilter
 import com.happypuppy.taximeter.utils.UnitConversions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,7 +49,8 @@ class TaxiMeterViewModel @Inject constructor(
     val uiState: StateFlow<TaxiMeterUiState> = _uiState.asStateFlow()
     
     private var tripStartTime: Long = 0
-    private var lastLocation: GpsFix? = null
+    /** Every real fix passes through this before it may add distance. */
+    private val locationFilter = LocationFilter()
     private var totalDistance: Double = 0.0
     private var fareState = FareState()
     private var tripJob: Job? = null
@@ -128,14 +130,10 @@ class TaxiMeterViewModel @Inject constructor(
                 )
             }
         } else {
-            // Use real GPS data (original behavior)
-            lastLocation?.let { last ->
-                val distance = locationProvider.calculateDistance(
-                    last.latitude, last.longitude,
-                    newLocation.latitude, newLocation.longitude
-                )
-                totalDistance += distance
-                
+            // Real GPS: the filter drops bad, jittery and implausible fixes before they add distance.
+            totalDistance += locationFilter.accept(newLocation)
+
+            if (locationFilter.hasAnchor) {
                 _uiState.update { state ->
                     state.copy(
                         distance = totalDistance,
@@ -144,8 +142,6 @@ class TaxiMeterViewModel @Inject constructor(
                     )
                 }
             }
-            
-            lastLocation = newLocation
         }
     }
     
@@ -188,7 +184,7 @@ class TaxiMeterViewModel @Inject constructor(
         totalDistance = 0.0
         lastDebugDistance = debugTotalDistance
         fareState = FareState()
-        lastLocation = null
+        locationFilter.reset()
 
         val baseFare = _uiState.value.activePricing?.baseFare ?: 0.0
         _uiState.update { it.copy(
@@ -240,7 +236,7 @@ class TaxiMeterViewModel @Inject constructor(
 
         totalDistance = 0.0
         fareState = FareState()
-        lastLocation = null
+        locationFilter.reset()
         tripStartTime = 0
 
         _uiState.update { it.copy(
@@ -273,8 +269,8 @@ class TaxiMeterViewModel @Inject constructor(
                         totalFare = state.currentFare,
                         startLatitude = 0.0, // TODO: Store actual start coordinates
                         startLongitude = 0.0,
-                        endLatitude = lastLocation?.latitude,
-                        endLongitude = lastLocation?.longitude,
+                        endLatitude = locationFilter.anchorFix?.latitude,
+                        endLongitude = locationFilter.anchorFix?.longitude,
                         routePolyline = null
                     )
                 )

@@ -19,6 +19,13 @@ const val STATIONARY_SPEED_MPS = 0.5f
 /** Implied speed between consecutive accepted fixes above this is a GPS glitch (about 252 km/h). */
 const val MAX_PLAUSIBLE_SPEED_MPS = 70.0
 
+/**
+ * After this many consecutive implausible fixes that agree with each other, the new position is
+ * taken as the anchor (a real relocation, e.g. a long tunnel or a stale anchor) instead of
+ * being dropped forever.
+ */
+const val REANCHOR_AFTER_CONSECUTIVE_REJECTS = 3
+
 /** Mean Earth radius used by the haversine formula. */
 const val EARTH_RADIUS_METERS = 6_371_000.0
 
@@ -36,13 +43,17 @@ fun haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Dou
     return 2 * EARTH_RADIUS_METERS * asin(min(1.0, sqrt(a)))
 }
 
+/** True when the fix reports a usable accuracy radius (0 means unknown, NaN is invalid). */
+fun GpsFix.hasAcceptableAccuracy(): Boolean =
+    !accuracyMeters.isNaN() && accuracyMeters > 0f && accuracyMeters <= MAX_ACCEPTABLE_ACCURACY_METERS
+
 /**
  * Stateful filter that turns a stream of GPS fixes into accepted distance increments.
  *
  * A fix is dropped (contributes 0 and leaves the anchor untouched) when it:
  * 1. has an accuracy worse than [MAX_ACCEPTABLE_ACCURACY_METERS] (or NaN),
  * 2. has a timestamp not after the anchor's,
- * 3. implies a speed above [MAX_PLAUSIBLE_SPEED_MPS] since the anchor, or
+ * 3. implies a speed above [MAX_PLAUSIBLE_SPEED_MPS] since the anchor (but see below), or
  * 4. is displaced less than its own accuracy from the anchor while the device is stationary
  *    (reported speed below [STATIONARY_SPEED_MPS], or no speed reported).
  *
@@ -50,11 +61,20 @@ fun haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Dou
  * accumulates until the displacement from the anchor exceeds the accuracy radius. A bad
  * anchor self-heals, since the implied speed to later fixes falls as time passes.
  *
+ * Implausible fixes are only dropped while they stay isolated: after
+ * [REANCHOR_AFTER_CONSECUTIVE_REJECTS] consecutive implausible fixes that each follow plausibly
+ * from the previous one, the position is taken as a genuine relocation and becomes the anchor
+ * without adding the jump distance.
+ *
  * Not thread safe.
  */
 class LocationFilter {
 
     private var anchor: GpsFix? = null
+
+    /** Last implausible fix and how many mutually consistent implausible fixes ended in it. */
+    private var pendingJump: GpsFix? = null
+    private var pendingJumpCount = 0
 
     /** Sum of all accepted increments since construction or the last [reset]. */
     var totalDistanceMeters: Double = 0.0
@@ -63,14 +83,13 @@ class LocationFilter {
     /** True once a first acceptable fix has been seen. */
     val hasAnchor: Boolean get() = anchor != null
 
+    /** The last accepted position (the fix distance is currently measured from), or null. */
+    val anchorFix: GpsFix? get() = anchor
+
     /** Feeds one fix and returns the distance in meters it adds (0.0 if dropped or first). */
     fun accept(fix: GpsFix): Double {
         // Location.getAccuracy() returns 0 when the accuracy is unknown, so 0 is not a perfect fix.
-        if (fix.accuracyMeters.isNaN() || fix.accuracyMeters <= 0f ||
-            fix.accuracyMeters > MAX_ACCEPTABLE_ACCURACY_METERS
-        ) {
-            return 0.0
-        }
+        if (!fix.hasAcceptableAccuracy()) return 0.0
         val previous = anchor
         if (previous == null) {
             anchor = fix
@@ -83,7 +102,14 @@ class LocationFilter {
         val distance = haversineMeters(
             previous.latitude, previous.longitude, fix.latitude, fix.longitude
         )
-        if (distance / elapsedSeconds > MAX_PLAUSIBLE_SPEED_MPS) return 0.0
+        if (distance / elapsedSeconds > MAX_PLAUSIBLE_SPEED_MPS) {
+            if (noteImplausible(fix)) {
+                anchor = fix
+                clearPendingJump()
+            }
+            return 0.0
+        }
+        clearPendingJump()
 
         val stationary = fix.speedMps?.takeUnless { it.isNaN() || it < 0f }
             ?.let { it < STATIONARY_SPEED_MPS } ?: true
@@ -94,8 +120,28 @@ class LocationFilter {
         return distance
     }
 
+    /** Records an implausible fix; true once enough consistent ones have piled up to re-anchor. */
+    private fun noteImplausible(fix: GpsFix): Boolean {
+        val pending = pendingJump
+        val agrees = pending != null && run {
+            val seconds = (fix.timestampMs - pending.timestampMs) / 1000.0
+            seconds > 0.0 && haversineMeters(
+                pending.latitude, pending.longitude, fix.latitude, fix.longitude
+            ) / seconds <= MAX_PLAUSIBLE_SPEED_MPS
+        }
+        pendingJumpCount = if (agrees) pendingJumpCount + 1 else 1
+        pendingJump = fix
+        return pendingJumpCount >= REANCHOR_AFTER_CONSECUTIVE_REJECTS
+    }
+
+    private fun clearPendingJump() {
+        pendingJump = null
+        pendingJumpCount = 0
+    }
+
     fun reset() {
         anchor = null
+        clearPendingJump()
         totalDistanceMeters = 0.0
     }
 }

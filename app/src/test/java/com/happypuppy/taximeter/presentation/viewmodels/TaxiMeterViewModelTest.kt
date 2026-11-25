@@ -222,6 +222,70 @@ class TaxiMeterViewModelTest {
     }
 
     @Test
+    fun `stationary gps noise adds no distance`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        // Wobble of up to 3 m around one spot, well inside the 10 m accuracy radius.
+        val wobble = doubleArrayOf(2.1, -1.4, 3.0, -2.7, 0.6, -3.0, 1.8, 2.9, -0.5, -2.2)
+        for (i in 0..60) {
+            provider.emit(
+                fix(
+                    northMeters = wobble[i % wobble.size],
+                    eastMeters = wobble[(i * 7) % wobble.size],
+                    secondsAfterStart = i,
+                    accuracy = 10f,
+                    speed = 0.1f
+                )
+            )
+        }
+
+        assertEquals(0.0, viewModel.uiState.value.distance, 0.0)
+    }
+
+    @Test
+    fun `a low accuracy fix mid drive is dropped and the full drive is still billed`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..20) {
+            val bad = i == 10
+            provider.emit(
+                fix(
+                    northMeters = if (bad) 15.0 * i + 400.0 else 15.0 * i,
+                    secondsAfterStart = i,
+                    accuracy = if (bad) 150f else 5f,
+                    speed = 15f
+                )
+            )
+        }
+
+        assertEquals(300.0, viewModel.uiState.value.distance, 1.0)
+    }
+
+    @Test
+    fun `an isolated glitch fix far from the route adds no distance`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+
+        for (i in 0..20) {
+            val glitch = i == 10
+            provider.emit(
+                fix(
+                    northMeters = if (glitch) 50_000.0 else 15.0 * i,
+                    secondsAfterStart = i,
+                    speed = 15f
+                )
+            )
+        }
+
+        assertEquals(300.0, viewModel.uiState.value.distance, 1.0)
+    }
+
+    @Test
     fun `rate indicator reads the mile city threshold as mph`() {
         // New York's threshold of 12 is 12 mph: 11 mph waits (rate 2), 12 mph bills distance (rate 1).
         val viewModel = createViewModel()

@@ -35,9 +35,6 @@ class DebugLocationProvider(
 
     override fun stopLocationUpdates() = real.stopLocationUpdates()
 
-    override fun calculateDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float =
-        real.calculateDistance(lat1, lon1, lat2, lon2)
-
     override fun enableDebugMode(enabled: Boolean) {
         isDebugModeEnabled = enabled
         if (enabled) {

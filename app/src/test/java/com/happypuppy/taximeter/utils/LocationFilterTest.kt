@@ -178,13 +178,14 @@ class LocationFilterTest {
     fun slowCreep_isNotLost_onceItExceedsAccuracy() {
         filter.accept(fix(accuracy = 10f))
         var total = 0.0
-        // 1 m per second for 30 s: each step is below accuracy, but the anchor stays put so
-        // the accumulated displacement is released once it exceeds the accuracy radius.
+        // 1.5 m per second for 30 s (45 m): each step is below accuracy, but the anchor stays put
+        // so the accumulated displacement is released once it exceeds the accuracy radius.
         for (i in 1..30) {
-            total += filter.accept(fix(northMeters = i.toDouble(), secondsAfterStart = i, accuracy = 10f))
+            total += filter.accept(fix(northMeters = 1.5 * i, secondsAfterStart = i, accuracy = 10f))
         }
 
-        assertTrue("expected most of the creep to be counted, got $total", total >= 10.0)
+        // Released at 10.5 m steps (seconds 7, 14, 21, 28); the last 3 m stay below the radius.
+        assertEquals(42.0, total, 0.1)
         assertEquals(total, filter.totalDistanceMeters, 1e-9)
     }
 
@@ -205,6 +206,67 @@ class LocationFilterTest {
         filter.accept(fix(secondsAfterStart = 0))
         filter.accept(fix(northMeters = 10_000.0, secondsAfterStart = 1))
         val added = filter.accept(fix(northMeters = 20.0, secondsAfterStart = 2))
+
+        assertEquals(20.0, added, 0.5)
+    }
+
+    // --- re-anchoring after a persistent jump ---
+
+    @Test
+    fun consecutiveAgreeingImplausibleFixes_reanchorWithoutAddingTheJump() {
+        filter.accept(fix(secondsAfterStart = 0))
+        var added = 0.0
+        for (i in 1..REANCHOR_AFTER_CONSECUTIVE_REJECTS) {
+            added += filter.accept(fix(northMeters = 10_000.0, secondsAfterStart = i))
+        }
+
+        assertEquals(0.0, added, 0.0)
+        assertEquals(0.0, filter.totalDistanceMeters, 0.0)
+        // Measured from the new anchor, not the original one.
+        assertEquals(
+            20.0,
+            filter.accept(fix(northMeters = 10_020.0, secondsAfterStart = REANCHOR_AFTER_CONSECUTIVE_REJECTS + 1)),
+            0.5
+        )
+    }
+
+    @Test
+    fun oneFewerThanTheReanchorCount_stillDropsTheJump() {
+        filter.accept(fix(secondsAfterStart = 0))
+        for (i in 1 until REANCHOR_AFTER_CONSECUTIVE_REJECTS) {
+            filter.accept(fix(northMeters = 10_000.0, secondsAfterStart = i))
+        }
+        val added = filter.accept(fix(northMeters = 20.0, secondsAfterStart = REANCHOR_AFTER_CONSECUTIVE_REJECTS))
+
+        assertEquals(20.0, added, 0.5)
+    }
+
+    @Test
+    fun implausibleFixesThatDisagreeWithEachOther_neverReanchor() {
+        filter.accept(fix(secondsAfterStart = 0))
+        // Alternating 10 km north and 10 km south: each is implausible from the anchor and from the previous one.
+        for (i in 1..3 * REANCHOR_AFTER_CONSECUTIVE_REJECTS) {
+            val north = if (i % 2 == 0) 10_000.0 else -10_000.0
+            filter.accept(fix(northMeters = north, secondsAfterStart = i))
+        }
+        val added = filter.accept(fix(northMeters = 20.0, secondsAfterStart = 3 * REANCHOR_AFTER_CONSECUTIVE_REJECTS + 1))
+
+        assertEquals(20.0, added, 0.5)
+    }
+
+    @Test
+    fun aPlausibleFix_resetsTheRejectCount() {
+        filter.accept(fix(secondsAfterStart = 0))
+        var t = 1
+        repeat(REANCHOR_AFTER_CONSECUTIVE_REJECTS - 1) {
+            filter.accept(fix(northMeters = 10_000.0, secondsAfterStart = t++))
+        }
+        filter.accept(fix(northMeters = 20.0, secondsAfterStart = t++))
+        repeat(REANCHOR_AFTER_CONSECUTIVE_REJECTS - 1) {
+            filter.accept(fix(northMeters = 10_000.0, secondsAfterStart = t++))
+        }
+        // Still anchored near the origin: a fix 20 m on from the last good fix is plain distance.
+        val added = filter.accept(fix(northMeters = 40.0, secondsAfterStart = t))
 
         assertEquals(20.0, added, 0.5)
     }
