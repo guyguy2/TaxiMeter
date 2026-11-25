@@ -10,9 +10,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * In-memory [LocationProvider]. Tests push fixes with [emit]; [startCalls] and [stopCalls]
- * record the lifecycle calls. [permissionGranted] = false mimics a missing runtime permission.
+ * record the lifecycle calls. [permissionGranted] = false mimics a missing runtime permission; tests may flip it to mimic a grant.
  */
-class FakeLocationProvider(private val permissionGranted: Boolean = true) : LocationProvider {
+class FakeLocationProvider(var permissionGranted: Boolean = true) : LocationProvider {
 
     private val updates = MutableSharedFlow<GpsFix>(
         extraBufferCapacity = 16,

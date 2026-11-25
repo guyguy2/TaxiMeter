@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -164,6 +165,67 @@ class TaxiMeterViewModelTest {
         assertEquals(TripStatus.COMPLETED, stopped.tripStatus)
         assertEquals(1, tripDao.trips.value.size)
         assertEquals(newYork.id, tripDao.trips.value.single().cityId)
+    }
+
+    @Test
+    fun `location is not flagged unavailable before any permission result or trip`() {
+        val viewModel = createViewModel(FakeLocationProvider(permissionGranted = false))
+
+        assertFalse(viewModel.uiState.value.locationUnavailable)
+    }
+
+    @Test
+    fun `a denied permission result flags location unavailable and a grant clears it`() {
+        val viewModel = createViewModel()
+
+        viewModel.onLocationPermissionResult(granted = false)
+        assertTrue(viewModel.uiState.value.locationUnavailable)
+
+        viewModel.onLocationPermissionResult(granted = true)
+        assertFalse(viewModel.uiState.value.locationUnavailable)
+    }
+
+    @Test
+    fun `startTrip flags location unavailable when the provider cannot start`() {
+        val viewModel = createViewModel(FakeLocationProvider(permissionGranted = false))
+
+        viewModel.startTrip()
+
+        assertTrue(viewModel.uiState.value.locationUnavailable)
+    }
+
+    @Test
+    fun `startTrip clears a stale location unavailable flag when updates start`() {
+        val viewModel = createViewModel(FakeLocationProvider(permissionGranted = true))
+        viewModel.onLocationPermissionResult(granted = false)
+
+        viewModel.startTrip()
+
+        assertFalse(viewModel.uiState.value.locationUnavailable)
+    }
+
+    @Test
+    fun `granting permission during a trip restarts location updates and clears the flag`() {
+        val provider = FakeLocationProvider(permissionGranted = false)
+        val viewModel = createViewModel(provider)
+        viewModel.startTrip()
+        assertTrue(viewModel.uiState.value.locationUnavailable)
+
+        provider.permissionGranted = true
+        viewModel.onLocationPermissionResult(granted = true)
+
+        assertFalse(viewModel.uiState.value.locationUnavailable)
+        assertEquals(2, provider.startCalls)
+    }
+
+    @Test
+    fun `granting permission while idle does not start location updates`() {
+        val provider = FakeLocationProvider()
+        val viewModel = createViewModel(provider)
+
+        viewModel.onLocationPermissionResult(granted = true)
+
+        assertEquals(0, provider.startCalls)
     }
 
     @Test

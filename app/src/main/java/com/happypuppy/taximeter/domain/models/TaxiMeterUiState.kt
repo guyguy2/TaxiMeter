@@ -22,7 +22,8 @@ data class TaxiMeterUiState(
     val displayExtras: Double = 0.0,    // Surcharges/extras amount
     val displayTotal: Double = 0.0,     // Total fare
     val isHired: Boolean = false,       // Whether meter is in HIRED mode
-    val currentRateNumber: Int = 1      // Rate tier (1, 2, etc.) for display
+    val currentRateNumber: Int = 1,     // Rate tier (1, 2, etc.) for display
+    val locationUnavailable: Boolean = false // Location permission denied; the meter is time-only
 )
 
 enum class TripStatus {
