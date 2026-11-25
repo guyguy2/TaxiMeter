@@ -87,14 +87,14 @@ Risk: the accumulator changes the `FareCalculator` contract and every caller and
 
 **Goal:** distance that does not drift, and a location layer that is testable and free of debug code in production.
 
-- [ ] **W2.1 `LocationProvider` interface**, bound in `LocationModule`. The ViewModel depends on the interface; the real implementation wraps `FusedLocationProviderClient`.
-- [ ] **W2.2 Move debug simulation out of production `LocationService`.** `enableDebugMode`, `setDebugLocationData` and the simulated `Location` currently live in the production singleton. Provide them as a separate implementation used only in debug builds.
-- [ ] **W2.3 Accuracy and jitter filter.** PARTIAL: the pure `utils/LocationFilter.kt` and its tests landed in Wave 1; wiring it into the location path is still open. Drop fixes with poor `accuracy` (threshold a named constant), ignore displacements smaller than the fix accuracy at near-zero speed, ignore implausible jumps. Pure function with unit tests on synthetic fix sequences: stationary noise adds zero distance, a straight drive adds the expected distance, a bad fix is dropped.
-- [ ] **W2.4 Prefer Doppler speed** (`Location.speed` when `hasSpeed()`), fall back to distance over time.
-- [ ] **W2.5 Capture real start coordinates** so `TripHistory.startLatitude/Longitude` are set (today `startLatitude` is always 0.0).
-- [ ] **W2.6 Permission and availability state.** Add `locationUnavailable` (permission denied or location off) to `TaxiMeterUiState` and show a banner with a "grant permission" action. Today a denial only logs a warning and the meter silently runs on elapsed time.
-- [ ] **W2.7 Callback thread.** Move location callbacks off the main looper if profiling or the Wave 3 service calls for it.
-- [ ] **W2.8 Speed threshold unit (decided 2026-11-25).** Read `CityPricing.speedThreshold` as mph for MILE cities and km/h for KM cities (today the engine reads it as km/h for every city, so New York's 12 means about 7.5 mph). Failing tests first in `FareCalculatorTest`; update the `ViewModel` rate indicator to share one helper with the calculator; fix the "(mph/kph)" comment in `CityPricing`.
+- [x] **W2.1 `LocationProvider` interface**, bound in `LocationModule`. The ViewModel depends on the interface; the real implementation wraps `FusedLocationProviderClient`.
+- [x] **W2.2 Move debug simulation out of production `LocationService`.** `enableDebugMode`, `setDebugLocationData` and the simulated `Location` currently live in the production singleton. Provide them as a separate implementation used only in debug builds.
+- [x] **W2.3 Accuracy and jitter filter.** The pure `utils/LocationFilter.kt` landed in Wave 1; wired into the trip path and given a re-anchor path in Wave 2. Drop fixes with poor `accuracy` (threshold a named constant), ignore displacements smaller than the fix accuracy at near-zero speed, ignore implausible jumps. Pure function with unit tests on synthetic fix sequences: stationary noise adds zero distance, a straight drive adds the expected distance, a bad fix is dropped.
+- [x] **W2.4 Prefer Doppler speed** (`Location.speed` when `hasSpeed()`), fall back to distance over time.
+- [x] **W2.5 Capture real start coordinates** so `TripHistory.startLatitude/Longitude` are set (today `startLatitude` is always 0.0).
+- [x] **W2.6 Permission and availability state.** Add `locationUnavailable` (permission denied or location off) to `TaxiMeterUiState` and show a banner with a "grant permission" action. Today a denial only logs a warning and the meter silently runs on elapsed time. Wave 2 covers permission denied only; "location services off" is open (needs a provider API, see the Wave 2 session entry).
+- [ ] **W2.7 Callback thread (deferred to Wave 3).** Move location callbacks off the main looper if profiling or the Wave 3 service calls for it.
+- [x] **W2.8 Speed threshold unit (decided 2026-11-25).** Read `CityPricing.speedThreshold` as mph for MILE cities and km/h for KM cities (today the engine reads it as km/h for every city, so New York's 12 means about 7.5 mph). Failing tests first in `FareCalculatorTest`; update the `ViewModel` rate indicator to share one helper with the calculator; fix the "(mph/kph)" comment in `CityPricing`.
 
 Exit criteria: filter tests green; ViewModel test covers the permission-denied state; no debug location code in the release variant (check with a release build).
 
@@ -307,3 +307,31 @@ Append one dated entry per session: status snapshot, work completed, not done, a
   - Threshold unit (decided: follow `distanceUnit`, scheduled as W2.8): `CityPricing.speedThreshold` is commented "mph/kph" but the engine reads it as km/h for every city, so a mile city's 12 means about 7.5 mph.
   - Pre-existing em dash in `androidTest/.../TaxiMeterContentUiTest.kt:23`.
 - Resume: Wave 2. Start with W2.1 (`LocationProvider` interface) and wire `LocationFilter` as W2.3, then W2.4. One-line prompt: "Start Wave 2 of PLAN.md on a new branch `plan-w2` from `plan-w1`; LocationFilter already exists in utils/, so W2.3 is wiring plus tests."
+
+### 2026-11-25 - Wave 2, interim (branch `plan-w2`, not merged into main, not pushed)
+
+State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the review pass, final gate and Wave 2 closing steps are NOT done.
+
+- Status: `assembleDebug`, `testDebugUnitTest` (140 tests, 0 failures; 101 at the start of Wave 2), `lintDebug`, `compileDebugAndroidTestKotlin` and `compileReleaseKotlin` PASS on the merged tip `a994aae`. `lintRelease` was clean after A+B. `connectedDebugAndroidTest` NOT run (emulator-5554 was attached and free at the start of the session).
+- Merged, in order: A `plan-w2-a` (W2.8), B `plan-w2-b` (W2.1, W2.2), C `plan-w2-c` (W2.3, W2.4, W2.5, GpsFix boundary, debug-toggle reset), D `plan-w2-d` (W2.6). Each stream ran in its own worktree under `.claude/worktrees/`; the merges were clean.
+- Release proof (W2.2): no `DebugLocationProvider` class in the release compiled classes (4 class files in debug, 0 in release); `LocationService` has no debug or simulation members; `NoOpDebugLocationController` references no `android.location` types. Check with `fd -a DebugLocationProvider app/build/tmp/kotlin-classes/release` and `javap -p -cp app/build/tmp/kotlin-classes/release <class>`. Use `rg -a` on class files, plain `rg` skips binaries and gives a false clean result.
+- Layout: `LocationProvider` and `DebugLocationController` interfaces in `src/main`; `DebugLocationProvider` decorator and the debug `LocationBindingsModule` in `src/debug`; the release `LocationBindingsModule` and `NoOpDebugLocationController` in `src/release`; decorator tests in `src/testDebug`.
+- Decisions that change product behavior:
+  - Speed threshold is mph for MILE cities and km/h for KM cities, through `FareCalculator.speedThresholdMetersPerSecond(pricing)`, shared by the calculator and the rate indicator.
+  - Fixes go through `LocationFilter` before adding distance. After 3 consecutive implausible fixes that agree with each other (`REANCHOR_AFTER_CONSECUTIVE_REJECTS`), the filter re-anchors and adds no jump distance.
+  - Doppler speed is preferred; otherwise accepted distance over time since the previous anchor. With no fix for 5 s (`STALE_SPEED_TIMEOUT_MS`) speed is treated as 0, so waiting time is billed (tunnel case). Staleness is not checked while the debug override is active.
+  - Trip start coordinates are the first fix the filter accepts; end coordinates are the last accepted fix. A trip with no fix saves start 0.0 (non-null column) and a null end.
+  - Without location permission the banner "Grant permission" shows; a grant mid-trip restarts location updates. Coarse-only counts as granted.
+- Other changes: `GpsFix` moved to `domain/models/`; `LocationProvider.locationUpdates` is `Flow<GpsFix>` on a `MutableSharedFlow(extraBufferCapacity = 16, DROP_OLDEST)`; `calculateDistance` removed from the provider interface; the ViewModel takes an injected `Clock` as its last constructor parameter (fake: `fakes/SchedulerClock`).
+- Not done (open):
+  - Reviewer pass on `plan-w2` versus main: spawned, no report was read before this entry was written. Rerun it if its report is gone: spawn the `reviewer` agent with the Wave 2 section as the brief.
+  - Final gate and the instrumented run (`connectedDebugAndroidTest`, includes the new `LocationUnavailableBannerUiTest`, which has only been compiled).
+  - "Location services off" is not covered by W2.6: `LocationProvider` has no way to report it, and the banner would need different wording and action.
+  - Permanently denied permission: the banner button re-launches a request that returns at once; it should open app settings.
+  - The banner can flash for an instant behind the first permission dialog.
+  - `Location.toGpsFix()` (the thin wrapper) is untested on the JVM; only the pure `gpsFixOf` is covered.
+  - Debug UI and debug paths in the ViewModel still ship in release (W6.7).
+  - Dead code spotted, left alone: `DebugConfig.manualDistance` looks unused; hard-coded strings in the city dropdown (W6.8); `Log.d` noise in `prepopulateCities` (W4.7).
+  - Carried over from Wave 1: display jumps from `baseFare` to the minimum fare on the first tick; em dash in `androidTest/.../TaxiMeterContentUiTest.kt:23`.
+- Resume: finish Wave 2 on `plan-w2`. One-line prompt: "Resume Wave 2 from the last PLAN.md session entry: run the reviewer on plan-w2 versus main, fix real findings test-first, run the final gate plus connectedDebugAndroidTest if the emulator is free, tick the remaining boxes, and write the closing session entry. Do not merge into main or push."
+- Housekeeping for the next session: worktrees for `plan-w2-a` to `plan-w2-d` and the leftover `plan-w1-*` worktrees remain under `.claude/worktrees/` (the `plan-w2-b` one is locked); remove them with `git worktree remove` once the wave is merged. The `.claude/` directory is untracked and not part of this work.
