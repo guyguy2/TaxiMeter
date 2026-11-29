@@ -189,7 +189,7 @@ Exit criteria: signed AAB builds from a clean checkout; smoke-test checklist rec
 - [ ] **W8.1 Privacy policy** at a public URL: what location data is used, that it is processed on the device, and that nothing is transmitted (true while there is no `INTERNET` permission). Keep it accurate if that changes.
 - [ ] **W8.2 Data safety form**, declared accordingly. Verify current form wording in Play Console.
 - [ ] **W8.3 Foreground service declaration** for the `location` type, with the justification and the demo video Play asks for (screen-off tracking of a trip).
-- [ ] **W8.4 Store listing:** title and descriptions that say "estimate" and "fare estimator", an explicit not-a-certified-meter disclaimer, screenshots, feature graphic, category.
+- [ ] **W8.4 Store listing:** title and descriptions that say "estimate" and "fare estimator", an explicit not-a-certified-meter disclaimer, and mention **offline and ad-free** (bundled rates, zero ads, no `INTERNET` permission in v1), plus screenshots, feature graphic, category.
 - [ ] **W8.5 Content rating** questionnaire and target audience.
 - [ ] **W8.6 Testing track:** internal testing first, review the pre-launch report (crashes, accessibility, device coverage), then production with a staged rollout.
 - [ ] **W8.7 Post-launch:** monitor crashes and ANRs in Play Console vitals; plan rate-data update releases.
