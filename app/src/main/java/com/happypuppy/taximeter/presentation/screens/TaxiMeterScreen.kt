@@ -362,7 +362,7 @@ private fun StatusIndicatorRow(
             Text(
                 text = "Rate $rateNumber",
                 color = MeterLabelWhite,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.labelLarge.tabular(),
                 fontWeight = FontWeight.Medium
             )
         }
@@ -386,13 +386,13 @@ private fun TripInfoRow(
             Text(
                 text = "DISTANCE",
                 color = MeterLabelGray,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = formatDistance(distance, distanceUnit),
                 color = MeterLabelWhite,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium.tabular(),
                 fontWeight = FontWeight.Bold
             )
         }
@@ -402,13 +402,13 @@ private fun TripInfoRow(
             Text(
                 text = "DURATION",
                 color = MeterLabelGray,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = formatDuration(duration),
                 color = MeterLabelWhite,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium.tabular(),
                 fontWeight = FontWeight.Bold
             )
         }
