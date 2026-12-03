@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Template Material colors removed (unused; theme uses Compose Color.kt). -->
+    <color name="splash_background">#FF0A0A0A</color>
 </resources>
