@@ -2,4 +2,11 @@
     <string name="app_name">Taxi Meter</string>
     <string name="location_unavailable_message">Location is needed to measure distance. Without it, the estimate is based on time only.</string>
     <string name="location_unavailable_grant_action">Grant permission</string>
+    <string name="about_content_description">About Taxi Meter</string>
+    <string name="about_title">About Taxi Meter</string>
+    <string name="about_version_format">Version %1$s (%2$d)</string>
+    <string name="about_tagline">Offline-first digital taxi fare meter</string>
+    <string name="about_rate_app">Rate on Google Play</string>
+    <string name="about_close">Close</string>
+    <string name="about_studio_brand" translatable="false">Happy Puppy Apps</string>
 </resources>

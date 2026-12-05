@@ -1,23 +1,33 @@
 package com.happypuppy.taximeter.presentation.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
@@ -91,6 +101,8 @@ fun TaxiMeterContent(
     actions: TaxiMeterActions,
     modifier: Modifier = Modifier
 ) {
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -103,13 +115,30 @@ fun TaxiMeterContent(
             LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
         }
 
-        // City Selector - Compact header
-        CitySelector(
-            selectedCity = state.selectedCity?.cityName,
-            currency = state.currency,
-            availableCities = state.availableCities,
-            onCitySelected = actions.onCitySelected
-        )
+        // City Selector + About button header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CitySelector(
+                selectedCity = state.selectedCity?.cityName,
+                currency = state.currency,
+                availableCities = state.availableCities,
+                onCitySelected = actions.onCitySelected,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = { showAboutDialog = true },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_info_outline),
+                    contentDescription = stringResource(R.string.about_content_description),
+                    tint = MeterLabelWhite
+                )
+            }
+        }
 
         // Main Digital Meter Display Panel
         Box(
@@ -205,6 +234,118 @@ fun TaxiMeterContent(
             onAddDistance = actions.onDebugAddDistance
         )
     }
+
+    if (showAboutDialog) {
+        TaxiMeterAboutDialog(onDismiss = { showAboutDialog = false })
+    }
+}
+
+@Composable
+private fun TaxiMeterAboutDialog(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MeterPanelBackground,
+        titleContentColor = MeterLabelWhite,
+        textContentColor = MeterLabelWhite,
+        icon = {
+            Image(
+                painter = painterResource(R.drawable.happy_puppy_logo_badge),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(72.dp)
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.about_title),
+                textAlign = TextAlign.Center
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.about_version_format,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE
+                    ),
+                    color = MeterLabelGray,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = stringResource(R.string.about_tagline),
+                    color = MeterLabelWhite,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+                Button(
+                    onClick = { openPlayStore(context) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MeterButtonTeal)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_star),
+                        contentDescription = null,
+                        tint = Color.Black
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.about_rate_app),
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.about_studio_brand),
+                    color = MeterLabelGray,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.about_close),
+                    color = MeterButtonTeal
+                )
+            }
+        }
+    )
+}
+
+private fun openPlayStore(context: Context) {
+    val marketIntent = Intent(
+        Intent.ACTION_VIEW,
+        "market://details?id=${context.packageName}".toUri()
+    ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(marketIntent)
+    } catch (_: ActivityNotFoundException) {
+        val webIntent = Intent(
+            Intent.ACTION_VIEW,
+            "https://play.google.com/store/apps/details?id=${context.packageName}".toUri()
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(webIntent)
+        } catch (_: ActivityNotFoundException) {
+            // No Play Store or browser installed; ignore safely.
+        }
+    }
 }
 
 /**
@@ -264,14 +405,15 @@ private fun CitySelector(
     selectedCity: String?,
     currency: String,
     availableCities: List<com.happypuppy.taximeter.data.database.entities.CityPricing>,
-    onCitySelected: (Int) -> Unit
+    onCitySelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = !expanded },
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier
     ) {
         OutlinedTextField(
             value = selectedCity ?: "Select City",
