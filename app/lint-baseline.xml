@@ -8,7 +8,7 @@
         errorLine2="        ~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="17"
+            line="25"
             column="9"/>
     </issue>
 
@@ -52,18 +52,18 @@
         errorLine2="                      ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="8"
+            line="9"
             column="23"/>
     </issue>
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.compose:compose-bom than 2025.12.00 is available: 2026.11.01"
+        message="A newer version of androidx.compose:compose-bom than 2025.12.00 is available: 2026.12.00"
         errorLine1="composeBom = &quot;2025.12.00&quot;"
         errorLine2="             ~~~~~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="10"
+            line="11"
             column="14"/>
     </issue>
 
@@ -74,7 +74,7 @@
         errorLine2="       ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="13"
+            line="14"
             column="8"/>
     </issue>
 
@@ -85,7 +85,7 @@
         errorLine2="       ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="13"
+            line="14"
             column="8"/>
     </issue>
 
@@ -96,7 +96,7 @@
         errorLine2="       ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="13"
+            line="14"
             column="8"/>
     </issue>
 
@@ -107,7 +107,7 @@
         errorLine2="               ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="15"
+            line="16"
             column="16"/>
     </issue>
 
@@ -118,7 +118,7 @@
         errorLine2="               ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="15"
+            line="16"
             column="16"/>
     </issue>
 
@@ -129,7 +129,7 @@
         errorLine2="                    ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="16"
+            line="17"
             column="21"/>
     </issue>
 
@@ -140,13 +140,13 @@
         errorLine2="      ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="19"
+            line="20"
             column="7"/>
     </issue>
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlin.android than 2.2.21 is available: 2.4.21"
+        message="A newer version of org.jetbrains.kotlin.android than 2.2.21 is available: 2.5.0"
         errorLine1="kotlin = &quot;2.2.21&quot;"
         errorLine2="         ~~~~~~~~">
         <location
@@ -157,7 +157,7 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.2.21 is available: 2.4.21"
+        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.2.21 is available: 2.5.0"
         errorLine1="kotlin = &quot;2.2.21&quot;"
         errorLine2="         ~~~~~~~~">
         <location
@@ -168,35 +168,69 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of com.google.dagger.hilt.android than 2.57.2 is available: 2.60.1"
+        message="A newer version of com.google.dagger.hilt.android than 2.57.2 is available: 2.61"
         errorLine1="hilt = &quot;2.57.2&quot;"
         errorLine2="       ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="14"
+            line="15"
             column="8"/>
     </issue>
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of com.google.dagger:hilt-android than 2.57.2 is available: 2.60.1"
+        message="A newer version of com.google.dagger:hilt-android than 2.57.2 is available: 2.61"
         errorLine1="hilt = &quot;2.57.2&quot;"
         errorLine2="       ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="14"
+            line="15"
             column="8"/>
     </issue>
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of com.google.dagger:hilt-android-compiler than 2.57.2 is available: 2.60.1"
+        message="A newer version of com.google.dagger:hilt-android-compiler than 2.57.2 is available: 2.61"
         errorLine1="hilt = &quot;2.57.2&quot;"
         errorLine2="       ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="14"
+            line="15"
             column="8"/>
+    </issue>
+
+    <issue
+        id="IconXmlAndPng"
+        message="The following images appear both as density independent `.xml` files and as bitmap files: src/main/res/mipmap-anydpi/ic_launcher.xml, src/main/res/mipmap-hdpi/ic_launcher.webp">
+        <location
+            file="src/main/res/mipmap-xxxhdpi/ic_launcher.webp"/>
+        <location
+            file="src/main/res/mipmap-xxhdpi/ic_launcher.webp"/>
+        <location
+            file="src/main/res/mipmap-xhdpi/ic_launcher.webp"/>
+        <location
+            file="src/main/res/mipmap-mdpi/ic_launcher.webp"/>
+        <location
+            file="src/main/res/mipmap-hdpi/ic_launcher.webp"/>
+        <location
+            file="src/main/res/mipmap-anydpi/ic_launcher.xml"/>
+    </issue>
+
+    <issue
+        id="IconXmlAndPng"
+        message="The following images appear both as density independent `.xml` files and as bitmap files: src/main/res/mipmap-anydpi/ic_launcher_round.xml, src/main/res/mipmap-hdpi/ic_launcher_round.webp">
+        <location
+            file="src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp"/>
+        <location
+            file="src/main/res/mipmap-xxhdpi/ic_launcher_round.webp"/>
+        <location
+            file="src/main/res/mipmap-xhdpi/ic_launcher_round.webp"/>
+        <location
+            file="src/main/res/mipmap-mdpi/ic_launcher_round.webp"/>
+        <location
+            file="src/main/res/mipmap-hdpi/ic_launcher_round.webp"/>
+        <location
+            file="src/main/res/mipmap-anydpi/ic_launcher_round.xml"/>
     </issue>
 
 </issues>
