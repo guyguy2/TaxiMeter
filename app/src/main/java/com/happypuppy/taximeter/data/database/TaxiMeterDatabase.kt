@@ -5,22 +5,25 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import android.util.Log
+import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
 import com.happypuppy.taximeter.data.database.dao.SurchargeDao
 import com.happypuppy.taximeter.data.database.dao.TripHistoryDao
+import com.happypuppy.taximeter.data.database.entities.ActiveTripSnapshot
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
 import com.happypuppy.taximeter.data.database.entities.TripHistory
 
 @Database(
-    entities = [CityPricing::class, Surcharge::class, TripHistory::class],
-    version = 2,
+    entities = [CityPricing::class, Surcharge::class, TripHistory::class, ActiveTripSnapshot::class],
+    version = 3,
     exportSchema = false
 )
 abstract class TaxiMeterDatabase : RoomDatabase() {
     abstract fun cityPricingDao(): CityPricingDao
     abstract fun surchargeDao(): SurchargeDao
     abstract fun tripHistoryDao(): TripHistoryDao
+    abstract fun activeTripSnapshotDao(): ActiveTripSnapshotDao
 
     companion object {
         const val DATABASE_NAME = "taxi_meter_database"

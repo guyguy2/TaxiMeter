@@ -3,6 +3,7 @@ package com.happypuppy.taximeter.di
 import android.content.Context
 import androidx.room.Room
 import com.happypuppy.taximeter.data.database.TaxiMeterDatabase
+import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
 import com.happypuppy.taximeter.data.database.dao.SurchargeDao
 import com.happypuppy.taximeter.data.database.dao.TripHistoryDao
@@ -43,5 +44,10 @@ object DatabaseModule {
     @Provides
     fun provideTripHistoryDao(database: TaxiMeterDatabase): TripHistoryDao {
         return database.tripHistoryDao()
+    }
+
+    @Provides
+    fun provideActiveTripSnapshotDao(database: TaxiMeterDatabase): ActiveTripSnapshotDao {
+        return database.activeTripSnapshotDao()
     }
 }

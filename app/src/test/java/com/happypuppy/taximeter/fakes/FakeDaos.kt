@@ -1,8 +1,10 @@
 package com.happypuppy.taximeter.fakes
 
+import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
 import com.happypuppy.taximeter.data.database.dao.SurchargeDao
 import com.happypuppy.taximeter.data.database.dao.TripHistoryDao
+import com.happypuppy.taximeter.data.database.entities.ActiveTripSnapshot
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
 import com.happypuppy.taximeter.data.database.entities.TripHistory
@@ -104,5 +106,26 @@ class FakeTripHistoryDao : TripHistoryDao {
 
     override suspend fun deleteAllTrips() {
         trips.value = emptyList()
+    }
+}
+
+class FakeActiveTripSnapshotDao : ActiveTripSnapshotDao {
+    var snapshot: ActiveTripSnapshot? = null
+    var upsertCalls = 0
+        private set
+    var clearCalls = 0
+        private set
+
+    override suspend fun getSnapshot(id: Int): ActiveTripSnapshot? =
+        snapshot?.takeIf { it.id == id }
+
+    override suspend fun upsertSnapshot(snapshot: ActiveTripSnapshot) {
+        upsertCalls++
+        this.snapshot = snapshot
+    }
+
+    override suspend fun clearSnapshot() {
+        clearCalls++
+        snapshot = null
     }
 }
