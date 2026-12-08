@@ -12,6 +12,9 @@ interface LocationProvider {
     /** Fixes in arrival order, as plain [GpsFix] data so the ViewModel never sees `Location`. */
     val locationUpdates: Flow<GpsFix>
 
+    /** Emits false when device location becomes unavailable mid-trip and true when it returns. */
+    val locationAvailability: Flow<Boolean>
+
     /** Returns false when the runtime location permission has not been granted. */
     fun startLocationUpdates(): Boolean
 

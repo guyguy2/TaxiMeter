@@ -20,6 +20,12 @@ class FakeLocationProvider(var permissionGranted: Boolean = true) : LocationProv
     )
     override val locationUpdates: Flow<GpsFix> = updates
 
+    private val availability = MutableSharedFlow<Boolean>(
+        extraBufferCapacity = 4,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    override val locationAvailability: Flow<Boolean> = availability
+
     var startCalls = 0
         private set
     var stopCalls = 0
@@ -27,6 +33,10 @@ class FakeLocationProvider(var permissionGranted: Boolean = true) : LocationProv
 
     fun emit(fix: GpsFix) {
         updates.tryEmit(fix)
+    }
+
+    fun emitAvailability(available: Boolean) {
+        availability.tryEmit(available)
     }
 
     override fun startLocationUpdates(): Boolean {

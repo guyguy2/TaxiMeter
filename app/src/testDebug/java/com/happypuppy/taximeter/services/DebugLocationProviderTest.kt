@@ -97,4 +97,20 @@ class DebugLocationProviderTest {
         assertEquals(1, real.startCalls)
         assertEquals(1, real.stopCalls)
     }
+
+    @Test
+    fun `location availability passes through when debug mode is off and is filtered when on`() = runTest {
+        val received = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            provider.locationAvailability.toList(received)
+        }
+
+        real.emitAvailability(false)
+        provider.enableDebugMode(true)
+        real.emitAvailability(true)
+        provider.enableDebugMode(false)
+        real.emitAvailability(true)
+
+        assertEquals(listOf(false, true), received)
+    }
 }

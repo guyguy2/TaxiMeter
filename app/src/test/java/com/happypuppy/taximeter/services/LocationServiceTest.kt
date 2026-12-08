@@ -1,17 +1,29 @@
 package com.happypuppy.taximeter.services
 
+import android.os.Looper
 import com.happypuppy.taximeter.fakes.FakeFusedLocationProviderClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * Runs on the JVM with `unitTests.isReturnDefaultValues = true`, so
- * `Looper.getMainLooper()` and `Log.w` are no-ops.
+ * `HandlerThread` / `Looper` and `Log.w` are no-ops.
  */
 class LocationServiceTest {
+
+    private class FakeLooperHandle : CallbackLooperHandle {
+        override val looper: Looper? = null
+        var quitCalls = 0
+            private set
+
+        override fun quit() {
+            quitCalls++
+        }
+    }
 
     @Test
     fun `startLocationUpdates returns true when the client accepts the request`() {
@@ -26,6 +38,39 @@ class LocationServiceTest {
 
         // Regression for P0-2: previously the SecurityException escaped and crashed the app.
         assertFalse(service.startLocationUpdates())
+    }
+
+    @Test
+    fun `startLocationUpdates creates a background looper handle and stopLocationUpdates quits it`() {
+        val handles = mutableListOf<FakeLooperHandle>()
+        val capturing = FakeFusedLocationProviderClient.CapturingClient()
+        val service = LocationService(capturing.client) {
+            FakeLooperHandle().also { handles.add(it) }
+        }
+
+        assertTrue(service.startLocationUpdates())
+        assertEquals(1, handles.size)
+        assertNotNull(capturing.lastCallback)
+        assertEquals(0, handles.single().quitCalls)
+
+        // Calling start again while active reuses the running background looper.
+        assertTrue(service.startLocationUpdates())
+        assertEquals(1, handles.size)
+
+        service.stopLocationUpdates()
+        assertEquals(1, handles.single().quitCalls)
+    }
+
+    @Test
+    fun `security exception releases the newly created looper handle immediately`() {
+        val handles = mutableListOf<FakeLooperHandle>()
+        val service = LocationService(FakeFusedLocationProviderClient.withoutPermission()) {
+            FakeLooperHandle().also { handles.add(it) }
+        }
+
+        assertFalse(service.startLocationUpdates())
+        assertEquals(1, handles.size)
+        assertEquals(1, handles.single().quitCalls)
     }
 
     @Test

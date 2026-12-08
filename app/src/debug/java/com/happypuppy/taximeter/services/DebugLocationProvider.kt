@@ -31,6 +31,9 @@ class DebugLocationProvider(
         simulated
     )
 
+    override val locationAvailability: Flow<Boolean> =
+        real.locationAvailability.filter { !isDebugModeEnabled }
+
     override fun startLocationUpdates(): Boolean = real.startLocationUpdates()
 
     override fun stopLocationUpdates() = real.stopLocationUpdates()

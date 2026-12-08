@@ -1,6 +1,7 @@
 package com.happypuppy.taximeter.fakes
 
 import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -10,6 +11,19 @@ import java.lang.reflect.Proxy
  * says otherwise.
  */
 object FakeFusedLocationProviderClient {
+
+    /** Captures the latest [LocationCallback] passed to `requestLocationUpdates`. */
+    class CapturingClient {
+        var lastCallback: LocationCallback? = null
+            private set
+
+        val client: FusedLocationProviderClient = create { method, args ->
+            if (method.name == "requestLocationUpdates") {
+                lastCallback = args?.filterIsInstance<LocationCallback>()?.firstOrNull()
+            }
+            null
+        }
+    }
 
     /** Accepts every call and does nothing. */
     fun noOp(): FusedLocationProviderClient = create { _, _ -> null }

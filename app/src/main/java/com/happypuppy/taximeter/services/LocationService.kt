@@ -1,20 +1,29 @@
 package com.happypuppy.taximeter.services
 
 import android.location.Location
+import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import com.google.android.gms.location.*
 import com.happypuppy.taximeter.domain.models.GpsFix
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class LocationService @Inject constructor(
-    private val fusedLocationClient: FusedLocationProviderClient
+class LocationService internal constructor(
+    private val fusedLocationClient: FusedLocationProviderClient,
+    private val startCallbackLooper: () -> CallbackLooperHandle
 ) : LocationProvider {
+
+    @Inject
+    constructor(fusedLocationClient: FusedLocationProviderClient) : this(
+        fusedLocationClient = fusedLocationClient,
+        startCallbackLooper = { HandlerThreadLooperHandle() }
+    )
+
     // A shared flow, not a state flow: GpsFix is a data class, so a state flow would drop
     // two equal fixes in a row, and would replay a stale fix to a late collector.
     private val _locationUpdates = MutableSharedFlow<GpsFix>(
@@ -22,18 +31,32 @@ class LocationService @Inject constructor(
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
     override val locationUpdates: Flow<GpsFix> = _locationUpdates
-    
+
+    private val _locationAvailability = MutableSharedFlow<Boolean>(
+        extraBufferCapacity = 4,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    override val locationAvailability: Flow<Boolean> = _locationAvailability
+
+    private val looperLock = Any()
+    private var activeLooperHandle: CallbackLooperHandle? = null
+
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             result.lastLocation?.let {
                 _locationUpdates.tryEmit(it.toGpsFix())
             }
         }
+
+        override fun onLocationAvailability(availability: LocationAvailability) {
+            _locationAvailability.tryEmit(availability.isLocationAvailable)
+        }
     }
-    
+
     /**
-     * Requests GPS updates. Returns false (instead of crashing the app with a
-     * SecurityException) when the runtime location permission has not been granted.
+     * Requests GPS updates on a dedicated background looper (off the main thread). Returns false
+     * (instead of crashing the app with a SecurityException) when the runtime location permission
+     * has not been granted.
      */
     override fun startLocationUpdates(): Boolean {
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
@@ -42,21 +65,52 @@ class LocationService @Inject constructor(
             .setMaxUpdateDelayMillis(2000)
             .build()
 
+        val looperHandle = synchronized(looperLock) {
+            activeLooperHandle ?: startCallbackLooper().also { activeLooperHandle = it }
+        }
+
         return try {
             fusedLocationClient.requestLocationUpdates(
                 locationRequest,
                 locationCallback,
-                Looper.getMainLooper()
+                looperHandle.looper
             )
             true
         } catch (e: SecurityException) {
+            releaseLooperHandle()
             Log.w("LocationService", "Location permission not granted; GPS updates unavailable", e)
             false
         }
     }
-    
+
     override fun stopLocationUpdates() {
         fusedLocationClient.removeLocationUpdates(locationCallback)
+        releaseLooperHandle()
+    }
+
+    private fun releaseLooperHandle() {
+        val handle = synchronized(looperLock) {
+            val existing = activeLooperHandle
+            activeLooperHandle = null
+            existing
+        }
+        handle?.quit()
+    }
+}
+
+/** Owns the background thread/looper that delivers [LocationCallback] events off the main thread. */
+internal interface CallbackLooperHandle {
+    val looper: Looper?
+    fun quit()
+}
+
+private class HandlerThreadLooperHandle : CallbackLooperHandle {
+    private val thread = HandlerThread("TaxiMeterLocation").apply { start() }
+    override val looper: Looper?
+        get() = thread.looper
+
+    override fun quit() {
+        thread.quitSafely()
     }
 }
 
