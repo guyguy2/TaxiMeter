@@ -1,17 +1,16 @@
 package com.happypuppy.taximeter.presentation.viewmodels
 
-import com.happypuppy.taximeter.data.database.entities.CityPricing
-import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
-import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
-import com.happypuppy.taximeter.fakes.FakeCityPricingDao
+import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
-import com.happypuppy.taximeter.fakes.FakeSurchargeDao
-import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
+import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
@@ -47,10 +46,9 @@ import java.time.ZoneOffset
 @OptIn(ExperimentalCoroutinesApi::class)
 class TaxiMeterViewModelTest {
 
-    private val cityDao = FakeCityPricingDao()
-    private val surchargeDao = FakeSurchargeDao()
-    private val tripDao = FakeTripHistoryDao()
-    private val snapshotDao = FakeActiveTripSnapshotDao()
+    private val cityDao = FakeCityRepository()
+    private val surchargeDao = FakeSurchargeRepository()
+    private val tripDao = FakeTripRepository()
     private val dispatcher = UnconfinedTestDispatcher()
     private val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
 
@@ -80,10 +78,9 @@ class TaxiMeterViewModelTest {
         locationProvider: FakeLocationProvider = FakeLocationProvider()
     ): TaxiMeterViewModel = TaxiMeterViewModel(
         TripSessionManager(
-            cityPricingDao = cityDao,
-            surchargeDao = surchargeDao,
-            tripHistoryDao = tripDao,
-            activeTripSnapshotDao = snapshotDao,
+            cityRepository = cityDao,
+            surchargeRepository = surchargeDao,
+            tripRepository = tripDao,
             locationProvider = locationProvider,
             debugLocation = FakeDebugLocationController(locationProvider),
             tripServiceController = FakeTripServiceController(),
@@ -693,7 +690,7 @@ class TaxiMeterViewModelTest {
         currency: String = "$",
         distanceUnit: DistanceUnit = DistanceUnit.MILE,
         isActive: Boolean
-    ): CityPricing = CityPricing(
+    ): CityRate = CityRate(
         id = id,
         cityName = name,
         countryCode = "US",
@@ -715,7 +712,7 @@ class TaxiMeterViewModelTest {
         cityId: Int,
         name: String,
         value: Double = 2.0
-    ): Surcharge = Surcharge(
+    ): SurchargeRule = SurchargeRule(
         id = id,
         cityId = cityId,
         name = name,

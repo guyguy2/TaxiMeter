@@ -5,7 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
@@ -35,7 +35,7 @@ class TaxiMeterContentUiTest {
         id: Int = 1,
         name: String = "New York",
         currency: String = "$"
-    ): CityPricing = CityPricing(
+    ): CityRate = CityRate(
         id = id,
         cityName = name,
         countryCode = "US",

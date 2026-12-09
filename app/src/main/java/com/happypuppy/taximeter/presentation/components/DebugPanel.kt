@@ -11,7 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.BuildConfig
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugConfig
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
@@ -20,7 +21,7 @@ import com.happypuppy.taximeter.domain.models.DistanceUnit
 @Composable
 fun DebugPanel(
     debugConfig: DebugConfig,
-    availableCities: List<CityPricing>,
+    availableCities: List<CityRate>,
     distanceUnit: DistanceUnit,
     onToggleDebugMode: (Boolean) -> Unit,
     onCitySelected: (Int) -> Unit,
@@ -85,9 +86,11 @@ fun DebugPanel(
                 
                 ExposedDropdownMenuBox(
                     expanded = expandedCityDropdown,
-                    onExpandedChange = { 
-                        Log.d("DebugPanel", "Dropdown expanded changed: $it, Available cities: ${availableCities.size}")
-                        expandedCityDropdown = !expandedCityDropdown 
+                    onExpandedChange = {
+                        if (BuildConfig.DEBUG) {
+                            Log.d("DebugPanel", "Dropdown expanded changed: $it, Available cities: ${availableCities.size}")
+                        }
+                        expandedCityDropdown = !expandedCityDropdown
                     }
                 ) {
                     OutlinedTextField(

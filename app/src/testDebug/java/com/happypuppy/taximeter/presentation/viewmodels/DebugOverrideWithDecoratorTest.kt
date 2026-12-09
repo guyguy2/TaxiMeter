@@ -1,12 +1,11 @@
 package com.happypuppy.taximeter.presentation.viewmodels
 
-import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
-import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
-import com.happypuppy.taximeter.fakes.FakeCityPricingDao
+import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
-import com.happypuppy.taximeter.fakes.FakeSurchargeDao
-import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
+import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.services.DebugLocationProvider
@@ -35,7 +34,7 @@ import java.time.ZoneOffset
 @OptIn(ExperimentalCoroutinesApi::class)
 class DebugOverrideWithDecoratorTest {
 
-    private val cityDao = FakeCityPricingDao()
+    private val cityRepo = FakeCityRepository()
     private val real = FakeLocationProvider()
     private val decorator = DebugLocationProvider(real)
 
@@ -45,13 +44,13 @@ class DebugOverrideWithDecoratorTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        val city = CityPricing(
+        val city = CityRate(
             id = 1, cityName = "New York City", countryCode = "US", isActive = true, currency = "$",
             baseFare = 3.30, perMileRate = 2.50, perKmRate = 1.55, perMinuteWait = 0.70,
             minimumFare = 3.30, distanceUnit = DistanceUnit.MILE, speedThreshold = 12.0, createdAt = 0L, updatedAt = 0L
         )
-        cityDao.cities.value = listOf(city)
-        cityDao.activeCity.value = city
+        cityRepo.cities.value = listOf(city)
+        cityRepo.activeCity.value = city
     }
 
     @After
@@ -62,10 +61,9 @@ class DebugOverrideWithDecoratorTest {
 
     private fun createViewModel() = TaxiMeterViewModel(
         TripSessionManager(
-            cityPricingDao = cityDao,
-            surchargeDao = FakeSurchargeDao(),
-            tripHistoryDao = FakeTripHistoryDao(),
-            activeTripSnapshotDao = FakeActiveTripSnapshotDao(),
+            cityRepository = cityRepo,
+            surchargeRepository = FakeSurchargeRepository(),
+            tripRepository = FakeTripRepository(),
             locationProvider = decorator,
             debugLocation = decorator,
             tripServiceController = FakeTripServiceController(),

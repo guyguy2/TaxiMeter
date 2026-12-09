@@ -1,9 +1,9 @@
 package com.happypuppy.taximeter.utils
 
-import com.happypuppy.taximeter.data.database.entities.CityPricing
-import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.FareBreakdown
+import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import java.time.Clock
 import java.time.LocalDate
@@ -28,7 +28,7 @@ data class FareState(
     val waitingFare: Double = 0.0,
     val lastDistanceMeters: Double = 0.0,
     val lastElapsedMillis: Long = 0L,
-    val surcharges: List<Surcharge> = emptyList()
+    val surcharges: List<SurchargeRule> = emptyList()
 )
 
 /**
@@ -67,7 +67,7 @@ class FareCalculator @Inject constructor(
          * Returned as a Float, rounded the same way as the Float speed samples it is compared
          * with, so a sample built from the threshold itself is not classified as below it.
          */
-        fun speedThresholdMetersPerSecond(pricing: CityPricing): Float = when (pricing.distanceUnit) {
+        fun speedThresholdMetersPerSecond(pricing: CityRate): Float = when (pricing.distanceUnit) {
             DistanceUnit.MILE -> UnitConversions.mphToMs(pricing.speedThreshold)
             DistanceUnit.KM -> UnitConversions.kmhToMs(pricing.speedThreshold)
         }.toFloat()
@@ -83,11 +83,11 @@ class FareCalculator @Inject constructor(
      */
     fun advance(
         state: FareState,
-        pricing: CityPricing,
+        pricing: CityRate,
         totalDistanceMeters: Double,
         elapsedMillis: Long,
         speedMetersPerSecond: Float,
-        surcharges: List<Surcharge>
+        surcharges: List<SurchargeRule>
     ): FareState {
         val distanceDelta = max(0.0, totalDistanceMeters - state.lastDistanceMeters)
         val secondsDelta = max(0L, elapsedMillis - state.lastElapsedMillis) / 1000.0
@@ -121,7 +121,7 @@ class FareCalculator @Inject constructor(
     }
 
     /** Prices the running [state]: flag drop, accrued fares, latched surcharges, minimum fare. */
-    fun breakdown(state: FareState, pricing: CityPricing): FareBreakdown {
+    fun breakdown(state: FareState, pricing: CityRate): FareBreakdown {
         val subtotal = pricing.baseFare + state.distanceFare + state.waitingFare
 
         var surchargeTotal = 0.0
@@ -147,7 +147,7 @@ class FareCalculator @Inject constructor(
      * Windows whose start is not before their end (e.g. 22:00-05:00) cross midnight.
      * Day numbers follow ISO-8601 (Monday = 1 ... Sunday = 7).
      */
-    internal fun getApplicableSurcharges(surcharges: List<Surcharge>): List<Surcharge> {
+    internal fun getApplicableSurcharges(surcharges: List<SurchargeRule>): List<SurchargeRule> {
         val currentTime = LocalTime.now(clock)
         val currentDay = LocalDate.now(clock).dayOfWeek.value
 

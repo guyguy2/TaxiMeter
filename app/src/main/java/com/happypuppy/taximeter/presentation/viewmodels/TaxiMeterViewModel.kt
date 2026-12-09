@@ -38,6 +38,8 @@ class TaxiMeterViewModel @Inject constructor(
 
     fun setKeepScreenOn(enabled: Boolean) = sessionManager.setKeepScreenOn(enabled)
 
+    fun clearError() = sessionManager.clearError()
+
     fun toggleDebugOverride(enabled: Boolean) = sessionManager.toggleDebugOverride(enabled)
 
     fun setDebugCity(cityId: Int) = sessionManager.setDebugCity(cityId)

@@ -2,25 +2,24 @@ package com.happypuppy.taximeter.services
 
 import android.util.Log
 import com.happypuppy.taximeter.BuildConfig
-import com.happypuppy.taximeter.data.database.DefaultCityRates
-import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
-import com.happypuppy.taximeter.data.database.dao.CityPricingDao
-import com.happypuppy.taximeter.data.database.dao.SurchargeDao
-import com.happypuppy.taximeter.data.database.dao.TripHistoryDao
-import com.happypuppy.taximeter.data.database.entities.ActiveTripSnapshot
-import com.happypuppy.taximeter.data.database.entities.CityPricing
-import com.happypuppy.taximeter.data.database.entities.TripHistory
+import com.happypuppy.taximeter.data.repository.CityRepository
+import com.happypuppy.taximeter.data.repository.SurchargeRepository
+import com.happypuppy.taximeter.data.repository.TripRepository
 import com.happypuppy.taximeter.di.ApplicationScope
+import com.happypuppy.taximeter.domain.models.ActiveTripState
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
+import com.happypuppy.taximeter.domain.models.TripRecord
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.utils.FareCalculator
 import com.happypuppy.taximeter.utils.FareState
 import com.happypuppy.taximeter.utils.LocationFilter
 import com.happypuppy.taximeter.utils.UnitConversions
 import com.happypuppy.taximeter.utils.hasAcceptableAccuracy
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -28,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -51,18 +51,17 @@ const val SNAPSHOT_INTERVAL_TICKS = 5
  * foreground tracking service so trips survive configuration changes (rotation), backgrounding,
  * and ViewModel destruction, and persist snapshots to survive process death.
  *
- * Process-death recovery policy (W3.4): on relaunch with a saved [ActiveTripSnapshot], the
- * session restores into [TripStatus.RECOVERED] with the saved fare, distance, duration, and
- * latched surcharges intact so the rider can explicitly choose to resume measuring (from a
- * foreground tap, respecting Android 14+ foreground-service rules and avoiding overnight waiting
- * charges) or finish and save the trip as recorded.
+ * Process-death recovery policy (W3.4): on relaunch with a saved [ActiveTripState], the session
+ * restores into [TripStatus.RECOVERED] with the saved fare, distance, duration, and latched
+ * surcharges intact so the rider can explicitly choose to resume measuring (from a foreground tap,
+ * respecting Android 14+ foreground-service rules and avoiding overnight waiting charges) or finish
+ * and save the trip as recorded.
  */
 @Singleton
 class TripSessionManager @Inject constructor(
-    private val cityPricingDao: CityPricingDao,
-    private val surchargeDao: SurchargeDao,
-    private val tripHistoryDao: TripHistoryDao,
-    private val activeTripSnapshotDao: ActiveTripSnapshotDao,
+    private val cityRepository: CityRepository,
+    private val surchargeRepository: SurchargeRepository,
+    private val tripRepository: TripRepository,
     private val locationProvider: LocationProvider,
     private val debugLocation: DebugLocationController,
     private val tripServiceController: TripServiceController,
@@ -73,7 +72,11 @@ class TripSessionManager @Inject constructor(
     private val _uiState = MutableStateFlow(TaxiMeterUiState())
     val uiState: StateFlow<TaxiMeterUiState> = _uiState.asStateFlow()
 
-    /** Wall-clock start of the trip, stored in [TripHistory.startTime]. */
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        recordError("Unexpected session error", throwable)
+    }
+
+    /** Wall-clock start of the trip, stored in [TripRecord.startTime]. */
     private var originalTripStartTimeMs: Long = 0L
     /** Wall-clock start of the currently running segment (rebased on resume after process death). */
     private var segmentStartTimeMs: Long = 0L
@@ -87,7 +90,7 @@ class TripSessionManager @Inject constructor(
     /** Last known coordinates from a recovered snapshot if the trip finishes before a new fix. */
     private var recoveredEndCoords: Pair<Double, Double>? = null
     /** Persisted snapshot awaiting user Resume or Finish choice in [TripStatus.RECOVERED]. */
-    private var recoveredSnapshot: ActiveTripSnapshot? = null
+    private var recoveredSnapshot: ActiveTripState? = null
 
     /** Clock time of the last fix that gave a speed; drives the stale-speed timeout. */
     private var lastSpeedUpdateMs: Long = 0L
@@ -99,7 +102,7 @@ class TripSessionManager @Inject constructor(
     /** City whose surcharges are currently collected; switching it cancels the previous collector. */
     private val surchargeCityId = MutableStateFlow<Int?>(null)
     /** Latest persisted active city from Room, restored after resetting a recovered trip. */
-    private var latestDbActiveCity: CityPricing? = null
+    private var latestDbActiveCity: CityRate? = null
 
     // Debug-related variables
     private var debugAutoIncrementJob: Job? = null
@@ -117,33 +120,45 @@ class TripSessionManager @Inject constructor(
         restorePersistedTripIfPresent()
     }
 
+    private fun recordError(userMessage: String, throwable: Throwable) {
+        Log.w(TAG, userMessage, throwable)
+        _uiState.update { it.copy(errorMessage = userMessage) }
+    }
+
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
     private fun observeActiveCity() {
-        scope.launch {
-            cityPricingDao.getActiveCity().collect { city ->
-                latestDbActiveCity = city
-                val status = _uiState.value.tripStatus
-                // Keep pricing locked while a trip is running or awaiting recovery choice.
-                if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) {
-                    return@collect
+        scope.launch(exceptionHandler) {
+            cityRepository.getActiveCity()
+                .catch { e -> recordError("Unable to load active city rates.", e) }
+                .collect { city ->
+                    latestDbActiveCity = city
+                    val status = _uiState.value.tripStatus
+                    // Keep pricing locked while a trip is running or awaiting recovery choice.
+                    if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) {
+                        return@collect
+                    }
+                    _uiState.update {
+                        it.copy(
+                            activePricing = city,
+                            currency = city?.currency ?: "$"
+                        )
+                    }
+                    city?.let { surchargeCityId.value = it.id }
                 }
-                _uiState.update {
-                    it.copy(
-                        activePricing = city,
-                        currency = city?.currency ?: "$"
-                    )
-                }
-                city?.let { surchargeCityId.value = it.id }
-            }
         }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeSurcharges() {
-        scope.launch {
+        scope.launch(exceptionHandler) {
             surchargeCityId
                 .flatMapLatest { cityId ->
-                    cityId?.let { surchargeDao.getSurchargesForCity(it) } ?: flowOf(emptyList())
+                    cityId?.let { surchargeRepository.getSurchargesForCity(it) } ?: flowOf(emptyList())
                 }
+                .catch { e -> recordError("Unable to load city surcharges.", e) }
                 .collect { surcharges ->
                     _uiState.update { it.copy(surcharges = surcharges) }
                 }
@@ -151,7 +166,7 @@ class TripSessionManager @Inject constructor(
     }
 
     private fun observeLocationUpdates() {
-        scope.launch {
+        scope.launch(exceptionHandler) {
             locationProvider.locationUpdates.collect { location ->
                 updateTripMetrics(location)
             }
@@ -159,7 +174,7 @@ class TripSessionManager @Inject constructor(
     }
 
     private fun observeLocationAvailability() {
-        scope.launch {
+        scope.launch(exceptionHandler) {
             locationProvider.locationAvailability.collect { available ->
                 val state = _uiState.value
                 if (!state.isRunning) return@collect
@@ -172,20 +187,23 @@ class TripSessionManager @Inject constructor(
     }
 
     private fun restorePersistedTripIfPresent() {
-        scope.launch {
-            val snapshot = activeTripSnapshotDao.getSnapshot() ?: return@launch
+        scope.launch(exceptionHandler) {
+            val snapshot = tripRepository.getActiveTripSnapshot()
+                .onFailure { e -> recordError("Unable to restore previous trip.", e) }
+                .getOrNull() ?: return@launch
             if (_uiState.value.tripStatus != TripStatus.IDLE) return@launch
 
-            val city = cityPricingDao.getCityById(snapshot.cityId)
-                ?: cityPricingDao.getActiveCity().firstOrNull()
+            val city = cityRepository.getCityById(snapshot.cityId).getOrNull()
+                ?: cityRepository.getActiveCity().catch { }.firstOrNull()
             if (city == null) {
-                activeTripSnapshotDao.clearSnapshot()
+                tripRepository.clearActiveTripSnapshot()
                 return@launch
             }
 
-            val citySurcharges = surchargeDao.getSurchargesForCity(city.id).first()
-            val latchedIds = snapshot.parsedLatchedSurchargeIds()
-            val latchedSurcharges = citySurcharges.filter { it.id in latchedIds }
+            val citySurcharges = surchargeRepository.getSurchargesForCity(city.id)
+                .catch { emit(emptyList()) }
+                .first()
+            val latchedSurcharges = citySurcharges.filter { it.id in snapshot.latchedSurchargeIds }
 
             fareState = FareState(
                 distanceFare = snapshot.distanceFare,
@@ -422,7 +440,7 @@ class TripSessionManager @Inject constructor(
 
     /**
      * Finishes a recovered trip without restarting tracking: saves the persisted snapshot totals
-     * to [TripHistory], clears the active snapshot, and transitions to [TripStatus.COMPLETED].
+     * to trip history, clears the active snapshot, and transitions to [TripStatus.COMPLETED].
      */
     fun finishRecoveredTrip() {
         if (_uiState.value.tripStatus != TripStatus.RECOVERED) return
@@ -438,10 +456,10 @@ class TripSessionManager @Inject constructor(
             )
         }
 
-        scope.launch {
+        scope.launch(exceptionHandler) {
             state.activePricing?.let { pricing ->
-                tripHistoryDao.insertTrip(
-                    TripHistory(
+                tripRepository.saveTrip(
+                    TripRecord(
                         cityId = pricing.id,
                         startTime = snapshot.startTimeMs,
                         endTime = snapshot.lastUpdatedMs,
@@ -454,14 +472,15 @@ class TripSessionManager @Inject constructor(
                         endLongitude = snapshot.lastLongitude,
                         routePolyline = null
                     )
-                )
+                ).onFailure { e -> recordError("Unable to save recovered trip.", e) }
             }
-            activeTripSnapshotDao.clearSnapshot()
+            tripRepository.clearActiveTripSnapshot()
+                .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
         }
     }
 
     private fun launchTripTickLoop() {
-        tripJob = scope.launch {
+        tripJob = scope.launch(exceptionHandler) {
             while (isActive) {
                 delay(1000)
                 _uiState.update { it.copy(duration = currentElapsedMillis()) }
@@ -480,7 +499,7 @@ class TripSessionManager @Inject constructor(
         val state = _uiState.value
         val pricing = state.activePricing ?: return
         val anchor = locationFilter.anchorFix
-        val snapshot = ActiveTripSnapshot(
+        val snapshot = ActiveTripState(
             cityId = pricing.id,
             startTimeMs = originalTripStartTimeMs,
             lastUpdatedMs = clock.millis(),
@@ -490,14 +509,15 @@ class TripSessionManager @Inject constructor(
             waitingFare = fareState.waitingFare,
             lastDistanceMeters = fareState.lastDistanceMeters,
             lastElapsedMillis = fareState.lastElapsedMillis,
-            latchedSurchargeIds = ActiveTripSnapshot.encodeSurchargeIds(fareState.surcharges.map { it.id }),
+            latchedSurchargeIds = fareState.surcharges.map { it.id }.toSet(),
             startLatitude = tripStartFix?.latitude,
             startLongitude = tripStartFix?.longitude,
             lastLatitude = anchor?.latitude ?: recoveredEndCoords?.first,
             lastLongitude = anchor?.longitude ?: recoveredEndCoords?.second
         )
-        scope.launch {
-            activeTripSnapshotDao.upsertSnapshot(snapshot)
+        scope.launch(exceptionHandler) {
+            tripRepository.saveActiveTripSnapshot(snapshot)
+                .onFailure { e -> recordError("Unable to save trip checkpoint.", e) }
         }
     }
 
@@ -505,7 +525,7 @@ class TripSessionManager @Inject constructor(
     private fun startLocationUpdates() {
         val started = locationProvider.startLocationUpdates()
         if (!started) {
-            Log.w("TripSessionManager", "Location permission missing; trip runs on elapsed time only")
+            Log.w(TAG, "Location permission missing; trip runs on elapsed time only")
         }
         _uiState.update { it.copy(locationUnavailable = !started) }
     }
@@ -582,8 +602,9 @@ class TripSessionManager @Inject constructor(
         }
         restoredCity?.let { surchargeCityId.value = it.id }
 
-        scope.launch {
-            activeTripSnapshotDao.clearSnapshot()
+        scope.launch(exceptionHandler) {
+            tripRepository.clearActiveTripSnapshot()
+                .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
         }
     }
 
@@ -601,10 +622,10 @@ class TripSessionManager @Inject constructor(
         val startLat = tripStartFix?.latitude ?: 0.0
         val startLon = tripStartFix?.longitude ?: 0.0
 
-        scope.launch {
+        scope.launch(exceptionHandler) {
             state.activePricing?.let { pricing ->
-                tripHistoryDao.insertTrip(
-                    TripHistory(
+                tripRepository.saveTrip(
+                    TripRecord(
                         cityId = pricing.id,
                         startTime = startTime,
                         endTime = endTime,
@@ -618,9 +639,10 @@ class TripSessionManager @Inject constructor(
                         endLongitude = endLon,
                         routePolyline = null
                     )
-                )
+                ).onFailure { e -> recordError("Unable to save trip history.", e) }
             }
-            activeTripSnapshotDao.clearSnapshot()
+            tripRepository.clearActiveTripSnapshot()
+                .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
         }
     }
 
@@ -628,31 +650,22 @@ class TripSessionManager @Inject constructor(
         // Pricing must stay fixed while a trip is running or awaiting recovery choice.
         val status = _uiState.value.tripStatus
         if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) return
-        scope.launch {
-            cityPricingDao.setActiveCity(cityId)
+        scope.launch(exceptionHandler) {
+            cityRepository.setActiveCity(cityId)
+                .onFailure { e -> recordError("Unable to switch active city.", e) }
         }
     }
 
     private fun loadAllCities() {
-        scope.launch {
-            Log.d("TripSessionManager", "Starting to load all cities...")
-            cityPricingDao.getAllCities().collect { cities ->
-                Log.d("TripSessionManager", "Loaded ${cities.size} cities: ${cities.map { "${it.cityName} (${it.currency})" }}")
-
-                if (cities.isEmpty()) {
-                    Log.d("TripSessionManager", "No cities found, prepopulating database...")
-                    prepopulateCities()
-                } else {
+        scope.launch(exceptionHandler) {
+            cityRepository.getAllCities()
+                .catch { e -> recordError("Unable to load city list.", e) }
+                .collect { cities ->
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "Loaded ${cities.size} cities")
+                    }
                     _uiState.update { it.copy(availableCities = cities) }
                 }
-            }
-        }
-    }
-
-    private suspend fun prepopulateCities() {
-        val currentTime = System.currentTimeMillis()
-        DefaultCityRates.cities(currentTime).forEach { city ->
-            cityPricingDao.insertCity(city)
         }
     }
 
@@ -761,7 +774,7 @@ class TripSessionManager @Inject constructor(
     private fun startDebugAutoIncrement() {
         debugAutoIncrementJob?.cancel()
         if (!_uiState.value.debugConfig.isDebugOverrideEnabled) return
-        debugAutoIncrementJob = scope.launch {
+        debugAutoIncrementJob = scope.launch(exceptionHandler) {
             while (_uiState.value.debugConfig.isDebugOverrideEnabled &&
                 _uiState.value.debugConfig.manualState == DebugTripState.GOING &&
                 _uiState.value.debugConfig.autoIncrementEnabled
@@ -780,5 +793,9 @@ class TripSessionManager @Inject constructor(
         if (!_uiState.value.debugConfig.isDebugOverrideEnabled) return
         debugTotalDistance += distance
         setDebugLocationData(_uiState.value.debugConfig.manualSpeed, debugTotalDistance)
+    }
+
+    private companion object {
+        const val TAG = "TripSessionManager"
     }
 }

@@ -7,6 +7,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
 import com.happypuppy.taximeter.data.database.dao.SurchargeDao
@@ -35,7 +36,9 @@ abstract class TaxiMeterDatabase : RoomDatabase() {
             return object : Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
-                    Log.d("TaxiMeterDatabase", "Database onCreate called, prepopulating...")
+                    if (BuildConfig.DEBUG) {
+                        Log.d("TaxiMeterDatabase", "Database onCreate called, prepopulating...")
+                    }
                     prepopulateDatabase(db)
                 }
             }
@@ -81,7 +84,9 @@ abstract class TaxiMeterDatabase : RoomDatabase() {
                 }
                 db.insert("surcharges", SQLiteDatabase.CONFLICT_REPLACE, values)
             }
-            Log.d("TaxiMeterDatabase", "Inserted ${cityIdsByName.size} cities and baseline surcharges")
+            if (BuildConfig.DEBUG) {
+                Log.d("TaxiMeterDatabase", "Inserted ${cityIdsByName.size} cities and baseline surcharges")
+            }
         }
     }
 }

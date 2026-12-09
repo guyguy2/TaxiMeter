@@ -34,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.R
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
@@ -61,6 +62,7 @@ data class TaxiMeterActions(
     val onResumeRecoveredTrip: () -> Unit = {},
     val onFinishRecoveredTrip: () -> Unit = {},
     val onToggleKeepScreenOn: (Boolean) -> Unit = {},
+    val onDismissError: () -> Unit = {},
     val onToggleDebugMode: (Boolean) -> Unit = {},
     val onDebugCitySelected: (Int) -> Unit = {},
     val onDebugStateChanged: (DebugTripState) -> Unit = {},
@@ -99,6 +101,7 @@ fun TaxiMeterScreen(
             },
             onFinishRecoveredTrip = viewModel::finishRecoveredTrip,
             onToggleKeepScreenOn = viewModel::setKeepScreenOn,
+            onDismissError = viewModel::clearError,
             onToggleDebugMode = viewModel::toggleDebugOverride,
             onDebugCitySelected = viewModel::setDebugCity,
             onDebugStateChanged = viewModel::setDebugTripState,
@@ -140,6 +143,10 @@ fun TaxiMeterContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        state.errorMessage?.let { message ->
+            ErrorBanner(message = message, onDismiss = actions.onDismissError)
+        }
+
         if (state.tripStatus == TripStatus.RECOVERED) {
             RecoveredTripBanner(
                 onResume = actions.onResumeRecoveredTrip,
@@ -464,6 +471,40 @@ private fun openPlayStore(context: Context) {
     }
 }
 
+@Composable
+private fun ErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MeterForHireRed.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+            .border(1.dp, MeterForHireRed, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = message,
+            color = MeterLabelWhite,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.error_dismiss_action),
+                color = MeterLabelWhite,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
 /**
  * Banner shown when an unfinished trip snapshot is restored after process death, letting the
  * rider either resume measuring from a foreground tap or finish and save the trip as recorded.
@@ -579,7 +620,7 @@ private fun LocationUnavailableBannerPreview() {
 private fun CitySelector(
     selectedCity: String?,
     currency: String,
-    availableCities: List<com.happypuppy.taximeter.data.database.entities.CityPricing>,
+    availableCities: List<CityRate>,
     onCitySelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {

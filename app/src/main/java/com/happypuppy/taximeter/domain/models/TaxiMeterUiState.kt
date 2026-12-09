@@ -1,11 +1,8 @@
 package com.happypuppy.taximeter.domain.models
 
-import com.happypuppy.taximeter.data.database.entities.CityPricing
-import com.happypuppy.taximeter.data.database.entities.Surcharge
-
 data class TaxiMeterUiState(
-    val activePricing: CityPricing? = null,
-    val surcharges: List<Surcharge> = emptyList(),
+    val activePricing: CityRate? = null,
+    val surcharges: List<SurchargeRule> = emptyList(),
     val isRunning: Boolean = false,
     val tripStatus: TripStatus = TripStatus.IDLE,
     val currentFare: Double = 0.0,
@@ -15,7 +12,7 @@ data class TaxiMeterUiState(
     val currentSpeed: Float = 0f,
     val currency: String = "$",
     val debugConfig: DebugConfig = DebugConfig(),
-    val availableCities: List<CityPricing> = emptyList(),
+    val availableCities: List<CityRate> = emptyList(),
     // Digital meter display fields
     val displayFare: Double = 0.0,      // Base fare + distance/time fare (before extras)
     val displayExtras: Double = 0.0,    // Surcharges/extras amount
@@ -23,7 +20,8 @@ data class TaxiMeterUiState(
     val isHired: Boolean = false,       // Whether meter is in HIRED mode
     val currentRateNumber: Int = 1,     // Rate tier (1, 2, etc.) for display
     val locationUnavailable: Boolean = false, // Location permission denied or services off
-    val keepScreenOn: Boolean = false   // Optional screen-awake toggle while viewing the meter
+    val keepScreenOn: Boolean = false,  // Optional screen-awake toggle while viewing the meter
+    val errorMessage: String? = null    // Non-fatal repository or persistence error message
 )
 
 enum class TripStatus {

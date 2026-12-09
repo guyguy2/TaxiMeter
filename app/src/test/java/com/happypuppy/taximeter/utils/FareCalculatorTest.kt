@@ -1,9 +1,9 @@
 package com.happypuppy.taximeter.utils
 
-import com.happypuppy.taximeter.data.database.entities.CityPricing
-import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.FareBreakdown
+import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -54,7 +54,7 @@ class FareCalculatorTest {
         perMinuteWait: Double = 0.70,
         minimumFare: Double = 3.30,
         speedThreshold: Double = 12.0
-    ): CityPricing = CityPricing(
+    ): CityRate = CityRate(
         id = 1,
         cityName = "Test City",
         countryCode = "US",
@@ -77,11 +77,11 @@ class FareCalculatorTest {
      * original inputs and expected values.
      */
     private fun FareCalculator.fareAfterOneTick(
-        pricing: CityPricing,
+        pricing: CityRate,
         distanceInMeters: Double,
         durationInSeconds: Long,
         currentSpeed: Float,
-        surcharges: List<Surcharge>
+        surcharges: List<SurchargeRule>
     ): FareBreakdown {
         val state = advance(
             state = FareState(),
@@ -103,7 +103,7 @@ class FareCalculatorTest {
         endTime: String? = null,
         daysOfWeek: String? = null,
         isActive: Boolean = true
-    ): Surcharge = Surcharge(
+    ): SurchargeRule = SurchargeRule(
         id = id,
         cityId = 1,
         name = name,
@@ -467,8 +467,8 @@ class FareCalculatorTest {
     /** Drives [FareCalculator.advance] with cumulative readings, the way the ViewModel does. */
     private inner class Trip(
         private val calc: FareCalculator = calculator,
-        private val rates: CityPricing = pricing(),
-        private val surcharges: List<Surcharge> = emptyList()
+        private val rates: CityRate = pricing(),
+        private val surcharges: List<SurchargeRule> = emptyList()
     ) {
         var state = FareState()
             private set

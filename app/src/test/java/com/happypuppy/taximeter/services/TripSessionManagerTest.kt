@@ -1,17 +1,16 @@
 package com.happypuppy.taximeter.services
 
-import com.happypuppy.taximeter.data.database.entities.CityPricing
-import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
-import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
-import com.happypuppy.taximeter.fakes.FakeCityPricingDao
+import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
-import com.happypuppy.taximeter.fakes.FakeSurchargeDao
-import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
+import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
 import com.happypuppy.taximeter.fakes.SchedulerClock
@@ -37,17 +36,16 @@ import java.time.ZoneOffset
 @OptIn(ExperimentalCoroutinesApi::class)
 class TripSessionManagerTest {
 
-    private val cityDao = FakeCityPricingDao()
-    private val surchargeDao = FakeSurchargeDao()
-    private val tripDao = FakeTripHistoryDao()
-    private val snapshotDao = FakeActiveTripSnapshotDao()
+    private val cityRepo = FakeCityRepository()
+    private val surchargeRepo = FakeSurchargeRepository()
+    private val tripRepo = FakeTripRepository()
     private val dispatcher = UnconfinedTestDispatcher()
     private val scopes = mutableListOf<CoroutineScope>()
 
     private val fixedClock: Clock =
         Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)
 
-    private val newYork = CityPricing(
+    private val newYork = CityRate(
         id = 1,
         cityName = "New York City",
         countryCode = "US",
@@ -64,7 +62,7 @@ class TripSessionManagerTest {
         updatedAt = 0L
     )
 
-    private val nycFee = Surcharge(
+    private val nycFee = SurchargeRule(
         id = 10,
         cityId = 1,
         name = "NYC Fee",
@@ -78,9 +76,9 @@ class TripSessionManagerTest {
 
     @Before
     fun setUp() {
-        cityDao.cities.value = listOf(newYork)
-        cityDao.activeCity.value = newYork
-        surchargeDao.flowFor(newYork.id).value = listOf(nycFee)
+        cityRepo.cities.value = listOf(newYork)
+        cityRepo.activeCity.value = newYork
+        surchargeRepo.flowFor(newYork.id).value = listOf(nycFee)
     }
 
     @After
@@ -96,10 +94,9 @@ class TripSessionManagerTest {
         tripServiceController: FakeTripServiceController = FakeTripServiceController(),
         scope: CoroutineScope = newScope()
     ): TripSessionManager = TripSessionManager(
-        cityPricingDao = cityDao,
-        surchargeDao = surchargeDao,
-        tripHistoryDao = tripDao,
-        activeTripSnapshotDao = snapshotDao,
+        cityRepository = cityRepo,
+        surchargeRepository = surchargeRepo,
+        tripRepository = tripRepo,
         locationProvider = locationProvider,
         debugLocation = FakeDebugLocationController(locationProvider),
         tripServiceController = tripServiceController,
@@ -145,19 +142,19 @@ class TripSessionManagerTest {
         val session = createSession(provider)
 
         session.startTrip()
-        assertEquals(1, snapshotDao.upsertCalls)
-        assertNotNull(snapshotDao.snapshot)
+        assertEquals(1, tripRepo.upsertSnapshotCalls)
+        assertNotNull(tripRepo.activeSnapshot)
 
         tick(SNAPSHOT_INTERVAL_TICKS - 1)
-        assertEquals(1, snapshotDao.upsertCalls)
+        assertEquals(1, tripRepo.upsertSnapshotCalls)
 
         tick(1)
-        assertEquals(2, snapshotDao.upsertCalls)
-        assertEquals(SNAPSHOT_INTERVAL_TICKS * 1000L, snapshotDao.snapshot!!.elapsedMillis)
+        assertEquals(2, tripRepo.upsertSnapshotCalls)
+        assertEquals(SNAPSHOT_INTERVAL_TICKS * 1000L, tripRepo.activeSnapshot!!.elapsedMillis)
 
         session.stopTrip()
-        assertNull(snapshotDao.snapshot)
-        assertEquals(1, snapshotDao.clearCalls)
+        assertNull(tripRepo.activeSnapshot)
+        assertEquals(1, tripRepo.clearSnapshotCalls)
     }
 
     @Test
@@ -179,7 +176,7 @@ class TripSessionManagerTest {
 
         // Simulate abrupt process kill: cancel process scope without calling stopTrip().
         scope1.cancel()
-        assertNotNull(snapshotDao.snapshot)
+        assertNotNull(tripRepo.activeSnapshot)
 
         // Advance wall clock by 2 hours while process is dead.
         dispatcher.scheduler.advanceTimeBy(2 * 60 * 60 * 1000L)
@@ -240,10 +237,10 @@ class TripSessionManagerTest {
         assertTrue(session2.uiState.value.displayTotal >= fareBeforeKill)
 
         session2.stopTrip()
-        val saved = tripDao.trips.value.single()
+        val saved = tripRepo.trips.value.single()
         assertEquals(originalStart.latitude, saved.startLatitude, 1e-9)
         assertEquals(lastFix.latitude, saved.endLatitude!!, 1e-9)
-        assertNull(snapshotDao.snapshot)
+        assertNull(tripRepo.activeSnapshot)
     }
 
     @Test
@@ -271,8 +268,8 @@ class TripSessionManagerTest {
         session2.finishRecoveredTrip()
 
         assertEquals(TripStatus.COMPLETED, session2.uiState.value.tripStatus)
-        assertNull(snapshotDao.snapshot)
-        val saved = tripDao.trips.value.single()
+        assertNull(tripRepo.activeSnapshot)
+        val saved = tripRepo.trips.value.single()
         assertEquals(expectedFare, saved.totalFare, 0.001)
         assertEquals(firstFix.latitude, saved.startLatitude, 1e-9)
         assertEquals(lastFix.latitude, saved.endLatitude!!, 1e-9)
@@ -392,5 +389,17 @@ class TripSessionManagerTest {
 
         assertFalse(session.uiState.value.locationUnavailable)
         assertEquals(2, serviceController.startCalls)
+    }
+
+    @Test
+    fun `repository failures surface in uiState errorMessage and clearError dismisses it`() {
+        val session = createSession()
+        cityRepo.nextFailure = IllegalStateException("storage full")
+
+        session.selectCity(1)
+        assertNotNull(session.uiState.value.errorMessage)
+
+        session.clearError()
+        assertNull(session.uiState.value.errorMessage)
     }
 }
