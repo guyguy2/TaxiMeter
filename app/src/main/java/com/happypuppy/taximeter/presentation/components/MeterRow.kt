@@ -18,39 +18,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.happypuppy.taximeter.ui.theme.MeterBackground
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
+import com.happypuppy.taximeter.ui.theme.MeterDigitDim
+import com.happypuppy.taximeter.ui.theme.MeterDigitDimRed
 import com.happypuppy.taximeter.ui.theme.MeterDigitRed
-import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
+import com.happypuppy.taximeter.ui.theme.MeterPlaqueText
 
 /**
- * A composable that displays a meter row with a label on the left and digital display on the right.
- * Used for FARE, EXTRAS, and TOTAL displays.
- *
- * @param label The label text (e.g., "FARE $", "EXTRAS $", "TOTAL $")
- * @param value The numeric value to display
- * @param modifier Modifier for the row
- * @param labelColor Color for the label text
- * @param digitColor Color for the digital display digits
- * @param labelFontSize Size of the label text
- * @param digitFontSize Size of the digital display digits
- * @param digitCount Number of digits before decimal
- * @param decimalPlaces Number of decimal places
+ * A composable that displays a hardware meter row with a silkscreened faceplate label on the left
+ * and a recessed seven-segment LED window on the right. Used for FARE, EXTRAS, and TOTAL displays.
  */
 @Composable
 fun MeterRow(
     label: String,
     value: Double,
     modifier: Modifier = Modifier,
-    labelColor: Color = MeterLabelWhite,
+    labelColor: Color = MeterPlaqueText,
     digitColor: Color = MeterDigitAmber,
-    labelFontSize: TextUnit = 20.sp,
-    digitFontSize: TextUnit = 48.sp,
+    dimColor: Color = MeterDigitDim,
+    labelFontSize: TextUnit = 18.sp,
+    digitFontSize: TextUnit = 42.sp,
     digitCount: Int = 4,
     decimalPlaces: Int = 2
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -58,7 +51,8 @@ fun MeterRow(
             text = label,
             color = labelColor,
             fontSize = labelFontSize,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.4.sp
         )
 
         DigitalDisplay(
@@ -66,13 +60,14 @@ fun MeterRow(
             digitCount = digitCount,
             decimalPlaces = decimalPlaces,
             fontSize = digitFontSize,
-            digitColor = digitColor
+            digitColor = digitColor,
+            dimColor = dimColor
         )
     }
 }
 
 @Preview(
-    name = "MeterRow – FARE / EXTRAS / TOTAL",
+    name = "MeterRow - FARE / EXTRAS / TOTAL",
     showBackground = true,
     backgroundColor = 0xFF000000,
     widthDp = 360
@@ -84,19 +79,20 @@ private fun MeterRowFullStackPreview() {
             .background(MeterBackground)
             .padding(vertical = 8.dp)
     ) {
-        MeterRow(label = "FARE $", value = 18.40, digitFontSize = 42.sp)
-        MeterRow(label = "EXTRAS $", value = 6.35, digitFontSize = 42.sp)
+        MeterRow(label = "FARE $", value = 18.40, digitFontSize = 36.sp)
+        MeterRow(label = "EXTRAS $", value = 6.35, digitFontSize = 36.sp)
         MeterRow(
             label = "TOTAL $",
             value = 24.75,
-            digitFontSize = 56.sp,
-            digitColor = MeterDigitRed
+            digitFontSize = 48.sp,
+            digitColor = MeterDigitRed,
+            dimColor = MeterDigitDimRed
         )
     }
 }
 
 @Preview(
-    name = "MeterRow – zero state",
+    name = "MeterRow - zero state",
     showBackground = true,
     backgroundColor = 0xFF000000,
     widthDp = 360
@@ -108,13 +104,14 @@ private fun MeterRowZeroPreview() {
             .background(MeterBackground)
             .padding(vertical = 8.dp)
     ) {
-        MeterRow(label = "FARE $", value = 0.0, digitFontSize = 42.sp)
-        MeterRow(label = "EXTRAS $", value = 0.0, digitFontSize = 42.sp)
+        MeterRow(label = "FARE $", value = 0.0, digitFontSize = 36.sp)
+        MeterRow(label = "EXTRAS $", value = 0.0, digitFontSize = 36.sp)
         MeterRow(
             label = "TOTAL $",
             value = 0.0,
-            digitFontSize = 56.sp,
-            digitColor = MeterDigitRed
+            digitFontSize = 48.sp,
+            digitColor = MeterDigitRed,
+            dimColor = MeterDigitDimRed
         )
     }
 }

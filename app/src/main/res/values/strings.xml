@@ -20,4 +20,5 @@
     <string name="recovered_trip_finish_action">Finish</string>
     <string name="keep_screen_on_enable">Keep screen on</string>
     <string name="keep_screen_on_disable">Allow screen to sleep</string>
+    <string name="meter_faceplate_legend">DIGITAL FARE ESTIMATOR - ESTIMATE ONLY</string>
 </resources>

@@ -13,8 +13,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -35,6 +39,8 @@ import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.presentation.components.DebugPanel
+import com.happypuppy.taximeter.presentation.components.DigitalDisplay
+import com.happypuppy.taximeter.presentation.components.DigitalSegmentText
 import com.happypuppy.taximeter.presentation.components.MeterRow
 import com.happypuppy.taximeter.ui.theme.*
 import com.happypuppy.taximeter.utils.UnitConversions
@@ -193,72 +199,127 @@ fun TaxiMeterContent(
             }
         }
 
-        // Main Digital Meter Display Panel
+        // Main Hardware Digital Meter Chassis
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .shadow(8.dp, RoundedCornerShape(8.dp))
-                .background(MeterPanelBackground, RoundedCornerShape(8.dp))
-                .border(2.dp, Color(0xFF333333), RoundedCornerShape(8.dp))
+                .shadow(10.dp, RoundedCornerShape(10.dp))
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(MeterBezelOuter, MeterPanelBackground, MeterBezelInner)
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                .border(
+                    width = 2.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(MeterGlassBorderLight, Color(0xFF222222))
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                .drawBehind {
+                    // Four recessed Phillips-head hardware screws in the faceplate corners.
+                    val inset = 12.dp.toPx()
+                    val screwRadius = 4.dp.toPx()
+                    val slotHalf = 2.5.dp.toPx()
+                    val corners = listOf(
+                        Offset(inset, inset),
+                        Offset(size.width - inset, inset),
+                        Offset(inset, size.height - inset),
+                        Offset(size.width - inset, size.height - inset)
+                    )
+                    corners.forEach { center ->
+                        drawCircle(color = Color.Black, radius = screwRadius + 1.dp.toPx(), center = center)
+                        drawCircle(color = MeterScrewMetal, radius = screwRadius, center = center)
+                        drawCircle(
+                            color = MeterGlassBorderLight,
+                            radius = screwRadius,
+                            center = center,
+                            style = Stroke(width = 0.75.dp.toPx())
+                        )
+                        drawLine(
+                            color = MeterScrewSlot,
+                            start = Offset(center.x - slotHalf, center.y - slotHalf * 0.5f),
+                            end = Offset(center.x + slotHalf, center.y + slotHalf * 0.5f),
+                            strokeWidth = 1.25.dp.toPx()
+                        )
+                    }
+                }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(8.dp),
+                    .padding(horizontal = 10.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Status indicators row (HIRED + Rate)
-                StatusIndicatorRow(
-                    isHired = state.isHired,
-                    rateNumber = state.currentRateNumber
-                )
+                // Engraved faceplate legend + pilot-lamp status indicators
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.meter_faceplate_legend),
+                        color = MeterLabelGray,
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.6.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    StatusIndicatorRow(
+                        isHired = state.isHired,
+                        rateNumber = state.currentRateNumber
+                    )
+                }
 
-                // Meter display rows
+                // Recessed seven-segment LED display rows
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.Center
                 ) {
-                    // FARE row
+                    // FARE row (amber LED)
                     MeterRow(
                         label = "FARE ${state.currency}",
                         value = state.displayFare,
-                        digitFontSize = 42.sp,
-                        labelFontSize = 18.sp
+                        digitFontSize = 36.sp,
+                        labelFontSize = 16.sp,
+                        digitColor = MeterDigitAmber,
+                        dimColor = MeterDigitDim
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // EXTRAS row
+                    // EXTRAS row (amber LED)
                     MeterRow(
                         label = "EXTRAS ${state.currency}",
                         value = state.displayExtras,
-                        digitFontSize = 42.sp,
-                        labelFontSize = 18.sp
+                        digitFontSize = 36.sp,
+                        labelFontSize = 16.sp,
+                        digitColor = MeterDigitAmber,
+                        dimColor = MeterDigitDim
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Divider
+                    // Engraved metallic rail divider
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        thickness = 1.dp,
-                        color = MeterLabelGray
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        thickness = 1.5.dp,
+                        color = MeterGlassBorderLight.copy(alpha = 0.65f)
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // TOTAL row (larger)
+                    // TOTAL row (larger red LED)
                     MeterRow(
                         label = "TOTAL ${state.currency}",
                         value = state.displayTotal,
-                        digitFontSize = 56.sp,
-                        labelFontSize = 22.sp,
-                        digitColor = MeterDigitRed
+                        digitFontSize = 46.sp,
+                        labelFontSize = 19.sp,
+                        labelColor = MeterLabelWhite,
+                        digitColor = MeterDigitRed,
+                        dimColor = MeterDigitDimRed
                     )
                 }
 
-                // Trip info row (distance/duration)
+                // Secondary green seven-segment telemetry strip (distance / duration)
                 TripInfoRow(
                     distance = state.distance,
                     duration = state.duration,
@@ -577,48 +638,74 @@ private fun StatusIndicatorRow(
     isHired: Boolean,
     rateNumber: Int
 ) {
+    val lampColor = if (isHired) MeterHiredGreen else MeterForHireRed
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // HIRED / FOR HIRE indicator
-        Box(
+        // Recessed HIRED / FOR HIRE hardware pilot lamp
+        Row(
             modifier = Modifier
-                .background(
-                    if (isHired) MeterHiredGreen.copy(alpha = 0.2f)
-                    else MeterForHireRed.copy(alpha = 0.2f),
-                    RoundedCornerShape(4.dp)
-                )
-                .border(
-                    1.dp,
-                    if (isHired) MeterHiredGreen else MeterForHireRed,
-                    RoundedCornerShape(4.dp)
-                )
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .background(MeterGlassBackground, RoundedCornerShape(6.dp))
+                .border(1.dp, lampColor.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(lampColor, lampColor.copy(alpha = 0.15f), Color.Transparent),
+                                radius = size.minDimension * 1.1f
+                            )
+                        )
+                        drawCircle(color = lampColor, radius = size.minDimension * 0.42f)
+                    }
+            )
             Text(
                 text = if (isHired) "HIRED" else "FOR HIRE",
-                color = if (isHired) MeterHiredGreen else MeterForHireRed,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
+                color = lampColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp
             )
         }
 
-        // Rate indicator
-        Box(
+        // Recessed Rate indicator badge with amber LED lamp
+        Row(
             modifier = Modifier
-                .background(MeterLabelGray.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
-                .border(1.dp, MeterLabelGray, RoundedCornerShape(4.dp))
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .background(MeterGlassBackground, RoundedCornerShape(6.dp))
+                .border(1.dp, MeterGlassBorderLight, RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(MeterDigitAmber, MeterDigitAmber.copy(alpha = 0.15f), Color.Transparent),
+                                radius = size.minDimension * 1.1f
+                            )
+                        )
+                        drawCircle(color = MeterDigitAmber, radius = size.minDimension * 0.42f)
+                    }
+            )
             Text(
                 text = "Rate $rateNumber",
-                color = MeterLabelWhite,
+                color = MeterDigitAmber,
                 style = MaterialTheme.typography.labelLarge.tabular(),
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
             )
         }
     }
@@ -630,41 +717,61 @@ private fun TripInfoRow(
     duration: Long,
     distanceUnit: String
 ) {
+    val distanceValue = when (distanceUnit) {
+        "MILE" -> UnitConversions.metersToMiles(distance)
+        else -> distance / 1000.0
+    }
+    val unitSuffix = if (distanceUnit == "MILE") "MI" else "KM"
+    val formattedDuration = formatDuration(duration)
+    val durationBackground = if (formattedDuration.length > 5) "8:88:88" else "88:88"
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Distance
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Distance in green seven-segment LED window
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
-                text = "DISTANCE",
-                color = MeterLabelGray,
+                text = "DISTANCE ($unitSuffix)",
+                color = MeterPlaqueText,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium
+                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.SemiBold
             )
-            Text(
-                text = formatDistance(distance, distanceUnit),
-                color = MeterLabelWhite,
-                style = MaterialTheme.typography.titleMedium.tabular(),
-                fontWeight = FontWeight.Bold
+            DigitalDisplay(
+                value = distanceValue,
+                digitCount = 3,
+                decimalPlaces = 2,
+                fontSize = 22.sp,
+                digitColor = MeterDigitGreen,
+                dimColor = MeterDigitDimGreen
             )
         }
 
-        // Duration
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Duration in green seven-segment LED window
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 text = "DURATION",
-                color = MeterLabelGray,
+                color = MeterPlaqueText,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium
+                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.SemiBold
             )
-            Text(
-                text = formatDuration(duration),
-                color = MeterLabelWhite,
-                style = MaterialTheme.typography.titleMedium.tabular(),
-                fontWeight = FontWeight.Bold
+            DigitalSegmentText(
+                text = formattedDuration,
+                backgroundPattern = durationBackground,
+                fontSize = 22.sp,
+                digitColor = MeterDigitGreen,
+                dimColor = MeterDigitDimGreen
             )
         }
     }
@@ -680,41 +787,48 @@ private fun MeterControlButton(
 ) {
     val (buttonText, buttonColor, onClick) = when (tripStatus) {
         TripStatus.IDLE -> Triple("PRESS TO START", MeterButtonTeal, onStart)
-        TripStatus.IN_PROGRESS -> Triple("PRESS TO STOP", Color(0xFFFF6347), onStop)
+        TripStatus.IN_PROGRESS -> Triple("PRESS TO STOP", Color(0xFFFF5233), onStop)
         TripStatus.COMPLETED -> Triple("PRESS TO RESET", MeterButtonTeal, onReset)
         TripStatus.RECOVERED -> Triple("PRESS TO RESUME", MeterButtonTeal, onResume)
     }
 
-    Button(
-        onClick = onClick,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = buttonColor
-        ),
-        shape = RoundedCornerShape(8.dp)
+            .background(MeterGlassBackground, RoundedCornerShape(10.dp))
+            .border(1.5.dp, MeterGlassBorderLight, RoundedCornerShape(10.dp))
+            .padding(4.dp)
     ) {
-        Text(
-            text = buttonText,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-private fun formatDistance(meters: Double, unit: String): String {
-    return when (unit) {
-        "MILE" -> String.format(java.util.Locale.US, "%.2f mi", UnitConversions.metersToMiles(meters))
-        else -> String.format(java.util.Locale.US, "%.2f km", meters / 1000)
+        Button(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = buttonColor
+            ),
+            shape = RoundedCornerShape(7.dp)
+        ) {
+            Text(
+                text = buttonText,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.6.sp,
+                color = Color.Black,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
 private fun formatDuration(milliseconds: Long): String {
-    val seconds = milliseconds / 1000
-    val minutes = seconds / 60
-    val remainingSeconds = seconds % 60
-    return String.format(java.util.Locale.US, "%02d:%02d", minutes, remainingSeconds)
+    val totalSeconds = milliseconds / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val remainingSeconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, remainingSeconds)
+    } else {
+        String.format(java.util.Locale.US, "%02d:%02d", minutes, remainingSeconds)
+    }
 }
