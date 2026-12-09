@@ -134,14 +134,14 @@ Exit criteria: no DAO or entity import remains in `presentation/`; migration tes
 
 **Goal:** a rider in a supported city gets that city's taxi rates automatically and can correct them.
 
-- [ ] **W5.1 Bundled rates dataset.** A versioned JSON asset (for example `assets/rates/cities.json`) with a `dataVersion`. Each city: name, country code, centroid latitude/longitude, currency, distance unit, base fare, per-distance rate, waiting rate, speed threshold, minimum fare, surcharges, and a **source URL and "verified on" date**. Seed on first run; on app update merge new or changed cities without overwriting user-edited rows.
-- [ ] **W5.2 Choose the city list.** Which cities and how many is a product decision. Every entry needs a citable source; do not ship a city whose rates cannot be sourced. This is the largest non-code effort in the plan.
-- [ ] **W5.3 Schema additions:** centroid coordinates, `isUserEdited`, `sourceUrl`, `verifiedOn`, with a migration from the Wave 4 baseline.
-- [ ] **W5.4 Nearest-city selection.** On first launch (with permission) pick the nearest city within a sane radius, otherwise show the picker. Never change the city silently mid-trip.
-- [ ] **W5.5 City picker** with search and "nearest" on top.
-- [ ] **W5.6 Rates editor screen:** base fare, per-distance, waiting rate, threshold, minimum fare, surcharges. Validation (non-negative, sane ranges), reset-to-default per city, a clear "edited" marker.
-- [ ] **W5.7 Model gaps to evaluate per chosen city** (do not over-build): included initial distance in the flag fall, tiered rates, per-trip fees, tolls. Extend `CityPricing` and `Surcharge` only if a chosen city needs it.
-- [ ] **W5.8 Disclaimer** on first run and the about screen: estimate only, rates may be out of date, not a certified meter.
+- [x] **W5.1 Bundled rates dataset.** A versioned JSON asset (for example `assets/rates/cities.json`) with a `dataVersion`. Each city: name, country code, centroid latitude/longitude, currency, distance unit, base fare, per-distance rate, waiting rate, speed threshold, minimum fare, surcharges, and a **source URL and "verified on" date**. Seed on first run; on app update merge new or changed cities without overwriting user-edited rows.
+- [x] **W5.2 Choose the city list.** Which cities and how many is a product decision. Every entry needs a citable source; do not ship a city whose rates cannot be sourced. This is the largest non-code effort in the plan.
+- [x] **W5.3 Schema additions:** centroid coordinates, `isUserEdited`, `sourceUrl`, `verifiedOn`, with a migration from the Wave 4 baseline.
+- [x] **W5.4 Nearest-city selection.** On first launch (with permission) pick the nearest city within a sane radius, otherwise show the picker. Never change the city silently mid-trip.
+- [x] **W5.5 City picker** with search and "nearest" on top.
+- [x] **W5.6 Rates editor screen:** base fare, per-distance, waiting rate, threshold, minimum fare, surcharges. Validation (non-negative, sane ranges), reset-to-default per city, a clear "edited" marker.
+- [x] **W5.7 Model gaps to evaluate per chosen city** (do not over-build): included initial distance in the flag fall, tiered rates, per-trip fees, tolls. Extend `CityPricing` and `Surcharge` only if a chosen city needs it.
+- [x] **W5.8 Disclaimer** on first run and the about screen: estimate only, rates may be out of date, not a certified meter.
 
 Tests: dataset parse and merge tests (edited rows preserved), nearest-city tests with fixed coordinates, validation tests, editor ViewModel tests.
 
@@ -210,7 +210,7 @@ Exit criteria: submitted, approved, live on a staged rollout.
 
 | Decision | Needed by | Notes |
 |----------|-----------|-------|
-| Which cities ship in v1, and the source for each | Wave 5 | Biggest non-code task; each entry needs a source URL and date |
+| Which cities ship in v1, and the source for each | Wave 5 (decided 2026-12-08) | Ship the 13 verified major cities from `docs/major-city-taxi-rates.md` in `assets/rates/cities.json` (v1) and add `includedInitialDistanceMeters` in W5.7 (leaving tariff/distance tiers deferred) |
 | Resume or finish an in-progress trip after process death | Wave 3 (decided 2026-12-08) | Restore paused snapshot (`TripStatus.RECOVERED`) and offer explicit Resume or Finish; avoids overnight waiting charges and starts location FGS from a foreground tap (Android 14+ safe) |
 | Include the trip database in Auto Backup | Wave 7 | Privacy versus convenience |
 | Keep `routePolyline` (store the route) or drop the column | Wave 6 | Dropping simplifies the privacy answers |
@@ -368,3 +368,16 @@ State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the re
   - **W4.4 & W4.5:** Enabled `exportSchema = true` with KSP `room.schemaLocation` (`app/schemas/`), exported and committed `3.json` and `4.json`, added `trip_history(cityId)` index with explicit `MIGRATION_3_4`, restricted destructive fallback to `BuildConfig.DEBUG` only, aligned `kotlinx-serialization-core` to `1.8.1` to match `room-migration:2.8.4` in `androidTest`, and verified `TaxiMeterDaoTest` (3/3) and `TaxiMeterMigrationTest` (v3 -> v4) on `Pixel_10`.
 - Also completed earlier today (merged to `main` from `plan-w3`): retro hardware seven-segment LED UI overhaul (`DigitalDisplay`, `MeterRow`, `TaxiMeterScreen`, `Color`) and 13-city 2026 rate research in `docs/major-city-taxi-rates.md` + `DefaultCityRates.kt`.
 - Resume: Merge `plan-w4` into `main` and start Wave 5 (bundled versioned `assets/rates/cities.json` with `isUserEdited`, `sourceUrl`, `verifiedOn`, centroid coordinates + nearest-city selection + city picker & editable rates screen).
+
+### 2026-12-08 - Wave 5 (branch `plan-w5`, `main` fast-forwarded to `plan-w4`, local-only repo with no remote)
+
+- Status: `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest` (210 tests, 0 failures; up from 176), `lintDebug` (0 new issues against `lint-baseline.xml`), and `compileReleaseKotlin` all PASS. `rg "data\.database"` across `presentation/`, `domain/`, and `utils/` returns 0 matches. Instrumented suite (`TaxiMeterMigrationTest` v4->v5 / v3->v5 + `CityPickerUiTest` + existing tests) is compiled and ready to run on `Pixel_10` (`-s emulator-5570`; no emulator was running when the session closed).
+- Done: fast-forwarded `main` to `140d6a2` (`plan-w4`), cut `plan-w5`, and completed W5.1 through W5.8:
+  - **W5.3 & W5.7:** Added centroid `latitude`/`longitude`, `includedInitialDistanceMeters`, `isUserEdited`, `sourceUrl`, and `verifiedOn` to `CityPricing` / `CityRate` / `EntityMappers`, bumped Room to v5 with `@ColumnInfo(defaultValue = ...)` + exported `5.json` + `MIGRATION_4_5` + `TaxiMeterMigrationTest` (4->5 and 3->5), and updated `FareCalculator.advance` to cover `includedInitialDistanceMeters` monotonically under the flag drop with unit tests.
+  - **W5.1 & W5.2:** Added versioned `app/src/main/assets/rates/cities.json` (v1, 13 verified cities), pure-Kotlin `SimpleJsonParser`, `BundledRatesParser`, `AssetBundledRatesSource`, `SharedPrefsAppPreferences`, and `RatesDatasetSynchronizer` (single seed source, merging dataset updates while preserving `isUserEdited = true` rows + per-city `resetCityToDefault`), deleting `DefaultCityRates` and the SQLite prepopulate callback.
+  - **W5.4 & W5.5:** Added `NearestCitySelector`, `LocationProvider.getLastKnownLocation()`, first-launch nearest-city auto-selection within 100 km (or opening picker if outside radius / permission denied; never mutating city mid-trip), and searchable `CityPickerSheet` pinning the nearest city on top with `NEAREST` and `EDITED` badges.
+  - **W5.6 & W5.8:** Added `RateValidator`, `RatesEditorViewModel`, `RatesEditorScreen` (base/distance/wait/threshold/min/initial-distance + MILE/KM toggle, surcharge add/toggle/delete, regulator source attribution, `EDITED` badge, active-trip lock notice, reset-to-default with confirmation), wired into `MainActivity`, plus first-run `EstimatorDisclaimerDialog` and updated About dialog with estimator disclaimer and bundled dataset version/date.
+- Not done / follow-up:
+  - Run `am instrument` on `Pixel_10` (`-s emulator-5570`) to execute the compiled `TaxiMeterMigrationTest` (v4->v5, v3->v5) and `CityPickerUiTest` before merging `plan-w5` to `main`.
+  - No git remote is configured on this repo yet (local commits only).
+- Resume: Boot `Pixel_10` (`-s emulator-5570 -read-only`), run `am instrument` to verify v4->v5 migration + UI tests on device, merge `plan-w5` into `main`, and start Wave 6 (`navigation-compose`, History, Trip detail, accessibility, Compose stability).
