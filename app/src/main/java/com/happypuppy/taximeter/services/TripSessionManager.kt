@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.services
 
 import android.util.Log
 import com.happypuppy.taximeter.BuildConfig
+import com.happypuppy.taximeter.data.database.DefaultCityRates
 import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
 import com.happypuppy.taximeter.data.database.dao.SurchargeDao
@@ -649,76 +650,9 @@ class TripSessionManager @Inject constructor(
 
     private suspend fun prepopulateCities() {
         val currentTime = System.currentTimeMillis()
-
-        val cities = listOf(
-            CityPricing(
-                cityName = "New York City",
-                countryCode = "US",
-                isActive = true,
-                currency = "$",
-                baseFare = 3.30,
-                perMileRate = 2.50,
-                perKmRate = 1.55,
-                perMinuteWait = 0.70,
-                minimumFare = 3.30,
-                distanceUnit = "MILE",
-                speedThreshold = 12.0,
-                createdAt = currentTime,
-                updatedAt = currentTime
-            ),
-            CityPricing(
-                cityName = "San Francisco",
-                countryCode = "US",
-                isActive = false,
-                currency = "$",
-                baseFare = 3.50,
-                perMileRate = 2.75,
-                perKmRate = 1.71,
-                perMinuteWait = 0.65,
-                minimumFare = 3.50,
-                distanceUnit = "MILE",
-                speedThreshold = 12.0,
-                createdAt = currentTime,
-                updatedAt = currentTime
-            ),
-            CityPricing(
-                cityName = "London",
-                countryCode = "UK",
-                isActive = false,
-                currency = "£",
-                baseFare = 3.80,
-                perMileRate = 0.0,
-                perKmRate = 2.40,
-                perMinuteWait = 0.40,
-                minimumFare = 3.80,
-                distanceUnit = "KM",
-                speedThreshold = 10.0,
-                createdAt = currentTime,
-                updatedAt = currentTime
-            ),
-            CityPricing(
-                cityName = "Tokyo",
-                countryCode = "JP",
-                isActive = false,
-                currency = "¥",
-                baseFare = 500.0,
-                perMileRate = 0.0,
-                perKmRate = 420.0,
-                perMinuteWait = 50.0,
-                minimumFare = 500.0,
-                distanceUnit = "KM",
-                speedThreshold = 10.0,
-                createdAt = currentTime,
-                updatedAt = currentTime
-            )
-        )
-
-        cities.forEach { city ->
-            Log.d("TripSessionManager", "Inserting city: ${city.cityName}")
+        DefaultCityRates.cities(currentTime).forEach { city ->
             cityPricingDao.insertCity(city)
         }
-
-        Log.d("TripSessionManager", "Prepopulation completed")
     }
 
     private fun initializeDebugMode() {
