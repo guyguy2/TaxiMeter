@@ -118,15 +118,15 @@ Exit criteria: a route driven with the screen off produces a sensible total; kil
 
 **Goal:** a data layer that can ship updates without destroying user data.
 
-Assumption to confirm: the app has never been published, so no users hold schema v2 data and the current schema can be the migration baseline.
+Assumption confirmed (`2026-12-08`): the app has never been published (`local-only`), so no users hold schema v2 data; schema v3 was exported as the baseline and `MIGRATION_3_4` tested from v3 to v4.
 
-- [ ] **W4.1 Repositories:** `CityRepository`, `SurchargeRepository`, `TripRepository`. The ViewModel stops importing DAOs and entities. Use explicit dispatchers where non-Room work is involved. Fakes in the existing style.
-- [ ] **W4.2 Enums:** `DistanceUnit { MILE, KM }` and `SurchargeType { FIXED, PERCENTAGE }` with Room `@TypeConverter`s. Remove the string `when` branches in `FareCalculator` and the ViewModel.
-- [ ] **W4.3 Single seed source.** Delete both seed paths (SQL in `TaxiMeterDatabase.prepopulateDatabase` and `TaxiMeterViewModel.prepopulateCities`, which already disagree: 5 cities vs 4). Seeding is designed in Wave 5. Remove the hard-coded `cityId` values in the surcharge SQL (they depend on insert order).
-- [ ] **W4.4 Migrations:** `exportSchema = true` with `room.schemaLocation`, commit the schema JSON, replace `fallbackToDestructiveMigration` with explicit `Migration`s, add `room-testing` and a migration test. Destructive fallback may stay for debug builds only.
-- [ ] **W4.5 DAO tests:** in-memory Room instrumented tests for `CityPricingDao.setActiveCity` (a `@Transaction`), surcharge queries and trip inserts.
-- [ ] **W4.6 Error handling:** a `CoroutineExceptionHandler` or `Result` at the repository boundary, surfaced as `errorMessage` in UI state. Wrap seeding so an exception cannot silently cancel the city collector.
-- [ ] **W4.7 Logging:** guard all `Log.d` calls with `BuildConfig.DEBUG`.
+- [x] **W4.1 Repositories:** `CityRepository`, `SurchargeRepository`, `TripRepository`. The ViewModel stops importing DAOs and entities. Use explicit dispatchers where non-Room work is involved. Fakes in the existing style.
+- [x] **W4.2 Enums:** `DistanceUnit { MILE, KM }` and `SurchargeType { FIXED, PERCENTAGE }` with Room `@TypeConverter`s. Remove the string `when` branches in `FareCalculator` and the ViewModel.
+- [x] **W4.3 Single seed source.** Delete both seed paths (SQL in `TaxiMeterDatabase.prepopulateDatabase` and `TaxiMeterViewModel.prepopulateCities`, which already disagree: 5 cities vs 4). Seeding is designed in Wave 5. Remove the hard-coded `cityId` values in the surcharge SQL (they depend on insert order).
+- [x] **W4.4 Migrations:** `exportSchema = true` with `room.schemaLocation`, commit the schema JSON, replace `fallbackToDestructiveMigration` with explicit `Migration`s, add `room-testing` and a migration test. Destructive fallback may stay for debug builds only.
+- [x] **W4.5 DAO tests:** in-memory Room instrumented tests for `CityPricingDao.setActiveCity` (a `@Transaction`), surcharge queries and trip inserts.
+- [x] **W4.6 Error handling:** a `CoroutineExceptionHandler` or `Result` at the repository boundary, surfaced as `errorMessage` in UI state. Wrap seeding so an exception cannot silently cancel the city collector.
+- [x] **W4.7 Logging:** guard all `Log.d` calls with `BuildConfig.DEBUG`.
 
 Exit criteria: no DAO or entity import remains in `presentation/`; migration test green; schema JSON committed.
 
@@ -214,7 +214,7 @@ Exit criteria: submitted, approved, live on a staged rollout.
 | Resume or finish an in-progress trip after process death | Wave 3 (decided 2026-12-08) | Restore paused snapshot (`TripStatus.RECOVERED`) and offer explicit Resume or Finish; avoids overnight waiting charges and starts location FGS from a foreground tap (Android 14+ safe) |
 | Include the trip database in Auto Backup | Wave 7 | Privacy versus convenience |
 | Keep `routePolyline` (store the route) or drop the column | Wave 6 | Dropping simplifies the privacy answers |
-| Confirm the app was never published | Wave 4 | Decides whether schema v2 needs a real migration path |
+| Confirm the app was never published | Wave 4 (confirmed 2026-12-08) | Local-only repo, never published; v3 exported as baseline and `MIGRATION_3_4` validated |
 | Final app name and listing wording | Wave 8 | Must read as an estimator, not a meter |
 
 ## Risks
@@ -357,3 +357,14 @@ State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the re
 - Not done / follow-up:
   - Manual 15-minute physical-device screen-off drive check remains for device testing (W7.9).
 - Resume: Wave 4 (data layer: repositories, enums, single seed source, Room migrations & schema export) on a new branch after merging `plan-w3`.
+
+### 2026-12-08 - Wave 4 (branch `plan-w4`, not merged into main, not pushed)
+
+- Status: `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest` (176 tests, 0 failures), `lintDebug` (0 new issues), `compileReleaseKotlin`, and `am instrument` on `Pixel_10` (`emulator-5570`, 25/25 tests) all PASS. `rg "data\.database"` across `presentation/`, `domain/`, and `utils/` returns 0 matches.
+- Done: W4.1 to W4.7:
+  - **W4.2:** Added `DistanceUnit` and `SurchargeType` enums with `TaxiMeterTypeConverters` (`@TypeConverters`) and removed all string `when` branches across `FareCalculator`, `TripSessionManager`, `TripNotificationFormatter`, `TripTrackingService`, `TaxiMeterScreen`, and `DebugPanel`.
+  - **W4.1 & W4.3:** Added domain models (`CityRate`, `SurchargeRule`, `TripRecord`, `ActiveTripState`), Room entity mappers, and `CityRepository`, `SurchargeRepository`, `TripRepository` (bound in `RepositoryModule`) with cancellation-safe `safeRepoCall` `Result` wrappers and hand-written `FakeRepositories`; deleted duplicate `prepopulateCities()` so `TaxiMeterDatabase` + `DefaultCityRates` (using `ContentValues` + inserted `rowId`, no hardcoded `cityId`s) is the single seed source.
+  - **W4.6 & W4.7:** Added `CoroutineExceptionHandler` + `.catch` guards on Flow collectors and `Result.onFailure` surfacing to `TaxiMeterUiState.errorMessage` + dismissible `ErrorBanner`; guarded every `Log.d` call with `BuildConfig.DEBUG`.
+  - **W4.4 & W4.5:** Enabled `exportSchema = true` with KSP `room.schemaLocation` (`app/schemas/`), exported and committed `3.json` and `4.json`, added `trip_history(cityId)` index with explicit `MIGRATION_3_4`, restricted destructive fallback to `BuildConfig.DEBUG` only, aligned `kotlinx-serialization-core` to `1.8.1` to match `room-migration:2.8.4` in `androidTest`, and verified `TaxiMeterDaoTest` (3/3) and `TaxiMeterMigrationTest` (v3 -> v4) on `Pixel_10`.
+- Also completed earlier today (merged to `main` from `plan-w3`): retro hardware seven-segment LED UI overhaul (`DigitalDisplay`, `MeterRow`, `TaxiMeterScreen`, `Color`) and 13-city 2026 rate research in `docs/major-city-taxi-rates.md` + `DefaultCityRates.kt`.
+- Resume: Merge `plan-w4` into `main` and start Wave 5 (bundled versioned `assets/rates/cities.json` with `isUserEdited`, `sourceUrl`, `verifiedOn`, centroid coordinates + nearest-city selection + city picker & editable rates screen).
