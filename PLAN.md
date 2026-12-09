@@ -93,7 +93,7 @@ Risk: the accumulator changes the `FareCalculator` contract and every caller and
 - [x] **W2.4 Prefer Doppler speed** (`Location.speed` when `hasSpeed()`), fall back to distance over time.
 - [x] **W2.5 Capture real start coordinates** so `TripHistory.startLatitude/Longitude` are set (today `startLatitude` is always 0.0).
 - [x] **W2.6 Permission and availability state.** Add `locationUnavailable` (permission denied or location off) to `TaxiMeterUiState` and show a banner with a "grant permission" action. Today a denial only logs a warning and the meter silently runs on elapsed time. Wave 2 covers permission denied only; "location services off" is open (needs a provider API, see the Wave 2 session entry).
-- [ ] **W2.7 Callback thread (deferred to Wave 3).** Move location callbacks off the main looper if profiling or the Wave 3 service calls for it.
+- [x] **W2.7 Callback thread (deferred to Wave 3).** Move location callbacks off the main looper if profiling or the Wave 3 service calls for it.
 - [x] **W2.8 Speed threshold unit (decided 2026-11-25).** Read `CityPricing.speedThreshold` as mph for MILE cities and km/h for KM cities (today the engine reads it as km/h for every city, so New York's 12 means about 7.5 mph). Failing tests first in `FareCalculatorTest`; update the `ViewModel` rate indicator to share one helper with the calculator; fix the "(mph/kph)" comment in `CityPricing`.
 
 Exit criteria: filter tests green; ViewModel test covers the permission-denied state; no debug location code in the release variant (check with a release build).
@@ -102,13 +102,13 @@ Exit criteria: filter tests green; ViewModel test covers the permission-denied s
 
 **Goal:** a trip keeps measuring with the screen off, the app backgrounded, or the process killed.
 
-- [ ] **W3.1 `TripTrackingService`** with `foregroundServiceType="location"`, started from a foreground user action (the Start button). Android 14+ restricts starting a location foreground service from the background, so never start it from a background path.
-- [ ] **W3.2 Shared trip session.** Move trip state (start time, distance, accumulated fare components, status) out of the ViewModel into a singleton session holder used by both the service and the ViewModel. Collapse the duplicate `selectedCity` and `activePricing` fields in `TaxiMeterUiState` while reshaping it. This also removes the loose mutable `var`s in the ViewModel.
-- [ ] **W3.3 Notification** with a channel, an ongoing running total and a Stop action. Request `POST_NOTIFICATIONS` (Android 13+; `minSdk` is 31). The trip must still run if notifications are denied, so handle that state.
-- [ ] **W3.4 Persist an in-progress snapshot** (Room table or DataStore) on a short interval and on each state change, and restore on relaunch. Decide and document one behavior: resume the trip, or offer to finish it.
-- [ ] **W3.5 Manifest.** Declare the service, keep `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` (now actually used), remove the stale `TODO`.
-- [ ] **W3.6 Lifecycle edges:** rotation, process death mid-trip, force-stop, location turned off mid-trip, battery saver. Also guard the interaction of the debug auto-increment job with a real trip.
-- [ ] **W3.7 Optional:** keep-screen-on toggle.
+- [x] **W3.1 `TripTrackingService`** with `foregroundServiceType="location"`, started from a foreground user action (the Start button). Android 14+ restricts starting a location foreground service from the background, so never start it from a background path.
+- [x] **W3.2 Shared trip session.** Move trip state (start time, distance, accumulated fare components, status) out of the ViewModel into a singleton session holder used by both the service and the ViewModel. Collapse the duplicate `selectedCity` and `activePricing` fields in `TaxiMeterUiState` while reshaping it. This also removes the loose mutable `var`s in the ViewModel.
+- [x] **W3.3 Notification** with a channel, an ongoing running total and a Stop action. Request `POST_NOTIFICATIONS` (Android 13+; `minSdk` is 31). The trip must still run if notifications are denied, so handle that state.
+- [x] **W3.4 Persist an in-progress snapshot** (Room table or DataStore) on a short interval and on each state change, and restore on relaunch. Decide and document one behavior: resume the trip, or offer to finish it.
+- [x] **W3.5 Manifest.** Declare the service, keep `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` (now actually used), remove the stale `TODO`.
+- [x] **W3.6 Lifecycle edges:** rotation, process death mid-trip, force-stop, location turned off mid-trip, battery saver. Also guard the interaction of the debug auto-increment job with a real trip.
+- [x] **W3.7 Optional:** keep-screen-on toggle.
 
 Tests: session holder unit tests with the existing fakes; service start/stop and restore instrumented tests; a manual 15-minute screen-off drive or simulated route, result recorded in the session log.
 
@@ -211,7 +211,7 @@ Exit criteria: submitted, approved, live on a staged rollout.
 | Decision | Needed by | Notes |
 |----------|-----------|-------|
 | Which cities ship in v1, and the source for each | Wave 5 | Biggest non-code task; each entry needs a source URL and date |
-| Resume or finish an in-progress trip after process death | Wave 3 | Pick one behavior |
+| Resume or finish an in-progress trip after process death | Wave 3 (decided 2026-12-08) | Restore paused snapshot (`TripStatus.RECOVERED`) and offer explicit Resume or Finish; avoids overnight waiting charges and starts location FGS from a foreground tap (Android 14+ safe) |
 | Include the trip database in Auto Backup | Wave 7 | Privacy versus convenience |
 | Keep `routePolyline` (store the route) or drop the column | Wave 6 | Dropping simplifies the privacy answers |
 | Confirm the app was never published | Wave 4 | Decides whether schema v2 needs a real migration path |
@@ -343,3 +343,17 @@ State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the re
   - Carried over from Wave 1: display jumps from `baseFare` to the minimum fare on the first tick; em dash in `androidTest/.../TaxiMeterContentUiTest.kt:23`.
 - Resume: finish Wave 2 on `plan-w2`. One-line prompt: "Resume Wave 2 from the last PLAN.md session entry: fix the reviewer findings listed there (1 to 5) test-first, run the final gate plus connectedDebugAndroidTest if the emulator is free, tick the remaining boxes, and write the closing session entry. Do not merge into main or push."
 - Housekeeping for the next session: worktrees for `plan-w2-a` to `plan-w2-d` and the leftover `plan-w1-*` worktrees remain under `.claude/worktrees/` (the `plan-w2-b` one is locked); remove them with `git worktree remove` once the wave is merged. The `.claude/` directory is untracked and not part of this work.
+
+### 2026-12-08 - Wave 3 (branch `plan-w3`, not merged into main, not pushed)
+
+- Status: `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest` (169 tests, 0 failures), `lintDebug` (0 new issues after baseline refresh), `compileReleaseKotlin` (0 `DebugLocationProvider` classes in release), and `am instrument` on `Pixel_10` (`emulator-5570`, 21/21 tests) all PASS.
+- Done: W2.7 (dedicated `HandlerThread` callback looper in `LocationService` + `locationAvailability` flow) and W3.1 to W3.7:
+  - `ActiveTripSnapshot` Room entity + `ActiveTripSnapshotDao` (DB v3) persisted on trip start/resume and every 5 ticks (`SNAPSHOT_INTERVAL_TICKS`), cleared on stop/reset.
+  - Process-scoped `@Singleton TripSessionManager` (with `@ApplicationScope`) owning all trip state, location filtering, fare ticks, snapshot persistence, recovery (`TripStatus.RECOVERED`, `resumeRecoveredTrip`, `finishRecoveredTrip`), debug-vs-real guards, and mid-trip `locationAvailability` handling; collapsed duplicate `selectedCity` into `activePricing` in `TaxiMeterUiState`; thinned `TaxiMeterViewModel` so trips survive rotation and ViewModel destruction.
+  - `TripTrackingService` (`foregroundServiceType="location"`, `START_NOT_STICKY`), `TripServiceController` / `AndroidTripServiceController` (Android 14+ permission and FGS-start guards), silent ongoing notification (`IMPORTANCE_LOW`) with live formatted fare/duration/distance and Stop action, non-blocking `POST_NOTIFICATIONS` request in `MainActivity`, and manifest registration.
+  - Recovery banner (`Resume` / `Finish`) and `keepScreenOn` toggle (`LocalView.current.keepScreenOn`) in `TaxiMeterScreen`.
+- Decisions recorded:
+  - Process-death recovery restores a paused `TripStatus.RECOVERED` snapshot and offers explicit **Resume** (rebasing segment start so the dead gap is not billed as waiting time, resetting `LocationFilter` to avoid GPS jump, and starting the location FGS from the user tap) or **Finish** (saving to `TripHistory` and clearing the snapshot).
+- Not done / follow-up:
+  - Manual 15-minute physical-device screen-off drive check remains for device testing (W7.9).
+- Resume: Wave 4 (data layer: repositories, enums, single seed source, Room migrations & schema export) on a new branch after merging `plan-w3`.
