@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.di
 
 import android.content.Context
 import androidx.room.Room
+import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.data.database.TaxiMeterDatabase
 import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
@@ -21,14 +22,19 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideTaxiMeterDatabase(@ApplicationContext context: Context): TaxiMeterDatabase {
-        return Room.databaseBuilder(
+        val builder = Room.databaseBuilder(
             context,
             TaxiMeterDatabase::class.java,
             TaxiMeterDatabase.DATABASE_NAME
         )
-        .addCallback(TaxiMeterDatabase.getDatabaseCallback())
-        .fallbackToDestructiveMigration(dropAllTables = true)
-        .build()
+            .addCallback(TaxiMeterDatabase.getDatabaseCallback())
+            .addMigrations(*TaxiMeterDatabase.MIGRATIONS)
+
+        if (BuildConfig.DEBUG) {
+            builder.fallbackToDestructiveMigration(dropAllTables = true)
+        }
+
+        return builder.build()
     }
     
     @Provides

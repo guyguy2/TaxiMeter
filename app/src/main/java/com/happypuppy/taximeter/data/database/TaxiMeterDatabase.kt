@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
@@ -19,8 +20,8 @@ import com.happypuppy.taximeter.data.database.entities.TripHistory
 
 @Database(
     entities = [CityPricing::class, Surcharge::class, TripHistory::class, ActiveTripSnapshot::class],
-    version = 3,
-    exportSchema = false
+    version = 4,
+    exportSchema = true
 )
 @TypeConverters(TaxiMeterTypeConverters::class)
 abstract class TaxiMeterDatabase : RoomDatabase() {
@@ -31,6 +32,14 @@ abstract class TaxiMeterDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "taxi_meter_database"
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_trip_history_cityId` ON `trip_history` (`cityId`)")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4)
 
         fun getDatabaseCallback(): Callback {
             return object : Callback() {

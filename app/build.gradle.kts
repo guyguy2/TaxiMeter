@@ -15,6 +15,10 @@ kotlin {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.happypuppy.taximeter"
     compileSdk = 36
@@ -57,6 +61,9 @@ android {
         animationsDisabled = true
         // Lets ViewModel unit tests run past android.util.Log / Looper calls on the JVM
         unitTests.isReturnDefaultValues = true
+    }
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
 }
 
@@ -102,6 +109,7 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
+    androidTestImplementation(libs.androidx.room.testing)
     
     // Debug dependencies
     debugImplementation(libs.androidx.ui.tooling)
