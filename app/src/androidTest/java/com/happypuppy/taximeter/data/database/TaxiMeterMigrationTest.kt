@@ -56,7 +56,71 @@ class TaxiMeterMigrationTest {
         migratedDb.close()
     }
 
+    @Test
+    fun migrate4To5_preservesExistingDataAndAddsRateMetadataDefaults() {
+        helper.createDatabase(TEST_DB_4_5, 4).apply {
+            execSQL(
+                """INSERT INTO city_pricing (id, cityName, countryCode, isActive, currency, baseFare,
+                   perMileRate, perKmRate, perMinuteWait, minimumFare, distanceUnit, speedThreshold,
+                   createdAt, updatedAt)
+                   VALUES (1, 'New York City', 'US', 1, '$', 3.0, 3.5, 2.17, 0.7, 3.0, 'MILE', 12.0, 100, 100)"""
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            TEST_DB_4_5,
+            5,
+            true,
+            TaxiMeterDatabase.MIGRATION_4_5
+        )
+
+        migratedDb.query(
+            """SELECT cityName, latitude, longitude, includedInitialDistanceMeters, isUserEdited,
+               sourceUrl, verifiedOn FROM city_pricing WHERE id = 1"""
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("New York City", cursor.getString(0))
+            assertEquals(0.0, cursor.getDouble(1), 0.0001)
+            assertEquals(0.0, cursor.getDouble(2), 0.0001)
+            assertEquals(0.0, cursor.getDouble(3), 0.0001)
+            assertEquals(0, cursor.getInt(4))
+            assertEquals("", cursor.getString(5))
+            assertEquals("", cursor.getString(6))
+        }
+        migratedDb.close()
+    }
+
+    @Test
+    fun migrate3To5_runsFullMigrationChain() {
+        helper.createDatabase(TEST_DB_3_5, 3).apply {
+            execSQL(
+                """INSERT INTO city_pricing (id, cityName, countryCode, isActive, currency, baseFare,
+                   perMileRate, perKmRate, perMinuteWait, minimumFare, distanceUnit, speedThreshold,
+                   createdAt, updatedAt)
+                   VALUES (2, 'Tokyo', 'JP', 1, '¥', 500.0, 694.0, 431.0, 70.59, 500.0, 'KM', 10.0, 100, 100)"""
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            TEST_DB_3_5,
+            5,
+            true,
+            *TaxiMeterDatabase.MIGRATIONS
+        )
+
+        migratedDb.query("SELECT cityName, isUserEdited FROM city_pricing WHERE id = 2").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Tokyo", cursor.getString(0))
+            assertEquals(0, cursor.getInt(1))
+        }
+        migratedDb.close()
+    }
+
     private companion object {
         const val TEST_DB = "migration-test-db"
+        const val TEST_DB_4_5 = "migration-test-db-4-5"
+        const val TEST_DB_3_5 = "migration-test-db-3-5"
     }
 }

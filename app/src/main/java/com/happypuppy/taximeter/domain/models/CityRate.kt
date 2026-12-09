@@ -15,5 +15,11 @@ data class CityRate(
     val distanceUnit: DistanceUnit,
     val speedThreshold: Double,
     val createdAt: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val includedInitialDistanceMeters: Double = 0.0,
+    val isUserEdited: Boolean = false,
+    val sourceUrl: String = "",
+    val verifiedOn: String = ""
 )

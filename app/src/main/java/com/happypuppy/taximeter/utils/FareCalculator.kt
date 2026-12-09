@@ -37,10 +37,11 @@ data class FareState(
  * previous tick, so a repeated or extra tick in the same instant charges nothing.
  *
  * Semantics:
- * - The flag drop (`baseFare`) is always charged.
+ * - The flag drop (`baseFare`) is always charged and covers any `includedInitialDistanceMeters`
+ *   (distance from `0` up to `includedInitialDistanceMeters` is not billed a second time).
  * - Each tick is classified by its speed sample against `speedThreshold`, which is read as
  *   mph for MILE cities and km/h for KM cities (see [speedThresholdMetersPerSecond]). At or above the threshold, the distance travelled since the
- *   last tick is charged at the distance rate and elapsed time is free. Below it, the elapsed
+ *   last tick beyond `includedInitialDistanceMeters` is charged at the distance rate and elapsed time is free. Below it, the elapsed
  *   seconds are charged at `perMinuteWait` and the distance covered is not charged. Distance is
  *   never charged later for slow intervals, so [FareState.distanceFare] and
  *   [FareState.waitingFare] only grow and speed changes cannot make the total fall.
@@ -89,7 +90,10 @@ class FareCalculator @Inject constructor(
         speedMetersPerSecond: Float,
         surcharges: List<SurchargeRule>
     ): FareState {
-        val distanceDelta = max(0.0, totalDistanceMeters - state.lastDistanceMeters)
+        val nextDistanceMeters = max(state.lastDistanceMeters, totalDistanceMeters)
+        val includedInitialMeters = max(0.0, pricing.includedInitialDistanceMeters)
+        val billableStartMeters = max(state.lastDistanceMeters, includedInitialMeters)
+        val distanceDelta = max(0.0, nextDistanceMeters - billableStartMeters)
         val secondsDelta = max(0L, elapsedMillis - state.lastElapsedMillis) / 1000.0
 
         var distanceFare = state.distanceFare
@@ -114,7 +118,7 @@ class FareCalculator @Inject constructor(
         return FareState(
             distanceFare = distanceFare,
             waitingFare = waitingFare,
-            lastDistanceMeters = max(state.lastDistanceMeters, totalDistanceMeters),
+            lastDistanceMeters = nextDistanceMeters,
             lastElapsedMillis = max(state.lastElapsedMillis, elapsedMillis),
             surcharges = state.surcharges + newlyApplicable
         )

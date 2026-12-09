@@ -23,7 +23,13 @@ internal fun CityPricing.toDomain(): CityRate = CityRate(
     distanceUnit = distanceUnit,
     speedThreshold = speedThreshold,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    latitude = latitude,
+    longitude = longitude,
+    includedInitialDistanceMeters = includedInitialDistanceMeters,
+    isUserEdited = isUserEdited,
+    sourceUrl = sourceUrl,
+    verifiedOn = verifiedOn
 )
 
 internal fun CityRate.toEntity(): CityPricing = CityPricing(
@@ -40,7 +46,13 @@ internal fun CityRate.toEntity(): CityPricing = CityPricing(
     distanceUnit = distanceUnit,
     speedThreshold = speedThreshold,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    latitude = latitude,
+    longitude = longitude,
+    includedInitialDistanceMeters = includedInitialDistanceMeters,
+    isUserEdited = isUserEdited,
+    sourceUrl = sourceUrl,
+    verifiedOn = verifiedOn
 )
 
 internal fun Surcharge.toDomain(): SurchargeRule = SurchargeRule(

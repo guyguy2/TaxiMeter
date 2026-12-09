@@ -20,7 +20,7 @@ import com.happypuppy.taximeter.data.database.entities.TripHistory
 
 @Database(
     entities = [CityPricing::class, Surcharge::class, TripHistory::class, ActiveTripSnapshot::class],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(TaxiMeterTypeConverters::class)
@@ -39,7 +39,18 @@ abstract class TaxiMeterDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4)
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `city_pricing` ADD COLUMN `latitude` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `city_pricing` ADD COLUMN `longitude` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `city_pricing` ADD COLUMN `includedInitialDistanceMeters` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `city_pricing` ADD COLUMN `isUserEdited` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `city_pricing` ADD COLUMN `sourceUrl` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `city_pricing` ADD COLUMN `verifiedOn` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5)
 
         fun getDatabaseCallback(): Callback {
             return object : Callback() {

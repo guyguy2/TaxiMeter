@@ -53,7 +53,8 @@ class FareCalculatorTest {
         perKmRate: Double = 1.55,
         perMinuteWait: Double = 0.70,
         minimumFare: Double = 3.30,
-        speedThreshold: Double = 12.0
+        speedThreshold: Double = 12.0,
+        includedInitialDistanceMeters: Double = 0.0
     ): CityRate = CityRate(
         id = 1,
         cityName = "Test City",
@@ -67,6 +68,7 @@ class FareCalculatorTest {
         minimumFare = minimumFare,
         distanceUnit = distanceUnit,
         speedThreshold = speedThreshold,
+        includedInitialDistanceMeters = includedInitialDistanceMeters,
         createdAt = 0L,
         updatedAt = 0L
     )
@@ -792,6 +794,87 @@ class FareCalculatorTest {
         val later = trip.drive(Leg(meters = 200.0, seconds = 30, speed = 10f))
 
         assertEquals(3.00, later.surcharges, 0.001)
+    }
+
+    @Test
+    fun `included initial distance is covered by flag drop and not billed as distance`() {
+        // Tokyo: ¥500 flag drop includes first 1.0 km; ¥431/km after that.
+        val tokyo = pricing(
+            distanceUnit = DistanceUnit.KM,
+            baseFare = 500.0,
+            perKmRate = 431.0,
+            perMinuteWait = 70.59,
+            minimumFare = 500.0,
+            speedThreshold = 10.0,
+            includedInitialDistanceMeters = 1000.0
+        )
+        val trip = Trip(rates = tokyo)
+
+        val withinIncluded = trip.drive(Leg(meters = 600.0, seconds = 60, speed = 10f))
+        assertEquals(0.0, withinIncluded.distanceFare, 0.001)
+        assertEquals(500.0, withinIncluded.totalFare, 0.001)
+
+        // Crossing 1000 m to 1232 m bills only the 232 m beyond the included 1000 m.
+        val pastIncluded = trip.drive(Leg(meters = 632.0, seconds = 63, speed = 10f))
+        assertEquals(0.232 * 431.0, pastIncluded.distanceFare, 0.01)
+        assertEquals(500.0 + 0.232 * 431.0, pastIncluded.totalFare, 0.01)
+
+        // Subsequent distance is billed in full.
+        val further = trip.drive(Leg(meters = 1000.0, seconds = 100, speed = 10f))
+        assertEquals(1.232 * 431.0, further.distanceFare, 0.01)
+    }
+
+    @Test
+    fun `included initial distance split across many ticks matches single tick and stays monotonic`() {
+        val sf = pricing(
+            distanceUnit = DistanceUnit.MILE,
+            baseFare = 4.15,
+            perMileRate = 3.25,
+            perMinuteWait = 0.65,
+            minimumFare = 4.15,
+            speedThreshold = 12.0,
+            includedInitialDistanceMeters = 321.87 // 1/5 mile
+        )
+        val multiTick = Trip(rates = sf)
+        var previous = multiTick.drive(Leg(0.0, 0, 10f))
+        // 16 ticks of 100 m = 1600 m total, crossing 321.87 m during tick 4.
+        repeat(16) {
+            val current = multiTick.drive(Leg(meters = 100.0, seconds = 10, speed = 10f))
+            assertTrue("fare fell across included-distance boundary", current.totalFare >= previous.totalFare)
+            previous = current
+        }
+
+        val singleTick = calculator.fareAfterOneTick(
+            pricing = sf,
+            distanceInMeters = 1600.0,
+            durationInSeconds = 160L,
+            currentSpeed = 10f,
+            surcharges = emptyList()
+        )
+        assertEquals(singleTick.distanceFare, previous.distanceFare, 0.001)
+        assertEquals(singleTick.totalFare, previous.totalFare, 0.001)
+    }
+
+    @Test
+    fun `slow waiting inside included initial distance still bills waiting time and does not bill included distance`() {
+        val tokyo = pricing(
+            distanceUnit = DistanceUnit.KM,
+            baseFare = 500.0,
+            perKmRate = 431.0,
+            perMinuteWait = 60.0,
+            minimumFare = 500.0,
+            speedThreshold = 10.0,
+            includedInitialDistanceMeters = 1000.0
+        )
+        val trip = Trip(rates = tokyo)
+        val waiting = trip.drive(Leg(meters = 200.0, seconds = 60, speed = 1f))
+        assertEquals(0.0, waiting.distanceFare, 0.001)
+        assertEquals(60.0, waiting.timeFare, 0.001)
+
+        // Speeding up from 200 m to 1500 m bills only 500 m (beyond 1000 m).
+        val moving = trip.drive(Leg(meters = 1300.0, seconds = 130, speed = 10f))
+        assertEquals(0.5 * 431.0, moving.distanceFare, 0.01)
+        assertEquals(60.0, moving.timeFare, 0.001)
     }
 
     private class MutableClock(var now: Instant) : Clock() {
