@@ -15,4 +15,9 @@
     <string name="trip_notification_title_city">%1$s - Estimated fare</string>
     <string name="trip_notification_content_format">Est. %1$s%2$s (%3$s, %4$s)</string>
     <string name="trip_notification_action_stop">Stop</string>
+    <string name="recovered_trip_message">Previous trip restored. Resume measuring or finish and save it.</string>
+    <string name="recovered_trip_resume_action">Resume</string>
+    <string name="recovered_trip_finish_action">Finish</string>
+    <string name="keep_screen_on_enable">Keep screen on</string>
+    <string name="keep_screen_on_disable">Allow screen to sleep</string>
 </resources>

@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +51,9 @@ data class TaxiMeterActions(
     val onStartTrip: () -> Unit = {},
     val onStopTrip: () -> Unit = {},
     val onResetTrip: () -> Unit = {},
+    val onResumeRecoveredTrip: () -> Unit = {},
+    val onFinishRecoveredTrip: () -> Unit = {},
+    val onToggleKeepScreenOn: (Boolean) -> Unit = {},
     val onToggleDebugMode: (Boolean) -> Unit = {},
     val onDebugCitySelected: (Int) -> Unit = {},
     val onDebugStateChanged: (DebugTripState) -> Unit = {},
@@ -82,6 +86,12 @@ fun TaxiMeterScreen(
             },
             onStopTrip = viewModel::stopTrip,
             onResetTrip = viewModel::resetTrip,
+            onResumeRecoveredTrip = {
+                onRequestNotificationPermission()
+                viewModel.resumeRecoveredTrip()
+            },
+            onFinishRecoveredTrip = viewModel::finishRecoveredTrip,
+            onToggleKeepScreenOn = viewModel::setKeepScreenOn,
             onToggleDebugMode = viewModel::toggleDebugOverride,
             onDebugCitySelected = viewModel::setDebugCity,
             onDebugStateChanged = viewModel::setDebugTripState,
@@ -106,6 +116,14 @@ fun TaxiMeterContent(
     modifier: Modifier = Modifier
 ) {
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+    val view = LocalView.current
+
+    DisposableEffect(view, state.keepScreenOn) {
+        view.keepScreenOn = state.keepScreenOn
+        onDispose {
+            view.keepScreenOn = false
+        }
+    }
 
     Column(
         modifier = modifier
@@ -115,11 +133,18 @@ fun TaxiMeterContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (state.tripStatus == TripStatus.RECOVERED) {
+            RecoveredTripBanner(
+                onResume = actions.onResumeRecoveredTrip,
+                onFinish = actions.onFinishRecoveredTrip
+            )
+        }
+
         if (state.locationUnavailable) {
             LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
         }
 
-        // City Selector + About button header
+        // City Selector + Keep-screen-on toggle + About button header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,6 +157,30 @@ fun TaxiMeterContent(
                 onCitySelected = actions.onCitySelected,
                 modifier = Modifier.weight(1f)
             )
+            IconToggleButton(
+                checked = state.keepScreenOn,
+                onCheckedChange = actions.onToggleKeepScreenOn,
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(
+                        color = if (state.keepScreenOn) MeterButtonTeal.copy(alpha = 0.2f) else Color.Transparent,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .border(
+                        width = if (state.keepScreenOn) 1.dp else 0.dp,
+                        color = if (state.keepScreenOn) MeterButtonTeal else Color.Transparent,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_screen_on),
+                    contentDescription = stringResource(
+                        if (state.keepScreenOn) R.string.keep_screen_on_disable
+                        else R.string.keep_screen_on_enable
+                    ),
+                    tint = if (state.keepScreenOn) MeterButtonTeal else MeterLabelGray
+                )
+            }
             IconButton(
                 onClick = { showAboutDialog = true },
                 modifier = Modifier.size(48.dp)
@@ -223,7 +272,8 @@ fun TaxiMeterContent(
             tripStatus = state.tripStatus,
             onStart = actions.onStartTrip,
             onStop = actions.onStopTrip,
-            onReset = actions.onResetTrip
+            onReset = actions.onResetTrip,
+            onResume = actions.onResumeRecoveredTrip
         )
 
         // Debug Panel (only visible in debug builds)
@@ -348,6 +398,65 @@ private fun openPlayStore(context: Context) {
             context.startActivity(webIntent)
         } catch (_: ActivityNotFoundException) {
             // No Play Store or browser installed; ignore safely.
+        }
+    }
+}
+
+/**
+ * Banner shown when an unfinished trip snapshot is restored after process death, letting the
+ * rider either resume measuring from a foreground tap or finish and save the trip as recorded.
+ */
+@Composable
+fun RecoveredTripBanner(
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MeterButtonTeal.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+            .border(1.dp, MeterButtonTeal, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.recovered_trip_message),
+            color = MeterLabelWhite,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onResume,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MeterButtonTeal),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.recovered_trip_resume_action),
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            OutlinedButton(
+                onClick = onFinish,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MeterLabelWhite),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.recovered_trip_finish_action),
+                    color = MeterLabelWhite,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -566,13 +675,14 @@ private fun MeterControlButton(
     tripStatus: TripStatus,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    onReset: () -> Unit
+    onReset: () -> Unit,
+    onResume: () -> Unit
 ) {
     val (buttonText, buttonColor, onClick) = when (tripStatus) {
         TripStatus.IDLE -> Triple("PRESS TO START", MeterButtonTeal, onStart)
         TripStatus.IN_PROGRESS -> Triple("PRESS TO STOP", Color(0xFFFF6347), onStop)
         TripStatus.COMPLETED -> Triple("PRESS TO RESET", MeterButtonTeal, onReset)
-        TripStatus.RECOVERED -> Triple("PRESS TO RESET", MeterButtonTeal, onReset)
+        TripStatus.RECOVERED -> Triple("PRESS TO RESUME", MeterButtonTeal, onResume)
     }
 
     Button(

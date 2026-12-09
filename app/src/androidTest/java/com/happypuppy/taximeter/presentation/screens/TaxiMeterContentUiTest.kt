@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.presentation.screens
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.happypuppy.taximeter.data.database.entities.CityPricing
@@ -165,6 +166,61 @@ class TaxiMeterContentUiTest {
         composeTestRule.onNodeWithText("PRESS TO STOP").performClick()
 
         assertTrue("onStopTrip should have been invoked", stopCount == 1)
+    }
+
+    @Test
+    fun rendersRecoveredState_withBannerAndResumeFinishActions() {
+        var resumeCount = 0
+        var finishCount = 0
+        val state = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.RECOVERED,
+            currency = "$",
+            displayFare = 8.50,
+            displayExtras = 1.00,
+            displayTotal = 9.50,
+            isHired = false
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterContent(
+                state = state,
+                actions = TaxiMeterActions(
+                    onResumeRecoveredTrip = { resumeCount++ },
+                    onFinishRecoveredTrip = { finishCount++ }
+                )
+            )
+        }
+
+        composeTestRule.onNodeWithText("Resume").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("PRESS TO RESUME").assertIsDisplayed().performClick()
+
+        assertEquals(2, resumeCount)
+        assertEquals(1, finishCount)
+    }
+
+    @Test
+    fun keepScreenOnButtonClick_invokesToggleAction() {
+        var latestValue: Boolean? = null
+        val state = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.IDLE,
+            keepScreenOn = false
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterContent(
+                state = state,
+                actions = TaxiMeterActions(onToggleKeepScreenOn = { latestValue = it })
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Keep screen on")
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(true, latestValue)
     }
 }
 
