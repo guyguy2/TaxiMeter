@@ -1,0 +1,321 @@
+{
+  "dataVersion": 1,
+  "verifiedOn": "2026-12-08",
+  "cities": [
+    {
+      "cityName": "New York City",
+      "countryCode": "US",
+      "latitude": 40.7128,
+      "longitude": -74.0060,
+      "currency": "$",
+      "baseFare": 3.00,
+      "perMileRate": 3.50,
+      "perKmRate": 2.17,
+      "perMinuteWait": 0.70,
+      "minimumFare": 3.00,
+      "distanceUnit": "MILE",
+      "speedThreshold": 12.0,
+      "includedInitialDistanceMeters": 0.0,
+      "sourceUrl": "https://www.nyc.gov/site/tlc/passengers/taxi-fare.page",
+      "verifiedOn": "2026-12-08",
+      "surcharges": [
+        {
+          "name": "TLC Improvement Surcharge",
+          "type": "FIXED",
+          "value": 1.00,
+          "isActive": true
+        },
+        {
+          "name": "MTA State Surcharge",
+          "type": "FIXED",
+          "value": 0.50,
+          "isActive": true
+        },
+        {
+          "name": "Overnight Surcharge",
+          "type": "FIXED",
+          "value": 1.00,
+          "startTime": "20:00",
+          "endTime": "06:00",
+          "daysOfWeek": "1,2,3,4,5,6,7",
+          "isActive": true
+        },
+        {
+          "name": "Weekday Rush Hour",
+          "type": "FIXED",
+          "value": 2.50,
+          "startTime": "16:00",
+          "endTime": "20:00",
+          "daysOfWeek": "1,2,3,4,5",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "cityName": "San Francisco",
+      "countryCode": "US",
+      "latitude": 37.7749,
+      "longitude": -122.4194,
+      "currency": "$",
+      "baseFare": 4.15,
+      "perMileRate": 3.25,
+      "perKmRate": 2.02,
+      "perMinuteWait": 0.65,
+      "minimumFare": 4.15,
+      "distanceUnit": "MILE",
+      "speedThreshold": 12.0,
+      "includedInitialDistanceMeters": 321.87,
+      "sourceUrl": "https://www.sfmta.com/getting-around/taxi/taxi-rates",
+      "verifiedOn": "2026-12-08",
+      "surcharges": []
+    },
+    {
+      "cityName": "Chicago",
+      "countryCode": "US",
+      "latitude": 41.8781,
+      "longitude": -87.6298,
+      "currency": "$",
+      "baseFare": 3.25,
+      "perMileRate": 2.79,
+      "perKmRate": 1.73,
+      "perMinuteWait": 0.41,
+      "minimumFare": 3.25,
+      "distanceUnit": "MILE",
+      "speedThreshold": 9.0,
+      "includedInitialDistanceMeters": 178.82,
+      "sourceUrl": "https://www.chicago.gov/city/en/depts/bacp/supp_info/2012_passenger_information.html",
+      "verifiedOn": "2026-12-08",
+      "surcharges": [
+        {
+          "name": "Rush Hour Surcharge",
+          "type": "FIXED",
+          "value": 2.50,
+          "startTime": "15:30",
+          "endTime": "19:00",
+          "daysOfWeek": "1,2,3,4,5,6,7",
+          "isActive": true
+        },
+        {
+          "name": "Overnight Surcharge",
+          "type": "FIXED",
+          "value": 1.00,
+          "startTime": "20:00",
+          "endTime": "06:00",
+          "daysOfWeek": "1,2,3,4,5,6,7",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "cityName": "Los Angeles",
+      "countryCode": "US",
+      "latitude": 34.0522,
+      "longitude": -118.2437,
+      "currency": "$",
+      "baseFare": 3.10,
+      "perMileRate": 2.97,
+      "perKmRate": 1.85,
+      "perMinuteWait": 0.54,
+      "minimumFare": 3.10,
+      "distanceUnit": "MILE",
+      "speedThreshold": 10.8,
+      "includedInitialDistanceMeters": 178.82,
+      "sourceUrl": "https://ladot.lacity.gov/",
+      "verifiedOn": "2026-12-08",
+      "surcharges": []
+    },
+    {
+      "cityName": "Boston",
+      "countryCode": "US",
+      "latitude": 42.3601,
+      "longitude": -71.0589,
+      "currency": "$",
+      "baseFare": 2.60,
+      "perMileRate": 2.80,
+      "perKmRate": 1.74,
+      "perMinuteWait": 0.47,
+      "minimumFare": 2.60,
+      "distanceUnit": "MILE",
+      "speedThreshold": 10.0,
+      "includedInitialDistanceMeters": 229.91,
+      "sourceUrl": "https://www.boston.gov/departments/police/how-taxi-fares-work",
+      "verifiedOn": "2026-12-08",
+      "surcharges": []
+    },
+    {
+      "cityName": "Washington, D.C.",
+      "countryCode": "US",
+      "latitude": 38.9072,
+      "longitude": -77.0369,
+      "currency": "$",
+      "baseFare": 4.00,
+      "perMileRate": 2.56,
+      "perKmRate": 1.59,
+      "perMinuteWait": 0.42,
+      "minimumFare": 4.00,
+      "distanceUnit": "MILE",
+      "speedThreshold": 10.0,
+      "includedInitialDistanceMeters": 201.17,
+      "sourceUrl": "https://dfhv.dc.gov/page/taxicab-fares",
+      "verifiedOn": "2026-12-08",
+      "surcharges": [
+        {
+          "name": "Passenger Surcharge",
+          "type": "FIXED",
+          "value": 0.50,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "cityName": "Seattle",
+      "countryCode": "US",
+      "latitude": 47.6062,
+      "longitude": -122.3321,
+      "currency": "$",
+      "baseFare": 2.60,
+      "perMileRate": 2.70,
+      "perKmRate": 1.68,
+      "perMinuteWait": 0.50,
+      "minimumFare": 2.60,
+      "distanceUnit": "MILE",
+      "speedThreshold": 11.0,
+      "includedInitialDistanceMeters": 178.82,
+      "sourceUrl": "https://kingcounty.gov/en/dept/executive-services/licenses-permits-registrations/for-hire-transportation",
+      "verifiedOn": "2026-12-08",
+      "surcharges": []
+    },
+    {
+      "cityName": "Las Vegas",
+      "countryCode": "US",
+      "latitude": 36.1699,
+      "longitude": -115.1398,
+      "currency": "$",
+      "baseFare": 5.25,
+      "perMileRate": 2.96,
+      "perKmRate": 1.84,
+      "perMinuteWait": 0.54,
+      "minimumFare": 5.25,
+      "distanceUnit": "MILE",
+      "speedThreshold": 10.9,
+      "includedInitialDistanceMeters": 201.17,
+      "sourceUrl": "https://taxi.nv.gov/",
+      "verifiedOn": "2026-12-08",
+      "surcharges": [
+        {
+          "name": "NV State Excise Tax",
+          "type": "PERCENTAGE",
+          "value": 3.0,
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "cityName": "Miami",
+      "countryCode": "US",
+      "latitude": 25.7617,
+      "longitude": -80.1918,
+      "currency": "$",
+      "baseFare": 2.95,
+      "perMileRate": 3.30,
+      "perKmRate": 2.05,
+      "perMinuteWait": 0.40,
+      "minimumFare": 2.95,
+      "distanceUnit": "MILE",
+      "speedThreshold": 7.3,
+      "includedInitialDistanceMeters": 268.22,
+      "sourceUrl": "https://www.miami-airport.com/taxicabs.asp",
+      "verifiedOn": "2026-12-08",
+      "surcharges": []
+    },
+    {
+      "cityName": "London",
+      "countryCode": "UK",
+      "latitude": 51.5074,
+      "longitude": -0.1278,
+      "currency": "£",
+      "baseFare": 4.40,
+      "perMileRate": 4.13,
+      "perKmRate": 2.57,
+      "perMinuteWait": 0.71,
+      "minimumFare": 4.40,
+      "distanceUnit": "KM",
+      "speedThreshold": 16.7,
+      "includedInitialDistanceMeters": 155.8,
+      "sourceUrl": "https://tfl.gov.uk/modes/taxis-and-minicabs/taxi-fares",
+      "verifiedOn": "2026-12-08",
+      "surcharges": []
+    },
+    {
+      "cityName": "Tokyo",
+      "countryCode": "JP",
+      "latitude": 35.6762,
+      "longitude": 139.6503,
+      "currency": "¥",
+      "baseFare": 500.0,
+      "perMileRate": 694.0,
+      "perKmRate": 431.0,
+      "perMinuteWait": 70.59,
+      "minimumFare": 500.0,
+      "distanceUnit": "KM",
+      "speedThreshold": 10.0,
+      "includedInitialDistanceMeters": 1000.0,
+      "sourceUrl": "https://www.taxi-tokyo.or.jp/",
+      "verifiedOn": "2026-12-08",
+      "surcharges": [
+        {
+          "name": "Late-Night Surcharge",
+          "type": "PERCENTAGE",
+          "value": 20.0,
+          "startTime": "22:00",
+          "endTime": "05:00",
+          "daysOfWeek": "1,2,3,4,5,6,7",
+          "isActive": true
+        }
+      ]
+    },
+    {
+      "cityName": "Paris",
+      "countryCode": "FR",
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "currency": "€",
+      "baseFare": 4.48,
+      "perMileRate": 2.04,
+      "perKmRate": 1.27,
+      "perMinuteWait": 0.68,
+      "minimumFare": 8.00,
+      "distanceUnit": "KM",
+      "speedThreshold": 32.0,
+      "includedInitialDistanceMeters": 0.0,
+      "sourceUrl": "https://www.service-public.gouv.fr/",
+      "verifiedOn": "2026-12-08",
+      "surcharges": []
+    },
+    {
+      "cityName": "Toronto",
+      "countryCode": "CA",
+      "latitude": 43.6532,
+      "longitude": -79.3832,
+      "currency": "CA$",
+      "baseFare": 3.25,
+      "perMileRate": 2.82,
+      "perKmRate": 1.75,
+      "perMinuteWait": 0.52,
+      "minimumFare": 4.25,
+      "distanceUnit": "KM",
+      "speedThreshold": 17.7,
+      "includedInitialDistanceMeters": 143.0,
+      "sourceUrl": "https://www.toronto.ca/",
+      "verifiedOn": "2026-12-08",
+      "surcharges": [
+        {
+          "name": "Fuel Surcharge",
+          "type": "FIXED",
+          "value": 1.00,
+          "isActive": true
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 interface CityPricingDao {
     @Query("SELECT * FROM city_pricing")
     fun getAllCities(): Flow<List<CityPricing>>
+
+    @Query("SELECT * FROM city_pricing")
+    suspend fun getAllCitiesOnce(): List<CityPricing>
     
     @Query("SELECT * FROM city_pricing WHERE isActive = 1 LIMIT 1")
     fun getActiveCity(): Flow<CityPricing?>
@@ -16,7 +19,7 @@ interface CityPricingDao {
     suspend fun getCityById(cityId: Int): CityPricing?
     
     @Insert
-    suspend fun insertCity(city: CityPricing)
+    suspend fun insertCity(city: CityPricing): Long
     
     @Update
     suspend fun updateCity(city: CityPricing)

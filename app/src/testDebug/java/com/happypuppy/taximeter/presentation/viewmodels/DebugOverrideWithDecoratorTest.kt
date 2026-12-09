@@ -2,12 +2,14 @@ package com.happypuppy.taximeter.presentation.viewmodels
 
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.fakes.FakeAppPreferences
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
 import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.SchedulerClock
+import com.happypuppy.taximeter.fakes.preSyncedRatesSynchronizer
 import com.happypuppy.taximeter.services.DebugLocationProvider
 import com.happypuppy.taximeter.services.TripSessionManager
 import com.happypuppy.taximeter.utils.FareCalculator
@@ -59,19 +61,29 @@ class DebugOverrideWithDecoratorTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel() = TaxiMeterViewModel(
-        TripSessionManager(
-            cityRepository = cityRepo,
-            surchargeRepository = FakeSurchargeRepository(),
-            tripRepository = FakeTripRepository(),
-            locationProvider = decorator,
-            debugLocation = decorator,
-            tripServiceController = FakeTripServiceController(),
-            fareCalculator = FareCalculator(Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)),
-            clock = SchedulerClock(dispatcher.scheduler),
-            scope = sessionScope
+    private fun createViewModel(): TaxiMeterViewModel {
+        val surchargeRepo = FakeSurchargeRepository()
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = true,
+            hasAcknowledgedDisclaimer = true
         )
-    )
+        return TaxiMeterViewModel(
+            TripSessionManager(
+                cityRepository = cityRepo,
+                surchargeRepository = surchargeRepo,
+                tripRepository = FakeTripRepository(),
+                ratesSynchronizer = preSyncedRatesSynchronizer(cityRepo, surchargeRepo, prefs),
+                appPreferences = prefs,
+                locationProvider = decorator,
+                debugLocation = decorator,
+                tripServiceController = FakeTripServiceController(),
+                fareCalculator = FareCalculator(Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)),
+                clock = SchedulerClock(dispatcher.scheduler),
+                scope = sessionScope
+            )
+        )
+    }
 
     @Test
     fun `debug distance reaches the trip through the real decorator`() {

@@ -6,6 +6,7 @@ import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.fakes.FakeAppPreferences
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
@@ -14,6 +15,7 @@ import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
+import com.happypuppy.taximeter.fakes.preSyncedRatesSynchronizer
 import com.happypuppy.taximeter.services.STALE_SPEED_TIMEOUT_MS
 import com.happypuppy.taximeter.services.TripSessionManager
 import com.happypuppy.taximeter.utils.FareCalculator
@@ -75,12 +77,19 @@ class TaxiMeterViewModelTest {
     }
 
     private fun createViewModel(
-        locationProvider: FakeLocationProvider = FakeLocationProvider()
+        locationProvider: FakeLocationProvider = FakeLocationProvider(),
+        appPreferences: FakeAppPreferences = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = true,
+            hasAcknowledgedDisclaimer = true
+        )
     ): TaxiMeterViewModel = TaxiMeterViewModel(
         TripSessionManager(
             cityRepository = cityDao,
             surchargeRepository = surchargeDao,
             tripRepository = tripDao,
+            ratesSynchronizer = preSyncedRatesSynchronizer(cityDao, surchargeDao, appPreferences),
+            appPreferences = appPreferences,
             locationProvider = locationProvider,
             debugLocation = FakeDebugLocationController(locationProvider),
             tripServiceController = FakeTripServiceController(),

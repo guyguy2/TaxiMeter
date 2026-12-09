@@ -1,14 +1,10 @@
 package com.happypuppy.taximeter.data.database
 
-import android.content.ContentValues
-import android.database.sqlite.SQLiteDatabase
-import android.util.Log
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
 import com.happypuppy.taximeter.data.database.dao.SurchargeDao
@@ -51,62 +47,5 @@ abstract class TaxiMeterDatabase : RoomDatabase() {
         }
 
         val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_3_4, MIGRATION_4_5)
-
-        fun getDatabaseCallback(): Callback {
-            return object : Callback() {
-                override fun onCreate(db: SupportSQLiteDatabase) {
-                    super.onCreate(db)
-                    if (BuildConfig.DEBUG) {
-                        Log.d("TaxiMeterDatabase", "Database onCreate called, prepopulating...")
-                    }
-                    prepopulateDatabase(db)
-                }
-            }
-        }
-
-        private fun prepopulateDatabase(db: SupportSQLiteDatabase) {
-            val currentTime = System.currentTimeMillis()
-            val cityIdsByName = mutableMapOf<String, Long>()
-
-            DefaultCityRates.cities(currentTime).forEach { city ->
-                val values = ContentValues().apply {
-                    put("cityName", city.cityName)
-                    put("countryCode", city.countryCode)
-                    put("isActive", if (city.isActive) 1 else 0)
-                    put("currency", city.currency)
-                    put("baseFare", city.baseFare)
-                    put("perMileRate", city.perMileRate)
-                    put("perKmRate", city.perKmRate)
-                    put("perMinuteWait", city.perMinuteWait)
-                    put("minimumFare", city.minimumFare)
-                    put("distanceUnit", city.distanceUnit.name)
-                    put("speedThreshold", city.speedThreshold)
-                    put("createdAt", city.createdAt)
-                    put("updatedAt", city.updatedAt)
-                }
-                val rowId = db.insert("city_pricing", SQLiteDatabase.CONFLICT_REPLACE, values)
-                if (rowId > 0) {
-                    cityIdsByName[city.cityName] = rowId
-                }
-            }
-
-            DefaultCityRates.surcharges().forEach { surcharge ->
-                val cityId = cityIdsByName[surcharge.cityName] ?: return@forEach
-                val values = ContentValues().apply {
-                    put("cityId", cityId)
-                    put("name", surcharge.name)
-                    put("type", surcharge.type.name)
-                    put("value", surcharge.value)
-                    if (surcharge.startTime != null) put("startTime", surcharge.startTime) else putNull("startTime")
-                    if (surcharge.endTime != null) put("endTime", surcharge.endTime) else putNull("endTime")
-                    if (surcharge.daysOfWeek != null) put("daysOfWeek", surcharge.daysOfWeek) else putNull("daysOfWeek")
-                    put("isActive", if (surcharge.isActive) 1 else 0)
-                }
-                db.insert("surcharges", SQLiteDatabase.CONFLICT_REPLACE, values)
-            }
-            if (BuildConfig.DEBUG) {
-                Log.d("TaxiMeterDatabase", "Inserted ${cityIdsByName.size} cities and baseline surcharges")
-            }
-        }
     }
 }

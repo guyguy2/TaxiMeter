@@ -16,10 +16,15 @@ class FakeCityRepository : CityRepository {
     val cities = MutableStateFlow<List<CityRate>>(emptyList())
     val activeCity = MutableStateFlow<CityRate?>(null)
     var nextFailure: Throwable? = null
+    private var nextId = 1
 
     override fun getAllCities(): Flow<List<CityRate>> = cities
 
     override fun getActiveCity(): Flow<CityRate?> = activeCity
+
+    override suspend fun getAllCitiesOnce(): Result<List<CityRate>> = consumeFailure {
+        cities.value
+    }
 
     override suspend fun getCityById(cityId: Int): Result<CityRate?> = consumeFailure {
         cities.value.find { it.id == cityId }
@@ -30,12 +35,24 @@ class FakeCityRepository : CityRepository {
         activeCity.value = cities.value.find { it.id == cityId }
     }
 
-    override suspend fun insertCity(city: CityRate): Result<Unit> = consumeFailure {
-        cities.update { it + city }
+    override suspend fun insertCity(city: CityRate): Result<Int> = consumeFailure {
+        val assignedId = if (city.id > 0) {
+            if (city.id >= nextId) nextId = city.id + 1
+            city.id
+        } else {
+            nextId++
+        }
+        val stored = city.copy(id = assignedId)
+        cities.update { it + stored }
+        if (stored.isActive) activeCity.value = stored
+        assignedId
     }
 
     override suspend fun updateCity(city: CityRate): Result<Unit> = consumeFailure {
         cities.update { list -> list.map { if (it.id == city.id) city else it } }
+        if (activeCity.value?.id == city.id) {
+            activeCity.value = if (city.isActive) city else null
+        }
     }
 
     private inline fun <T> consumeFailure(block: () -> T): Result<T> {
@@ -50,6 +67,7 @@ class FakeCityRepository : CityRepository {
 
 class FakeSurchargeRepository : SurchargeRepository {
     private val surchargesByCity = mutableMapOf<Int, MutableStateFlow<List<SurchargeRule>>>()
+    private var nextId = 1
 
     fun flowFor(cityId: Int): MutableStateFlow<List<SurchargeRule>> =
         surchargesByCity.getOrPut(cityId) { MutableStateFlow(emptyList()) }
@@ -57,8 +75,17 @@ class FakeSurchargeRepository : SurchargeRepository {
     override fun getSurchargesForCity(cityId: Int): Flow<List<SurchargeRule>> =
         flowFor(cityId).map { list -> list.filter { it.isActive } }
 
+    override fun getAllSurchargesForCity(cityId: Int): Flow<List<SurchargeRule>> =
+        flowFor(cityId)
+
     override suspend fun insertSurcharge(surcharge: SurchargeRule): Result<Unit> {
-        flowFor(surcharge.cityId).update { it + surcharge }
+        val assignedId = if (surcharge.id > 0) {
+            if (surcharge.id >= nextId) nextId = surcharge.id + 1
+            surcharge.id
+        } else {
+            nextId++
+        }
+        flowFor(surcharge.cityId).update { it + surcharge.copy(id = assignedId) }
         return Result.success(Unit)
     }
 
@@ -71,6 +98,17 @@ class FakeSurchargeRepository : SurchargeRepository {
 
     override suspend fun deleteSurcharge(surcharge: SurchargeRule): Result<Unit> {
         flowFor(surcharge.cityId).update { list -> list.filterNot { it.id == surcharge.id } }
+        return Result.success(Unit)
+    }
+
+    override suspend fun replaceSurchargesForCity(
+        cityId: Int,
+        surcharges: List<SurchargeRule>
+    ): Result<Unit> {
+        val assigned = surcharges.map { rule ->
+            rule.copy(id = nextId++, cityId = cityId)
+        }
+        flowFor(cityId).value = assigned
         return Result.success(Unit)
     }
 }

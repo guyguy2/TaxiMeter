@@ -2,6 +2,8 @@ package com.happypuppy.taximeter.services
 
 import android.util.Log
 import com.happypuppy.taximeter.BuildConfig
+import com.happypuppy.taximeter.data.preferences.AppPreferences
+import com.happypuppy.taximeter.data.rates.RatesDatasetSynchronizer
 import com.happypuppy.taximeter.data.repository.CityRepository
 import com.happypuppy.taximeter.data.repository.SurchargeRepository
 import com.happypuppy.taximeter.data.repository.TripRepository
@@ -62,6 +64,8 @@ class TripSessionManager @Inject constructor(
     private val cityRepository: CityRepository,
     private val surchargeRepository: SurchargeRepository,
     private val tripRepository: TripRepository,
+    private val ratesSynchronizer: RatesDatasetSynchronizer,
+    private val appPreferences: AppPreferences,
     private val locationProvider: LocationProvider,
     private val debugLocation: DebugLocationController,
     private val tripServiceController: TripServiceController,
@@ -112,12 +116,20 @@ class TripSessionManager @Inject constructor(
 
     init {
         initializeDebugMode()
+        syncBundledRates()
         observeActiveCity()
         observeSurcharges()
         observeLocationUpdates()
         observeLocationAvailability()
         loadAllCities()
         restorePersistedTripIfPresent()
+    }
+
+    private fun syncBundledRates() {
+        scope.launch(exceptionHandler) {
+            ratesSynchronizer.syncIfNeeded()
+                .onFailure { e -> recordError("Unable to load bundled city rates.", e) }
+        }
     }
 
     private fun recordError(userMessage: String, throwable: Throwable) {

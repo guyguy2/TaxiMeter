@@ -6,6 +6,7 @@ import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.fakes.FakeAppPreferences
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
@@ -14,6 +15,7 @@ import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
 import com.happypuppy.taximeter.fakes.SchedulerClock
+import com.happypuppy.taximeter.fakes.preSyncedRatesSynchronizer
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.utils.FareCalculator
 import kotlinx.coroutines.CoroutineScope
@@ -92,11 +94,18 @@ class TripSessionManagerTest {
     private fun createSession(
         locationProvider: FakeLocationProvider = FakeLocationProvider(),
         tripServiceController: FakeTripServiceController = FakeTripServiceController(),
+        appPreferences: FakeAppPreferences = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = true,
+            hasAcknowledgedDisclaimer = true
+        ),
         scope: CoroutineScope = newScope()
     ): TripSessionManager = TripSessionManager(
         cityRepository = cityRepo,
         surchargeRepository = surchargeRepo,
         tripRepository = tripRepo,
+        ratesSynchronizer = preSyncedRatesSynchronizer(cityRepo, surchargeRepo, appPreferences),
+        appPreferences = appPreferences,
         locationProvider = locationProvider,
         debugLocation = FakeDebugLocationController(locationProvider),
         tripServiceController = tripServiceController,

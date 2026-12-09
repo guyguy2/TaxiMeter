@@ -20,20 +20,35 @@ import kotlinx.coroutines.flow.update
 class FakeCityPricingDao : CityPricingDao {
     val cities = MutableStateFlow<List<CityPricing>>(emptyList())
     val activeCity = MutableStateFlow<CityPricing?>(null)
+    private var nextId = 1
 
     override fun getAllCities(): Flow<List<CityPricing>> = cities
+
+    override suspend fun getAllCitiesOnce(): List<CityPricing> = cities.value
 
     override fun getActiveCity(): Flow<CityPricing?> = activeCity
 
     override suspend fun getCityById(cityId: Int): CityPricing? =
         cities.value.find { it.id == cityId }
 
-    override suspend fun insertCity(city: CityPricing) {
-        cities.update { it + city }
+    override suspend fun insertCity(city: CityPricing): Long {
+        val assignedId = if (city.id > 0) {
+            if (city.id >= nextId) nextId = city.id + 1
+            city.id
+        } else {
+            nextId++
+        }
+        val stored = city.copy(id = assignedId)
+        cities.update { it + stored }
+        if (stored.isActive) activeCity.value = stored
+        return assignedId.toLong()
     }
 
     override suspend fun updateCity(city: CityPricing) {
         cities.update { list -> list.map { if (it.id == city.id) city else it } }
+        if (activeCity.value?.id == city.id) {
+            activeCity.value = if (city.isActive) city else null
+        }
     }
 
     override suspend fun deactivateAllCities() {
@@ -50,6 +65,7 @@ class FakeCityPricingDao : CityPricingDao {
 
 class FakeSurchargeDao : SurchargeDao {
     private val surchargesByCity = mutableMapOf<Int, MutableStateFlow<List<Surcharge>>>()
+    private var nextId = 1
 
     /** Backing flow for [cityId]; tests mutate it to simulate DB changes. */
     fun flowFor(cityId: Int): MutableStateFlow<List<Surcharge>> =
@@ -58,8 +74,17 @@ class FakeSurchargeDao : SurchargeDao {
     override fun getSurchargesForCity(cityId: Int): Flow<List<Surcharge>> =
         flowFor(cityId).map { list -> list.filter { it.isActive } }
 
+    override fun getAllSurchargesForCity(cityId: Int): Flow<List<Surcharge>> =
+        flowFor(cityId)
+
     override suspend fun insertSurcharge(surcharge: Surcharge) {
-        flowFor(surcharge.cityId).update { it + surcharge }
+        val assignedId = if (surcharge.id > 0) {
+            if (surcharge.id >= nextId) nextId = surcharge.id + 1
+            surcharge.id
+        } else {
+            nextId++
+        }
+        flowFor(surcharge.cityId).update { it + surcharge.copy(id = assignedId) }
     }
 
     override suspend fun updateSurcharge(surcharge: Surcharge) {
@@ -70,6 +95,10 @@ class FakeSurchargeDao : SurchargeDao {
 
     override suspend fun deleteSurcharge(surcharge: Surcharge) {
         flowFor(surcharge.cityId).update { list -> list.filterNot { it.id == surcharge.id } }
+    }
+
+    override suspend fun deleteSurchargesForCity(cityId: Int) {
+        flowFor(cityId).value = emptyList()
     }
 }
 

@@ -50,9 +50,10 @@ class RoomRepositoriesTest {
     fun `RoomCityRepository wraps DAO exceptions as Result failure`() = runTest {
         val failingDao = object : CityPricingDao {
             override fun getAllCities(): Flow<List<CityPricing>> = flowOf(emptyList())
+            override suspend fun getAllCitiesOnce(): List<CityPricing> = error("disk error")
             override fun getActiveCity(): Flow<CityPricing?> = flowOf(null)
             override suspend fun getCityById(cityId: Int): CityPricing? = error("disk error")
-            override suspend fun insertCity(city: CityPricing) = error("disk error")
+            override suspend fun insertCity(city: CityPricing): Long = error("disk error")
             override suspend fun updateCity(city: CityPricing) = error("disk error")
             override suspend fun deactivateAllCities() = error("disk error")
             override suspend fun setActiveCity(cityId: Int) = error("disk error")

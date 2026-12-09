@@ -1,5 +1,9 @@
 package com.happypuppy.taximeter.di
 
+import com.happypuppy.taximeter.data.preferences.AppPreferences
+import com.happypuppy.taximeter.data.preferences.SharedPrefsAppPreferences
+import com.happypuppy.taximeter.data.rates.AssetBundledRatesSource
+import com.happypuppy.taximeter.data.rates.BundledRatesSource
 import com.happypuppy.taximeter.data.repository.CityRepository
 import com.happypuppy.taximeter.data.repository.RoomCityRepository
 import com.happypuppy.taximeter.data.repository.RoomSurchargeRepository
@@ -27,4 +31,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindTripRepository(repo: RoomTripRepository): TripRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBundledRatesSource(source: AssetBundledRatesSource): BundledRatesSource
+
+    @Binds
+    @Singleton
+    abstract fun bindAppPreferences(prefs: SharedPrefsAppPreferences): AppPreferences
 }

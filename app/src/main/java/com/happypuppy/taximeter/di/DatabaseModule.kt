@@ -27,7 +27,6 @@ object DatabaseModule {
             TaxiMeterDatabase::class.java,
             TaxiMeterDatabase.DATABASE_NAME
         )
-            .addCallback(TaxiMeterDatabase.getDatabaseCallback())
             .addMigrations(*TaxiMeterDatabase.MIGRATIONS)
 
         if (BuildConfig.DEBUG) {
