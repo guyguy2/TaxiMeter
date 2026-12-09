@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.data.database.entities
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 
 @Entity(tableName = "city_pricing")
 data class CityPricing(
@@ -16,7 +17,7 @@ data class CityPricing(
     val perKmRate: Double,             // Cost per kilometer
     val perMinuteWait: Double,         // Waiting time rate
     val minimumFare: Double,           // Minimum fare amount
-    val distanceUnit: String,          // "MILE" or "KM"
+    val distanceUnit: DistanceUnit,    // MILE or KM
     val speedThreshold: Double,        // Speed below which waiting rate applies (mph for MILE cities, km/h for KM cities)
     val createdAt: Long,
     val updatedAt: Long

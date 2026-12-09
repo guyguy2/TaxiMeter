@@ -3,6 +3,8 @@ package com.happypuppy.taximeter.presentation.viewmodels
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
 import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
 import com.happypuppy.taximeter.fakes.FakeCityPricingDao
@@ -57,7 +59,7 @@ class TaxiMeterViewModelTest {
         Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)
 
     private val newYork = city(id = 1, name = "New York City", isActive = true)
-    private val london = city(id = 2, name = "London", currency = "£", distanceUnit = "KM", isActive = false)
+    private val london = city(id = 2, name = "London", currency = "£", distanceUnit = DistanceUnit.KM, isActive = false)
 
     @Before
     fun setUp() {
@@ -689,7 +691,7 @@ class TaxiMeterViewModelTest {
         id: Int,
         name: String,
         currency: String = "$",
-        distanceUnit: String = "MILE",
+        distanceUnit: DistanceUnit = DistanceUnit.MILE,
         isActive: Boolean
     ): CityPricing = CityPricing(
         id = id,
@@ -717,7 +719,7 @@ class TaxiMeterViewModelTest {
         id = id,
         cityId = cityId,
         name = name,
-        type = "FIXED",
+        type = SurchargeType.FIXED,
         value = value,
         startTime = null,
         endTime = null,

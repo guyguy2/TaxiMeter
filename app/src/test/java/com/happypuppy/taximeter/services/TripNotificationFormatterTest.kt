@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.services
 
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,8 +23,8 @@ class TripNotificationFormatterTest {
 
     @Test
     fun `formatDistance respects MILE and KM units`() {
-        assertEquals("1.00 mi", TripNotificationFormatter.formatDistance(1609.344, "MILE"))
-        assertEquals("2.50 km", TripNotificationFormatter.formatDistance(2500.0, "KM"))
-        assertEquals("0.00 km", TripNotificationFormatter.formatDistance(-10.0, "KM"))
+        assertEquals("1.00 mi", TripNotificationFormatter.formatDistance(1609.344, DistanceUnit.MILE))
+        assertEquals("2.50 km", TripNotificationFormatter.formatDistance(2500.0, DistanceUnit.KM))
+        assertEquals("0.00 km", TripNotificationFormatter.formatDistance(-10.0, DistanceUnit.KM))
     }
 }

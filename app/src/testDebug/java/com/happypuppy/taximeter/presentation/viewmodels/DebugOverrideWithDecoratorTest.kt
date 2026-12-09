@@ -1,6 +1,7 @@
 package com.happypuppy.taximeter.presentation.viewmodels
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
 import com.happypuppy.taximeter.fakes.FakeCityPricingDao
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
@@ -47,7 +48,7 @@ class DebugOverrideWithDecoratorTest {
         val city = CityPricing(
             id = 1, cityName = "New York City", countryCode = "US", isActive = true, currency = "$",
             baseFare = 3.30, perMileRate = 2.50, perKmRate = 1.55, perMinuteWait = 0.70,
-            minimumFare = 3.30, distanceUnit = "MILE", speedThreshold = 12.0, createdAt = 0L, updatedAt = 0L
+            minimumFare = 3.30, distanceUnit = DistanceUnit.MILE, speedThreshold = 12.0, createdAt = 0L, updatedAt = 0L
         )
         cityDao.cities.value = listOf(city)
         cityDao.activeCity.value = city

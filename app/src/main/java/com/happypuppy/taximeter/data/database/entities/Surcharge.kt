@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.happypuppy.taximeter.domain.models.SurchargeType
 
 @Entity(
     tableName = "surcharges",
@@ -20,7 +21,7 @@ data class Surcharge(
     val id: Int = 0,
     val cityId: Int,
     val name: String,                  // e.g., "Night Surcharge", "Airport Fee"
-    val type: String,                  // "FIXED" or "PERCENTAGE"
+    val type: SurchargeType,           // FIXED or PERCENTAGE
     val value: Double,
     val startTime: String?,            // For time-based surcharges (HH:mm format)
     val endTime: String?,

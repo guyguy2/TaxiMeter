@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.happypuppy.taximeter.MainActivity
 import com.happypuppy.taximeter.R
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -137,7 +138,7 @@ class TripTrackingService : Service() {
         val duration = TripNotificationFormatter.formatDuration(state.duration)
         val distance = TripNotificationFormatter.formatDistance(
             distanceMeters = state.distance,
-            distanceUnit = state.activePricing?.distanceUnit ?: "KM"
+            distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM
         )
         val body = getString(
             R.string.trip_notification_content_format,
@@ -188,7 +189,7 @@ class TripTrackingService : Service() {
         val duration = TripNotificationFormatter.formatDuration(state.duration)
         val distance = TripNotificationFormatter.formatDistance(
             distanceMeters = state.distance,
-            distanceUnit = state.activePricing?.distanceUnit ?: "KM"
+            distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM
         )
         return "${state.activePricing?.cityName}|${state.currency}|$amount|$duration|$distance"
     }

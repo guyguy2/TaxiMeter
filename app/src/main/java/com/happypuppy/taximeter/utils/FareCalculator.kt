@@ -2,7 +2,9 @@ package com.happypuppy.taximeter.utils
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.FareBreakdown
+import com.happypuppy.taximeter.domain.models.SurchargeType
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -66,8 +68,8 @@ class FareCalculator @Inject constructor(
          * with, so a sample built from the threshold itself is not classified as below it.
          */
         fun speedThresholdMetersPerSecond(pricing: CityPricing): Float = when (pricing.distanceUnit) {
-            "MILE" -> UnitConversions.mphToMs(pricing.speedThreshold)
-            else -> UnitConversions.kmhToMs(pricing.speedThreshold)
+            DistanceUnit.MILE -> UnitConversions.mphToMs(pricing.speedThreshold)
+            DistanceUnit.KM -> UnitConversions.kmhToMs(pricing.speedThreshold)
         }.toFloat()
     }
 
@@ -94,12 +96,12 @@ class FareCalculator @Inject constructor(
         var waitingFare = state.waitingFare
         if (speedMetersPerSecond >= speedThresholdMetersPerSecond(pricing)) {
             val distanceInUnit = when (pricing.distanceUnit) {
-                "MILE" -> UnitConversions.metersToMiles(distanceDelta)
-                else -> distanceDelta / 1000.0 // KM
+                DistanceUnit.MILE -> UnitConversions.metersToMiles(distanceDelta)
+                DistanceUnit.KM -> distanceDelta / 1000.0
             }
             val distanceRate = when (pricing.distanceUnit) {
-                "MILE" -> pricing.perMileRate
-                else -> pricing.perKmRate
+                DistanceUnit.MILE -> pricing.perMileRate
+                DistanceUnit.KM -> pricing.perKmRate
             }
             distanceFare += distanceInUnit * distanceRate
         } else {
@@ -125,8 +127,8 @@ class FareCalculator @Inject constructor(
         var surchargeTotal = 0.0
         state.surcharges.forEach { surcharge ->
             when (surcharge.type) {
-                "FIXED" -> surchargeTotal += surcharge.value
-                "PERCENTAGE" -> surchargeTotal += subtotal * (surcharge.value / 100)
+                SurchargeType.FIXED -> surchargeTotal += surcharge.value
+                SurchargeType.PERCENTAGE -> surchargeTotal += subtotal * (surcharge.value / 100)
             }
         }
 

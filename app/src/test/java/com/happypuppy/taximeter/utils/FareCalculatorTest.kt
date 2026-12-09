@@ -2,7 +2,9 @@ package com.happypuppy.taximeter.utils
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.FareBreakdown
+import com.happypuppy.taximeter.domain.models.SurchargeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -45,7 +47,7 @@ class FareCalculatorTest {
         FareCalculator(fixedClock(dateTime))
 
     private fun pricing(
-        distanceUnit: String = "MILE",
+        distanceUnit: DistanceUnit = DistanceUnit.MILE,
         baseFare: Double = 3.30,
         perMileRate: Double = 2.50,
         perKmRate: Double = 1.55,
@@ -95,7 +97,7 @@ class FareCalculatorTest {
     private fun surcharge(
         id: Int = 1,
         name: String = "Fee",
-        type: String = "FIXED",
+        type: SurchargeType = SurchargeType.FIXED,
         value: Double = 2.00,
         startTime: String? = null,
         endTime: String? = null,
@@ -188,7 +190,7 @@ class FareCalculatorTest {
             distanceInMeters = 1609.34,
             durationInSeconds = 60L,
             currentSpeed = 20f,
-            surcharges = listOf(surcharge(name = "Night", type = "PERCENTAGE", value = 10.0))
+            surcharges = listOf(surcharge(name = "Night", type = SurchargeType.PERCENTAGE, value = 10.0))
         )
 
         // base 3.30 + distance 2.50 = 5.80; 10% of 5.80 = 0.58
@@ -234,7 +236,7 @@ class FareCalculatorTest {
     @Test
     fun `km pricing path uses perKmRate when distance unit is KM`() {
         val breakdown = calculator.fareAfterOneTick(
-            pricing = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 10.0),
+            pricing = pricing(distanceUnit = DistanceUnit.KM, perKmRate = 2.00, speedThreshold = 10.0),
             distanceInMeters = 1000.0, // 1 km
             durationInSeconds = 60L,
             currentSpeed = 10f, // ~10 m/s, above 10/3.6 m/s threshold
@@ -496,7 +498,7 @@ class FareCalculatorTest {
         val speeds = listOf(15f, 15f, 1f, 1f, 0f, 15f, 2f, 15f, 3.3f, 3.4f, 0f, 20f, 0.5f, 12f)
         val trip = Trip(surcharges = listOf(
             surcharge(id = 1, value = 1.00),
-            surcharge(id = 2, type = "PERCENTAGE", value = 10.0)
+            surcharge(id = 2, type = SurchargeType.PERCENTAGE, value = 10.0)
         ))
 
         var previous = trip.drive(Leg(0.0, 0, 15f))
@@ -599,7 +601,7 @@ class FareCalculatorTest {
     @Test
     fun `speed exactly at the threshold is charged as distance`() {
         // KM city: 36 km/h is exactly 10 m/s.
-        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 36.0))
+        val trip = Trip(rates = pricing(distanceUnit = DistanceUnit.KM, perKmRate = 2.00, speedThreshold = 36.0))
         val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = 10f))
 
         assertEquals(0.1 * 2.00, breakdown.distanceFare, 0.001)
@@ -610,7 +612,7 @@ class FareCalculatorTest {
     fun `float speed rounded from the km threshold is charged as distance`() {
         // The debug panel builds speeds as kmhToMs(x).toFloat(); for 12 km/h that Float is
         // below the exact Double threshold, which used to bill the interval as waiting.
-        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 12.0))
+        val trip = Trip(rates = pricing(distanceUnit = DistanceUnit.KM, perKmRate = 2.00, speedThreshold = 12.0))
         val speedAtThreshold = UnitConversions.kmhToMs(12.0).toFloat()
         val breakdown = trip.drive(Leg(meters = 100.0, seconds = 10, speed = speedAtThreshold))
 
@@ -632,7 +634,7 @@ class FareCalculatorTest {
     @Test
     fun `mile city reads the threshold as mph so 12 mph is the boundary`() {
         // 12 mph is about 5.36 m/s; 12 km/h (3.33 m/s) used to be the boundary for every city.
-        val trip = Trip(rates = pricing(distanceUnit = "MILE", speedThreshold = 12.0))
+        val trip = Trip(rates = pricing(distanceUnit = DistanceUnit.MILE, speedThreshold = 12.0))
         val below = trip.drive(Leg(meters = 100.0, seconds = 60, speed = 5.3f))
 
         assertEquals(0.0, below.distanceFare, 1e-9)
@@ -647,7 +649,7 @@ class FareCalculatorTest {
     @Test
     fun `mile city speed between the km and mph readings of the threshold is waiting`() {
         // 4 m/s is about 8.9 mph: above 12 km/h but below 12 mph.
-        val trip = Trip(rates = pricing(distanceUnit = "MILE", speedThreshold = 12.0))
+        val trip = Trip(rates = pricing(distanceUnit = DistanceUnit.MILE, speedThreshold = 12.0))
         val breakdown = trip.drive(Leg(meters = 240.0, seconds = 60, speed = 4f))
 
         assertEquals(0.0, breakdown.distanceFare, 1e-9)
@@ -657,7 +659,7 @@ class FareCalculatorTest {
     @Test
     fun `km city keeps reading the threshold as km per hour`() {
         // 12 km/h is about 3.33 m/s: 3.3 m/s waits, 3.4 m/s bills distance.
-        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 12.0))
+        val trip = Trip(rates = pricing(distanceUnit = DistanceUnit.KM, perKmRate = 2.00, speedThreshold = 12.0))
         val below = trip.drive(Leg(meters = 100.0, seconds = 60, speed = 3.3f))
 
         assertEquals(0.0, below.distanceFare, 1e-9)
@@ -671,7 +673,7 @@ class FareCalculatorTest {
 
     @Test
     fun `km pricing accumulates distance and waiting together`() {
-        val trip = Trip(rates = pricing(distanceUnit = "KM", perKmRate = 2.00, speedThreshold = 10.0))
+        val trip = Trip(rates = pricing(distanceUnit = DistanceUnit.KM, perKmRate = 2.00, speedThreshold = 10.0))
         trip.drive(Leg(meters = 1000.0, seconds = 100, speed = 10f))
         val breakdown = trip.drive(Leg(meters = 0.0, seconds = 60, speed = 0f))
 
@@ -719,7 +721,7 @@ class FareCalculatorTest {
 
     @Test
     fun `percentage surcharge tracks the running subtotal as it grows`() {
-        val trip = Trip(surcharges = listOf(surcharge(type = "PERCENTAGE", value = 10.0)))
+        val trip = Trip(surcharges = listOf(surcharge(type = SurchargeType.PERCENTAGE, value = 10.0)))
 
         val first = trip.drive(Leg(meters = mile, seconds = 60, speed = 20f))
         // subtotal 3.30 + 2.50 = 5.80
@@ -736,7 +738,7 @@ class FareCalculatorTest {
     fun `percentage surcharge is not applied to fixed surcharges`() {
         val trip = Trip(surcharges = listOf(
             surcharge(id = 1, value = 2.00),
-            surcharge(id = 2, type = "PERCENTAGE", value = 10.0)
+            surcharge(id = 2, type = SurchargeType.PERCENTAGE, value = 10.0)
         ))
         val breakdown = trip.drive(Leg(meters = mile, seconds = 60, speed = 20f))
 
@@ -765,7 +767,7 @@ class FareCalculatorTest {
     @Test
     fun `a percentage surcharge latched mid trip keeps growing with the subtotal after its window closes`() {
         val clock = MutableClock(Instant.parse("2026-07-10T14:30:00Z"))
-        val afternoon = surcharge(id = 7, type = "PERCENTAGE", value = 10.0, startTime = "14:00", endTime = "15:00")
+        val afternoon = surcharge(id = 7, type = SurchargeType.PERCENTAGE, value = 10.0, startTime = "14:00", endTime = "15:00")
         val trip = Trip(calc = FareCalculator(clock), surcharges = listOf(afternoon))
 
         trip.drive(Leg(meters = mile, seconds = 60, speed = 20f))

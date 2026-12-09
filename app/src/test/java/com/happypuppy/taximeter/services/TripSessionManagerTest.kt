@@ -3,6 +3,8 @@ package com.happypuppy.taximeter.services
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
 import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
 import com.happypuppy.taximeter.fakes.FakeCityPricingDao
@@ -56,7 +58,7 @@ class TripSessionManagerTest {
         perKmRate = 1.55,
         perMinuteWait = 0.70,
         minimumFare = 3.30,
-        distanceUnit = "MILE",
+        distanceUnit = DistanceUnit.MILE,
         speedThreshold = 12.0,
         createdAt = 0L,
         updatedAt = 0L
@@ -66,7 +68,7 @@ class TripSessionManagerTest {
         id = 10,
         cityId = 1,
         name = "NYC Fee",
-        type = "FIXED",
+        type = SurchargeType.FIXED,
         value = 2.0,
         startTime = null,
         endTime = null,

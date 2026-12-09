@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.services
 
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.utils.UnitConversions
 import java.util.Locale
 import kotlin.math.max
@@ -25,11 +26,11 @@ object TripNotificationFormatter {
         }
     }
 
-    fun formatDistance(distanceMeters: Double, distanceUnit: String): String {
+    fun formatDistance(distanceMeters: Double, distanceUnit: DistanceUnit): String {
         val safeMeters = max(0.0, distanceMeters)
         return when (distanceUnit) {
-            "MILE" -> String.format(Locale.US, "%.2f mi", UnitConversions.metersToMiles(safeMeters))
-            else -> String.format(Locale.US, "%.2f km", safeMeters / 1000.0)
+            DistanceUnit.MILE -> String.format(Locale.US, "%.2f mi", UnitConversions.metersToMiles(safeMeters))
+            DistanceUnit.KM -> String.format(Locale.US, "%.2f km", safeMeters / 1000.0)
         }
     }
 }

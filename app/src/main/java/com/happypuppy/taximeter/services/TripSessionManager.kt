@@ -12,6 +12,7 @@ import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.TripHistory
 import com.happypuppy.taximeter.di.ApplicationScope
 import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
@@ -747,9 +748,9 @@ class TripSessionManager @Inject constructor(
     private fun setDebugLocationData(speed: Float, distance: Double) {
         val config = _uiState.value.debugConfig
         if (config.isDebugOverrideEnabled) {
-            val speedInMs = when (_uiState.value.activePricing?.distanceUnit) {
-                "MILE" -> UnitConversions.mphToMs(speed.toDouble()).toFloat()
-                else -> UnitConversions.kmhToMs(speed.toDouble()).toFloat()
+            val speedInMs = when (_uiState.value.activePricing?.distanceUnit ?: DistanceUnit.KM) {
+                DistanceUnit.MILE -> UnitConversions.mphToMs(speed.toDouble()).toFloat()
+                DistanceUnit.KM -> UnitConversions.kmhToMs(speed.toDouble()).toFloat()
             }
 
             debugLocation.setDebugLocationData(speedInMs, distance)

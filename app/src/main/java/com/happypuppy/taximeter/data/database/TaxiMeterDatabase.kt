@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.happypuppy.taximeter.data.database.dao.ActiveTripSnapshotDao
 import com.happypuppy.taximeter.data.database.dao.CityPricingDao
@@ -20,6 +21,7 @@ import com.happypuppy.taximeter.data.database.entities.TripHistory
     version = 3,
     exportSchema = false
 )
+@TypeConverters(TaxiMeterTypeConverters::class)
 abstract class TaxiMeterDatabase : RoomDatabase() {
     abstract fun cityPricingDao(): CityPricingDao
     abstract fun surchargeDao(): SurchargeDao
@@ -54,7 +56,7 @@ abstract class TaxiMeterDatabase : RoomDatabase() {
                     put("perKmRate", city.perKmRate)
                     put("perMinuteWait", city.perMinuteWait)
                     put("minimumFare", city.minimumFare)
-                    put("distanceUnit", city.distanceUnit)
+                    put("distanceUnit", city.distanceUnit.name)
                     put("speedThreshold", city.speedThreshold)
                     put("createdAt", city.createdAt)
                     put("updatedAt", city.updatedAt)
@@ -70,7 +72,7 @@ abstract class TaxiMeterDatabase : RoomDatabase() {
                 val values = ContentValues().apply {
                     put("cityId", cityId)
                     put("name", surcharge.name)
-                    put("type", surcharge.type)
+                    put("type", surcharge.type.name)
                     put("value", surcharge.value)
                     if (surcharge.startTime != null) put("startTime", surcharge.startTime) else putNull("startTime")
                     if (surcharge.endTime != null) put("endTime", surcharge.endTime) else putNull("endTime")

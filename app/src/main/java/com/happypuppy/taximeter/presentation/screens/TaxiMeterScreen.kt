@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
@@ -323,7 +324,7 @@ fun TaxiMeterContent(
                 TripInfoRow(
                     distance = state.distance,
                     duration = state.duration,
-                    distanceUnit = state.activePricing?.distanceUnit ?: "KM"
+                    distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM
                 )
             }
         }
@@ -341,7 +342,7 @@ fun TaxiMeterContent(
         DebugPanel(
             debugConfig = state.debugConfig,
             availableCities = state.availableCities,
-            distanceUnit = state.activePricing?.distanceUnit ?: "KM",
+            distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM,
             onToggleDebugMode = actions.onToggleDebugMode,
             onCitySelected = actions.onDebugCitySelected,
             onStateChanged = actions.onDebugStateChanged,
@@ -715,13 +716,16 @@ private fun StatusIndicatorRow(
 private fun TripInfoRow(
     distance: Double,
     duration: Long,
-    distanceUnit: String
+    distanceUnit: DistanceUnit
 ) {
     val distanceValue = when (distanceUnit) {
-        "MILE" -> UnitConversions.metersToMiles(distance)
-        else -> distance / 1000.0
+        DistanceUnit.MILE -> UnitConversions.metersToMiles(distance)
+        DistanceUnit.KM -> distance / 1000.0
     }
-    val unitSuffix = if (distanceUnit == "MILE") "MI" else "KM"
+    val unitSuffix = when (distanceUnit) {
+        DistanceUnit.MILE -> "MI"
+        DistanceUnit.KM -> "KM"
+    }
     val formattedDuration = formatDuration(duration)
     val durationBackground = if (formattedDuration.length > 5) "8:88:88" else "88:88"
 

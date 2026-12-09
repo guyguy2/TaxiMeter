@@ -14,13 +14,14 @@ import androidx.compose.ui.unit.dp
 import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.domain.models.DebugConfig
 import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebugPanel(
     debugConfig: DebugConfig,
     availableCities: List<CityPricing>,
-    distanceUnit: String,
+    distanceUnit: DistanceUnit,
     onToggleDebugMode: (Boolean) -> Unit,
     onCitySelected: (Int) -> Unit,
     onStateChanged: (DebugTripState) -> Unit,
@@ -229,9 +230,11 @@ fun DebugPanel(
 }
 
 /**
- * Maps city [distanceUnit] ("MILE" / "KM") to the speed label shown in the debug panel.
+ * Maps city [distanceUnit] to the speed label shown in the debug panel.
  * Visibility is internal for unit tests.
  */
-internal fun speedUnitLabel(distanceUnit: String): String =
-    if (distanceUnit.equals("MILE", ignoreCase = true)) "mph" else "km/h"
+internal fun speedUnitLabel(distanceUnit: DistanceUnit): String = when (distanceUnit) {
+    DistanceUnit.MILE -> "mph"
+    DistanceUnit.KM -> "km/h"
+}
 

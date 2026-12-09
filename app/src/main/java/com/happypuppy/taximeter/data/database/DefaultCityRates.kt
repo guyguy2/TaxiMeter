@@ -1,6 +1,8 @@
 package com.happypuppy.taximeter.data.database
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.domain.models.SurchargeType
 
 /**
  * Verified 2026 baseline taxi fare rates across 13 major US and international cities.
@@ -11,7 +13,7 @@ object DefaultCityRates {
     data class SurchargeSeed(
         val cityName: String,
         val name: String,
-        val type: String,
+        val type: SurchargeType,
         val value: Double,
         val startTime: String? = null,
         val endTime: String? = null,
@@ -31,7 +33,7 @@ object DefaultCityRates {
             perKmRate = 2.17,
             perMinuteWait = 0.70,
             minimumFare = 3.00,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 12.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -47,7 +49,7 @@ object DefaultCityRates {
             perKmRate = 2.02,
             perMinuteWait = 0.65,
             minimumFare = 4.15,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 12.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -63,7 +65,7 @@ object DefaultCityRates {
             perKmRate = 1.73,
             perMinuteWait = 0.41,
             minimumFare = 3.25,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 9.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -79,7 +81,7 @@ object DefaultCityRates {
             perKmRate = 1.85,
             perMinuteWait = 0.54,
             minimumFare = 3.10,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 10.8,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -95,7 +97,7 @@ object DefaultCityRates {
             perKmRate = 1.74,
             perMinuteWait = 0.47,
             minimumFare = 2.60,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 10.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -111,7 +113,7 @@ object DefaultCityRates {
             perKmRate = 1.59,
             perMinuteWait = 0.42,
             minimumFare = 4.00,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 10.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -127,7 +129,7 @@ object DefaultCityRates {
             perKmRate = 1.68,
             perMinuteWait = 0.50,
             minimumFare = 2.60,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 11.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -143,7 +145,7 @@ object DefaultCityRates {
             perKmRate = 1.84,
             perMinuteWait = 0.54,
             minimumFare = 5.25,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 10.9,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -159,7 +161,7 @@ object DefaultCityRates {
             perKmRate = 2.05,
             perMinuteWait = 0.40,
             minimumFare = 2.95,
-            distanceUnit = "MILE",
+            distanceUnit = DistanceUnit.MILE,
             speedThreshold = 7.3,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -175,7 +177,7 @@ object DefaultCityRates {
             perKmRate = 2.57,
             perMinuteWait = 0.71,
             minimumFare = 4.40,
-            distanceUnit = "KM",
+            distanceUnit = DistanceUnit.KM,
             speedThreshold = 16.7,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -191,7 +193,7 @@ object DefaultCityRates {
             perKmRate = 431.0,
             perMinuteWait = 70.59,
             minimumFare = 500.0,
-            distanceUnit = "KM",
+            distanceUnit = DistanceUnit.KM,
             speedThreshold = 10.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -207,7 +209,7 @@ object DefaultCityRates {
             perKmRate = 1.27,
             perMinuteWait = 0.68,
             minimumFare = 8.00,
-            distanceUnit = "KM",
+            distanceUnit = DistanceUnit.KM,
             speedThreshold = 32.0,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -223,7 +225,7 @@ object DefaultCityRates {
             perKmRate = 1.75,
             perMinuteWait = 0.52,
             minimumFare = 4.25,
-            distanceUnit = "KM",
+            distanceUnit = DistanceUnit.KM,
             speedThreshold = 17.7,
             createdAt = nowMillis,
             updatedAt = nowMillis
@@ -232,15 +234,15 @@ object DefaultCityRates {
 
     /** Standard city-wide metered surcharges (airport/optional fees are documented in docs/). */
     fun surcharges(): List<SurchargeSeed> = listOf(
-        SurchargeSeed("New York City", "TLC Improvement Surcharge", "FIXED", 1.00),
-        SurchargeSeed("New York City", "MTA State Surcharge", "FIXED", 0.50),
-        SurchargeSeed("New York City", "Overnight Surcharge", "FIXED", 1.00, "20:00", "06:00", "1,2,3,4,5,6,7"),
-        SurchargeSeed("New York City", "Weekday Rush Hour", "FIXED", 2.50, "16:00", "20:00", "1,2,3,4,5"),
-        SurchargeSeed("Chicago", "Rush Hour Surcharge", "FIXED", 2.50, "15:30", "19:00", "1,2,3,4,5,6,7"),
-        SurchargeSeed("Chicago", "Overnight Surcharge", "FIXED", 1.00, "20:00", "06:00", "1,2,3,4,5,6,7"),
-        SurchargeSeed("Washington, D.C.", "Passenger Surcharge", "FIXED", 0.50),
-        SurchargeSeed("Las Vegas", "NV State Excise Tax", "PERCENTAGE", 3.0),
-        SurchargeSeed("Tokyo", "Late-Night Surcharge", "PERCENTAGE", 20.0, "22:00", "05:00", "1,2,3,4,5,6,7"),
-        SurchargeSeed("Toronto", "Fuel Surcharge", "FIXED", 1.00)
+        SurchargeSeed("New York City", "TLC Improvement Surcharge", SurchargeType.FIXED, 1.00),
+        SurchargeSeed("New York City", "MTA State Surcharge", SurchargeType.FIXED, 0.50),
+        SurchargeSeed("New York City", "Overnight Surcharge", SurchargeType.FIXED, 1.00, "20:00", "06:00", "1,2,3,4,5,6,7"),
+        SurchargeSeed("New York City", "Weekday Rush Hour", SurchargeType.FIXED, 2.50, "16:00", "20:00", "1,2,3,4,5"),
+        SurchargeSeed("Chicago", "Rush Hour Surcharge", SurchargeType.FIXED, 2.50, "15:30", "19:00", "1,2,3,4,5,6,7"),
+        SurchargeSeed("Chicago", "Overnight Surcharge", SurchargeType.FIXED, 1.00, "20:00", "06:00", "1,2,3,4,5,6,7"),
+        SurchargeSeed("Washington, D.C.", "Passenger Surcharge", SurchargeType.FIXED, 0.50),
+        SurchargeSeed("Las Vegas", "NV State Excise Tax", SurchargeType.PERCENTAGE, 3.0),
+        SurchargeSeed("Tokyo", "Late-Night Surcharge", SurchargeType.PERCENTAGE, 20.0, "22:00", "05:00", "1,2,3,4,5,6,7"),
+        SurchargeSeed("Toronto", "Fuel Surcharge", SurchargeType.FIXED, 1.00)
     )
 }

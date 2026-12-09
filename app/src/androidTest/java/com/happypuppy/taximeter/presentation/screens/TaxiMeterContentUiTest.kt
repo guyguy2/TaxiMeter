@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import org.junit.Assert.assertEquals
@@ -45,7 +46,7 @@ class TaxiMeterContentUiTest {
         perKmRate = 1.74,
         perMinuteWait = 0.50,
         minimumFare = 5.00,
-        distanceUnit = "MILE",
+        distanceUnit = DistanceUnit.MILE,
         speedThreshold = 12.0,
         createdAt = 0L,
         updatedAt = 0L
