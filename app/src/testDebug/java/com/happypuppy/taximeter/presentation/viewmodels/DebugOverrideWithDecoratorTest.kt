@@ -1,15 +1,20 @@
 package com.happypuppy.taximeter.presentation.viewmodels
 
 import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
 import com.happypuppy.taximeter.fakes.FakeCityPricingDao
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.services.DebugLocationProvider
+import com.happypuppy.taximeter.services.TripSessionManager
 import com.happypuppy.taximeter.utils.FareCalculator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -33,6 +38,7 @@ class DebugOverrideWithDecoratorTest {
     private val decorator = DebugLocationProvider(real)
 
     private val dispatcher = UnconfinedTestDispatcher()
+    private val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     @Before
     fun setUp() {
@@ -48,17 +54,22 @@ class DebugOverrideWithDecoratorTest {
 
     @After
     fun tearDown() {
+        sessionScope.cancel()
         Dispatchers.resetMain()
     }
 
     private fun createViewModel() = TaxiMeterViewModel(
-        cityPricingDao = cityDao,
-        surchargeDao = FakeSurchargeDao(),
-        tripHistoryDao = FakeTripHistoryDao(),
-        locationProvider = decorator,
-        debugLocation = decorator,
-        fareCalculator = FareCalculator(Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)),
-        clock = SchedulerClock(dispatcher.scheduler)
+        TripSessionManager(
+            cityPricingDao = cityDao,
+            surchargeDao = FakeSurchargeDao(),
+            tripHistoryDao = FakeTripHistoryDao(),
+            activeTripSnapshotDao = FakeActiveTripSnapshotDao(),
+            locationProvider = decorator,
+            debugLocation = decorator,
+            fareCalculator = FareCalculator(Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)),
+            clock = SchedulerClock(dispatcher.scheduler),
+            scope = sessionScope
+        )
     )
 
     @Test

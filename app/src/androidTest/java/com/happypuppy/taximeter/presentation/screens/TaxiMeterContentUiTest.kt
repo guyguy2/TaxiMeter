@@ -53,7 +53,6 @@ class TaxiMeterContentUiTest {
     @Test
     fun rendersForHireIdleState_withZeroValuesAndStartButton() {
         val state = TaxiMeterUiState(
-            selectedCity = sampleCity(),
             activePricing = sampleCity(),
             tripStatus = TripStatus.IDLE,
             currency = "$",
@@ -83,7 +82,6 @@ class TaxiMeterContentUiTest {
     @Test
     fun rendersHiredInProgressState_withFareValuesAndStopButton() {
         val state = TaxiMeterUiState(
-            selectedCity = sampleCity(),
             activePricing = sampleCity(),
             tripStatus = TripStatus.IN_PROGRESS,
             currency = "$",
@@ -110,7 +108,6 @@ class TaxiMeterContentUiTest {
     @Test
     fun rendersCompletedState_withResetButton() {
         val state = TaxiMeterUiState(
-            selectedCity = sampleCity(),
             activePricing = sampleCity(),
             tripStatus = TripStatus.COMPLETED,
             currency = "$",

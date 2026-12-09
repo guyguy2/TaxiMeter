@@ -1,0 +1,349 @@
+package com.happypuppy.taximeter.services
+
+import com.happypuppy.taximeter.data.database.entities.CityPricing
+import com.happypuppy.taximeter.data.database.entities.Surcharge
+import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
+import com.happypuppy.taximeter.fakes.FakeCityPricingDao
+import com.happypuppy.taximeter.fakes.FakeDebugLocationController
+import com.happypuppy.taximeter.fakes.FakeLocationProvider
+import com.happypuppy.taximeter.fakes.FakeSurchargeDao
+import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.GpsFixes.fix
+import com.happypuppy.taximeter.fakes.SchedulerClock
+import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
+import com.happypuppy.taximeter.utils.FareCalculator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TripSessionManagerTest {
+
+    private val cityDao = FakeCityPricingDao()
+    private val surchargeDao = FakeSurchargeDao()
+    private val tripDao = FakeTripHistoryDao()
+    private val snapshotDao = FakeActiveTripSnapshotDao()
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val scopes = mutableListOf<CoroutineScope>()
+
+    private val fixedClock: Clock =
+        Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)
+
+    private val newYork = CityPricing(
+        id = 1,
+        cityName = "New York City",
+        countryCode = "US",
+        isActive = true,
+        currency = "$",
+        baseFare = 3.30,
+        perMileRate = 2.50,
+        perKmRate = 1.55,
+        perMinuteWait = 0.70,
+        minimumFare = 3.30,
+        distanceUnit = "MILE",
+        speedThreshold = 12.0,
+        createdAt = 0L,
+        updatedAt = 0L
+    )
+
+    private val nycFee = Surcharge(
+        id = 10,
+        cityId = 1,
+        name = "NYC Fee",
+        type = "FIXED",
+        value = 2.0,
+        startTime = null,
+        endTime = null,
+        daysOfWeek = null,
+        isActive = true
+    )
+
+    @Before
+    fun setUp() {
+        cityDao.cities.value = listOf(newYork)
+        cityDao.activeCity.value = newYork
+        surchargeDao.flowFor(newYork.id).value = listOf(nycFee)
+    }
+
+    @After
+    fun tearDown() {
+        scopes.forEach { it.cancel() }
+    }
+
+    private fun newScope(): CoroutineScope =
+        CoroutineScope(SupervisorJob() + dispatcher).also { scopes.add(it) }
+
+    private fun createSession(
+        locationProvider: FakeLocationProvider = FakeLocationProvider(),
+        scope: CoroutineScope = newScope()
+    ): TripSessionManager = TripSessionManager(
+        cityPricingDao = cityDao,
+        surchargeDao = surchargeDao,
+        tripHistoryDao = tripDao,
+        activeTripSnapshotDao = snapshotDao,
+        locationProvider = locationProvider,
+        debugLocation = FakeDebugLocationController(locationProvider),
+        fareCalculator = FareCalculator(fixedClock),
+        clock = SchedulerClock(dispatcher.scheduler),
+        scope = scope
+    )
+
+    private fun tick(seconds: Int = 1) {
+        repeat(seconds) {
+            dispatcher.scheduler.advanceTimeBy(1000)
+            dispatcher.scheduler.runCurrent()
+        }
+    }
+
+    @Test
+    fun `trip survives ViewModel recreation across rotation`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+        val firstVm = TaxiMeterViewModel(session)
+
+        firstVm.startTrip()
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f))
+        provider.emit(fix(northMeters = 150.0, secondsAfterStart = 10, speed = 15f))
+        tick(2)
+
+        // Simulate Activity/ViewModel recreation: a second ViewModel attaches to the same session.
+        val secondVm = TaxiMeterViewModel(session)
+        assertTrue(secondVm.uiState.value.isRunning)
+        assertEquals(TripStatus.IN_PROGRESS, secondVm.uiState.value.tripStatus)
+        assertEquals(150.0, secondVm.uiState.value.distance, 1.0)
+        assertEquals(0, provider.stopCalls)
+
+        // Further GPS fixes and ticks keep updating the surviving session.
+        provider.emit(fix(northMeters = 300.0, secondsAfterStart = 20, speed = 15f))
+        tick(1)
+        assertEquals(300.0, secondVm.uiState.value.distance, 1.0)
+    }
+
+    @Test
+    fun `snapshot is persisted on start and every SNAPSHOT_INTERVAL_TICKS and cleared on stop`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        session.startTrip()
+        assertEquals(1, snapshotDao.upsertCalls)
+        assertNotNull(snapshotDao.snapshot)
+
+        tick(SNAPSHOT_INTERVAL_TICKS - 1)
+        assertEquals(1, snapshotDao.upsertCalls)
+
+        tick(1)
+        assertEquals(2, snapshotDao.upsertCalls)
+        assertEquals(SNAPSHOT_INTERVAL_TICKS * 1000L, snapshotDao.snapshot!!.elapsedMillis)
+
+        session.stopTrip()
+        assertNull(snapshotDao.snapshot)
+        assertEquals(1, snapshotDao.clearCalls)
+    }
+
+    @Test
+    fun `process death restores persisted snapshot into RECOVERED state with latched surcharges`() {
+        val provider1 = FakeLocationProvider()
+        val scope1 = newScope()
+        val session1 = createSession(provider1, scope1)
+
+        session1.startTrip()
+        val startFix = fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f)
+        provider1.emit(startFix)
+        for (i in 1..SNAPSHOT_INTERVAL_TICKS) {
+            provider1.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = 15f))
+            tick(1)
+        }
+        val fareBeforeKill = session1.uiState.value.displayTotal
+        val distanceBeforeKill = session1.uiState.value.distance
+        val extrasBeforeKill = session1.uiState.value.displayExtras
+
+        // Simulate abrupt process kill: cancel process scope without calling stopTrip().
+        scope1.cancel()
+        assertNotNull(snapshotDao.snapshot)
+
+        // Advance wall clock by 2 hours while process is dead.
+        dispatcher.scheduler.advanceTimeBy(2 * 60 * 60 * 1000L)
+        dispatcher.scheduler.runCurrent()
+
+        // Relaunch: new TripSessionManager sees the persisted snapshot.
+        val session2 = createSession()
+        val recovered = session2.uiState.value
+        assertEquals(TripStatus.RECOVERED, recovered.tripStatus)
+        assertFalse(recovered.isRunning)
+        assertFalse(recovered.isHired)
+        assertEquals(fareBeforeKill, recovered.displayTotal, 0.001)
+        assertEquals(distanceBeforeKill, recovered.distance, 0.001)
+        assertEquals(extrasBeforeKill, recovered.displayExtras, 0.001)
+        assertEquals(SNAPSHOT_INTERVAL_TICKS * 1000L, recovered.duration)
+    }
+
+    @Test
+    fun `resumeRecoveredTrip continues monotonically without billing dead gap or jumping GPS`() {
+        val provider1 = FakeLocationProvider()
+        val scope1 = newScope()
+        val session1 = createSession(provider1, scope1)
+
+        session1.startTrip()
+        val originalStart = fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f)
+        provider1.emit(originalStart)
+        for (i in 1..SNAPSHOT_INTERVAL_TICKS) {
+            provider1.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = 15f))
+            tick(1)
+        }
+        val fareBeforeKill = session1.uiState.value.displayTotal
+        val distanceBeforeKill = session1.uiState.value.distance
+        scope1.cancel()
+
+        // Process is dead for 1 hour.
+        dispatcher.scheduler.advanceTimeBy(60 * 60 * 1000L)
+        dispatcher.scheduler.runCurrent()
+
+        val provider2 = FakeLocationProvider()
+        val session2 = createSession(provider2)
+        session2.resumeRecoveredTrip()
+
+        assertEquals(TripStatus.IN_PROGRESS, session2.uiState.value.tripStatus)
+        assertTrue(session2.uiState.value.isRunning)
+        assertEquals(1, provider2.startCalls)
+
+        // First GPS fix far away after relaunch re-anchors cleanly without adding jump distance.
+        provider2.emit(fix(northMeters = 5_000.0, secondsAfterStart = 3605, speed = 15f))
+        assertEquals(distanceBeforeKill, session2.uiState.value.distance, 0.5)
+
+        // Subsequent driving adds normally and 1s tick bills only 1s, NOT the 1-hour dead gap.
+        val lastFix = fix(northMeters = 5_015.0, secondsAfterStart = 3606, speed = 15f)
+        provider2.emit(lastFix)
+        tick(1)
+
+        assertEquals(distanceBeforeKill + 15.0, session2.uiState.value.distance, 0.5)
+        assertEquals((SNAPSHOT_INTERVAL_TICKS + 1) * 1000L, session2.uiState.value.duration)
+        assertTrue(session2.uiState.value.displayTotal >= fareBeforeKill)
+
+        session2.stopTrip()
+        val saved = tripDao.trips.value.single()
+        assertEquals(originalStart.latitude, saved.startLatitude, 1e-9)
+        assertEquals(lastFix.latitude, saved.endLatitude!!, 1e-9)
+        assertNull(snapshotDao.snapshot)
+    }
+
+    @Test
+    fun `finishRecoveredTrip saves persisted trip to history and clears snapshot`() {
+        val provider1 = FakeLocationProvider()
+        val scope1 = newScope()
+        val session1 = createSession(provider1, scope1)
+
+        session1.startTrip()
+        val firstFix = fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f)
+        val lastFix = fix(northMeters = 75.0, secondsAfterStart = SNAPSHOT_INTERVAL_TICKS, speed = 15f)
+        provider1.emit(firstFix)
+        for (i in 1 until SNAPSHOT_INTERVAL_TICKS) {
+            provider1.emit(fix(northMeters = 15.0 * i, secondsAfterStart = i, speed = 15f))
+            tick(1)
+        }
+        provider1.emit(lastFix)
+        tick(1)
+        val expectedFare = session1.uiState.value.displayTotal
+        scope1.cancel()
+
+        val session2 = createSession()
+        assertEquals(TripStatus.RECOVERED, session2.uiState.value.tripStatus)
+
+        session2.finishRecoveredTrip()
+
+        assertEquals(TripStatus.COMPLETED, session2.uiState.value.tripStatus)
+        assertNull(snapshotDao.snapshot)
+        val saved = tripDao.trips.value.single()
+        assertEquals(expectedFare, saved.totalFare, 0.001)
+        assertEquals(firstFix.latitude, saved.startLatitude, 1e-9)
+        assertEquals(lastFix.latitude, saved.endLatitude!!, 1e-9)
+    }
+
+    @Test
+    fun `location services turned off mid-trip flags locationUnavailable and clears on return`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        session.startTrip()
+        assertFalse(session.uiState.value.locationUnavailable)
+
+        provider.emitAvailability(false)
+        assertTrue(session.uiState.value.locationUnavailable)
+
+        provider.emitAvailability(true)
+        assertFalse(session.uiState.value.locationUnavailable)
+    }
+
+    @Test
+    fun `disabling debug override mid-trip restarts real GPS updates`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        session.startTrip()
+        assertEquals(1, provider.startCalls)
+
+        session.toggleDebugOverride(true)
+        session.toggleDebugOverride(false)
+
+        assertEquals(2, provider.startCalls)
+    }
+
+    @Test
+    fun `debug auto-increment cannot affect a real trip when debug override is off`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        // Attempt to start debug GOING while override is off.
+        session.setDebugTripState(DebugTripState.GOING)
+        session.startTrip()
+        tick(5)
+
+        assertEquals(0.0, session.uiState.value.distance, 0.0)
+    }
+
+    @Test
+    fun `battery saver throttled fixes still accumulate distance and keep fare monotonic`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+        session.startTrip()
+
+        // Simulate 15s-spaced GPS fixes under battery saver at ~10 m/s.
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 0, speed = 10f))
+        var previousTotal = session.uiState.value.displayTotal
+        for (step in 1..4) {
+            tick(15)
+            provider.emit(fix(northMeters = 150.0 * step, secondsAfterStart = 15 * step, speed = 10f))
+            tick(1)
+            assertTrue(session.uiState.value.displayTotal >= previousTotal)
+            previousTotal = session.uiState.value.displayTotal
+        }
+
+        assertEquals(600.0, session.uiState.value.distance, 2.0)
+    }
+
+    @Test
+    fun `setKeepScreenOn updates uiState`() {
+        val session = createSession()
+        assertFalse(session.uiState.value.keepScreenOn)
+
+        session.setKeepScreenOn(true)
+        assertTrue(session.uiState.value.keepScreenOn)
+
+        session.setKeepScreenOn(false)
+        assertFalse(session.uiState.value.keepScreenOn)
+    }
+}

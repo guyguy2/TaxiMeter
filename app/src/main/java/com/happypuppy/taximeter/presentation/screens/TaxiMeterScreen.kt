@@ -122,7 +122,7 @@ fun TaxiMeterContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             CitySelector(
-                selectedCity = state.selectedCity?.cityName,
+                selectedCity = state.activePricing?.cityName,
                 currency = state.currency,
                 availableCities = state.availableCities,
                 onCitySelected = actions.onCitySelected,
@@ -568,6 +568,7 @@ private fun MeterControlButton(
         TripStatus.IDLE -> Triple("PRESS TO START", MeterButtonTeal, onStart)
         TripStatus.IN_PROGRESS -> Triple("PRESS TO STOP", Color(0xFFFF6347), onStop)
         TripStatus.COMPLETED -> Triple("PRESS TO RESET", MeterButtonTeal, onReset)
+        TripStatus.RECOVERED -> Triple("PRESS TO RESET", MeterButtonTeal, onReset)
     }
 
     Button(

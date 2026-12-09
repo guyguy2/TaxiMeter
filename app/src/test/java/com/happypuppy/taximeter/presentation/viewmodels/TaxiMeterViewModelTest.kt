@@ -4,6 +4,7 @@ import com.happypuppy.taximeter.data.database.entities.CityPricing
 import com.happypuppy.taximeter.data.database.entities.Surcharge
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.fakes.FakeActiveTripSnapshotDao
 import com.happypuppy.taximeter.fakes.FakeCityPricingDao
 import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
@@ -11,9 +12,14 @@ import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
+import com.happypuppy.taximeter.services.STALE_SPEED_TIMEOUT_MS
+import com.happypuppy.taximeter.services.TripSessionManager
 import com.happypuppy.taximeter.utils.FareCalculator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -41,7 +47,9 @@ class TaxiMeterViewModelTest {
     private val cityDao = FakeCityPricingDao()
     private val surchargeDao = FakeSurchargeDao()
     private val tripDao = FakeTripHistoryDao()
+    private val snapshotDao = FakeActiveTripSnapshotDao()
     private val dispatcher = UnconfinedTestDispatcher()
+    private val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     /** Friday 2026-07-10 14:30 UTC, matching FareCalculatorTest. */
     private val fixedClock: Clock =
@@ -61,19 +69,24 @@ class TaxiMeterViewModelTest {
 
     @After
     fun tearDown() {
+        sessionScope.cancel()
         Dispatchers.resetMain()
     }
 
     private fun createViewModel(
         locationProvider: FakeLocationProvider = FakeLocationProvider()
     ): TaxiMeterViewModel = TaxiMeterViewModel(
-        cityPricingDao = cityDao,
-        surchargeDao = surchargeDao,
-        tripHistoryDao = tripDao,
-        locationProvider = locationProvider,
-        debugLocation = FakeDebugLocationController(locationProvider),
-        fareCalculator = FareCalculator(fixedClock),
-        clock = SchedulerClock(dispatcher.scheduler)
+        TripSessionManager(
+            cityPricingDao = cityDao,
+            surchargeDao = surchargeDao,
+            tripHistoryDao = tripDao,
+            activeTripSnapshotDao = snapshotDao,
+            locationProvider = locationProvider,
+            debugLocation = FakeDebugLocationController(locationProvider),
+            fareCalculator = FareCalculator(fixedClock),
+            clock = SchedulerClock(dispatcher.scheduler),
+            scope = sessionScope
+        )
     )
 
     /** Runs one trip tick (the ViewModel's once-per-second loop) in virtual time. */
