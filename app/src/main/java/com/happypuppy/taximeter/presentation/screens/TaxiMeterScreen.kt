@@ -67,6 +67,7 @@ data class TaxiMeterActions(
 fun TaxiMeterScreen(
     modifier: Modifier = Modifier,
     onRequestLocationPermission: () -> Unit = {},
+    onRequestNotificationPermission: () -> Unit = {},
     viewModel: TaxiMeterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,7 +76,10 @@ fun TaxiMeterScreen(
         state = uiState,
         actions = TaxiMeterActions(
             onCitySelected = viewModel::selectCity,
-            onStartTrip = viewModel::startTrip,
+            onStartTrip = {
+                onRequestNotificationPermission()
+                viewModel.startTrip()
+            },
             onStopTrip = viewModel::stopTrip,
             onResetTrip = viewModel::resetTrip,
             onToggleDebugMode = viewModel::toggleDebugOverride,

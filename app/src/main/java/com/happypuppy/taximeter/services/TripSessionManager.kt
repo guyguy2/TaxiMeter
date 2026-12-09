@@ -63,6 +63,7 @@ class TripSessionManager @Inject constructor(
     private val activeTripSnapshotDao: ActiveTripSnapshotDao,
     private val locationProvider: LocationProvider,
     private val debugLocation: DebugLocationController,
+    private val tripServiceController: TripServiceController,
     private val fareCalculator: FareCalculator,
     private val clock: Clock,
     @param:ApplicationScope private val scope: CoroutineScope
@@ -374,6 +375,7 @@ class TripSessionManager @Inject constructor(
         }
 
         startLocationUpdates()
+        tripServiceController.startTracking()
         persistCurrentSnapshot()
         launchTripTickLoop()
     }
@@ -411,6 +413,7 @@ class TripSessionManager @Inject constructor(
         }
 
         startLocationUpdates()
+        tripServiceController.startTracking()
         persistCurrentSnapshot()
         launchTripTickLoop()
     }
@@ -510,8 +513,9 @@ class TripSessionManager @Inject constructor(
      * updates that [startTrip] could not, so the trip begins measuring distance without a restart.
      */
     fun onLocationPermissionResult(granted: Boolean) {
-        if (granted && _uiState.value.isRunning) {
+        if (granted && _uiState.value.isRunning && _uiState.value.locationUnavailable) {
             startLocationUpdates()
+            tripServiceController.startTracking()
         } else {
             _uiState.update { it.copy(locationUnavailable = !granted) }
         }
@@ -521,6 +525,7 @@ class TripSessionManager @Inject constructor(
         if (_uiState.value.tripStatus != TripStatus.IN_PROGRESS) return
         tripJob?.cancel()
         locationProvider.stopLocationUpdates()
+        tripServiceController.stopTracking()
 
         // Final tick so the saved fare and duration are not up to a second stale.
         _uiState.update { it.copy(duration = currentElapsedMillis()) }
@@ -541,6 +546,7 @@ class TripSessionManager @Inject constructor(
     fun resetTrip() {
         tripJob?.cancel()
         locationProvider.stopLocationUpdates()
+        tripServiceController.stopTracking()
 
         recoveredSnapshot = null
         totalDistance = 0.0

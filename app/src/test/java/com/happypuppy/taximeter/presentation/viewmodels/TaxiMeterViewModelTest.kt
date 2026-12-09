@@ -10,6 +10,7 @@ import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
 import com.happypuppy.taximeter.services.STALE_SPEED_TIMEOUT_MS
@@ -83,6 +84,7 @@ class TaxiMeterViewModelTest {
             activeTripSnapshotDao = snapshotDao,
             locationProvider = locationProvider,
             debugLocation = FakeDebugLocationController(locationProvider),
+            tripServiceController = FakeTripServiceController(),
             fareCalculator = FareCalculator(fixedClock),
             clock = SchedulerClock(dispatcher.scheduler),
             scope = sessionScope

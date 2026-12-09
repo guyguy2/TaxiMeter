@@ -2,6 +2,7 @@ package com.happypuppy.taximeter
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,11 +28,18 @@ class MainActivity : ComponentActivity() {
 
     /** True while the system dialog is up, so onResume does not report a not-yet-answered denial. */
     private var awaitingPermissionResult = false
+    /** Request POST_NOTIFICATIONS at most once per Activity session; denial never blocks a trip. */
+    private var requestedNotificationPermission = false
 
     private val locationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             awaitingPermissionResult = false
-            viewModel.onLocationPermissionResult(results.values.any { it })
+            viewModel.onLocationPermissionResult(hasLocationPermission())
+        }
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            // Trip continues regardless of notification grant; the foreground service stays alive.
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +54,8 @@ class MainActivity : ComponentActivity() {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     TaxiMeterScreen(
                         modifier = Modifier.padding(innerPadding),
-                        onRequestLocationPermission = ::requestLocationPermission
+                        onRequestLocationPermission = ::requestLocationPermission,
+                        onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded
                     )
                 }
             }
@@ -69,6 +78,19 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.ACCESS_COARSE_LOCATION
             )
         )
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (requestedNotificationPermission) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestedNotificationPermission = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun hasLocationPermission(): Boolean {

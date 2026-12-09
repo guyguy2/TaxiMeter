@@ -6,6 +6,7 @@ import com.happypuppy.taximeter.fakes.FakeCityPricingDao
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.services.DebugLocationProvider
 import com.happypuppy.taximeter.services.TripSessionManager
@@ -66,6 +67,7 @@ class DebugOverrideWithDecoratorTest {
             activeTripSnapshotDao = FakeActiveTripSnapshotDao(),
             locationProvider = decorator,
             debugLocation = decorator,
+            tripServiceController = FakeTripServiceController(),
             fareCalculator = FareCalculator(Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)),
             clock = SchedulerClock(dispatcher.scheduler),
             scope = sessionScope

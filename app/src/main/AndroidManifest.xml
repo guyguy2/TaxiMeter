@@ -10,9 +10,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     
-    <!-- Foreground service permissions for location tracking -->
+    <!-- Foreground service and notification permissions for background trip tracking -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".TaxiMeterApplication"
@@ -42,7 +43,10 @@
             </intent-filter>
         </activity>
         
-        <!-- TODO: Add TripTrackingService later for background tracking -->
+        <service
+            android:name=".services.TripTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 
 </manifest>

@@ -10,6 +10,7 @@ import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
 import com.happypuppy.taximeter.fakes.FakeSurchargeDao
 import com.happypuppy.taximeter.fakes.FakeTripHistoryDao
+import com.happypuppy.taximeter.fakes.FakeTripServiceController
 import com.happypuppy.taximeter.fakes.GpsFixes.fix
 import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
@@ -90,6 +91,7 @@ class TripSessionManagerTest {
 
     private fun createSession(
         locationProvider: FakeLocationProvider = FakeLocationProvider(),
+        tripServiceController: FakeTripServiceController = FakeTripServiceController(),
         scope: CoroutineScope = newScope()
     ): TripSessionManager = TripSessionManager(
         cityPricingDao = cityDao,
@@ -98,6 +100,7 @@ class TripSessionManagerTest {
         activeTripSnapshotDao = snapshotDao,
         locationProvider = locationProvider,
         debugLocation = FakeDebugLocationController(locationProvider),
+        tripServiceController = tripServiceController,
         fareCalculator = FareCalculator(fixedClock),
         clock = SchedulerClock(dispatcher.scheduler),
         scope = scope
@@ -159,7 +162,7 @@ class TripSessionManagerTest {
     fun `process death restores persisted snapshot into RECOVERED state with latched surcharges`() {
         val provider1 = FakeLocationProvider()
         val scope1 = newScope()
-        val session1 = createSession(provider1, scope1)
+        val session1 = createSession(provider1, scope = scope1)
 
         session1.startTrip()
         val startFix = fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f)
@@ -196,7 +199,7 @@ class TripSessionManagerTest {
     fun `resumeRecoveredTrip continues monotonically without billing dead gap or jumping GPS`() {
         val provider1 = FakeLocationProvider()
         val scope1 = newScope()
-        val session1 = createSession(provider1, scope1)
+        val session1 = createSession(provider1, scope = scope1)
 
         session1.startTrip()
         val originalStart = fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f)
@@ -245,7 +248,7 @@ class TripSessionManagerTest {
     fun `finishRecoveredTrip saves persisted trip to history and clears snapshot`() {
         val provider1 = FakeLocationProvider()
         val scope1 = newScope()
-        val session1 = createSession(provider1, scope1)
+        val session1 = createSession(provider1, scope = scope1)
 
         session1.startTrip()
         val firstFix = fix(northMeters = 0.0, secondsAfterStart = 0, speed = 15f)
@@ -345,5 +348,47 @@ class TripSessionManagerTest {
 
         session.setKeepScreenOn(false)
         assertFalse(session.uiState.value.keepScreenOn)
+    }
+
+    @Test
+    fun `foreground service controller starts on start and resume and stops on stop and reset`() {
+        val provider = FakeLocationProvider()
+        val serviceController = FakeTripServiceController()
+        val session = createSession(provider, tripServiceController = serviceController)
+
+        session.startTrip()
+        assertEquals(1, serviceController.startCalls)
+        assertEquals(0, serviceController.stopCalls)
+
+        // Repeated permission result while already available must not restart service redundantly.
+        session.onLocationPermissionResult(granted = true)
+        assertEquals(1, serviceController.startCalls)
+
+        session.stopTrip()
+        assertEquals(1, serviceController.stopCalls)
+
+        // Duplicate stop is a no-op.
+        session.stopTrip()
+        assertEquals(1, serviceController.stopCalls)
+
+        session.resetTrip()
+        assertEquals(2, serviceController.stopCalls)
+    }
+
+    @Test
+    fun `granting location permission mid-trip starts the foreground service`() {
+        val provider = FakeLocationProvider(permissionGranted = false)
+        val serviceController = FakeTripServiceController()
+        val session = createSession(provider, tripServiceController = serviceController)
+
+        session.startTrip()
+        assertEquals(1, serviceController.startCalls)
+        assertTrue(session.uiState.value.locationUnavailable)
+
+        provider.permissionGranted = true
+        session.onLocationPermissionResult(granted = true)
+
+        assertFalse(session.uiState.value.locationUnavailable)
+        assertEquals(2, serviceController.startCalls)
     }
 }

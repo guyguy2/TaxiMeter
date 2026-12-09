@@ -9,4 +9,10 @@
     <string name="about_rate_app">Rate on Google Play</string>
     <string name="about_close">Close</string>
     <string name="about_studio_brand" translatable="false">Happy Puppy Apps</string>
+    <string name="trip_notification_channel_name">Active trip</string>
+    <string name="trip_notification_channel_description">Shows your running fare estimate while a trip is in progress.</string>
+    <string name="trip_notification_title">Estimated fare in progress</string>
+    <string name="trip_notification_title_city">%1$s - Estimated fare</string>
+    <string name="trip_notification_content_format">Est. %1$s%2$s (%3$s, %4$s)</string>
+    <string name="trip_notification_action_stop">Stop</string>
 </resources>
