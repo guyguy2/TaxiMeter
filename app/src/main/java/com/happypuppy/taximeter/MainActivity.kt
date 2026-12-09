@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -12,9 +13,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.presentation.rates.RatesEditorScreen
 import com.happypuppy.taximeter.presentation.screens.TaxiMeterScreen
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
@@ -51,12 +59,34 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             TaxiMeterTheme {
+                val mainUiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val isTripActive = mainUiState.tripStatus == TripStatus.IN_PROGRESS ||
+                    mainUiState.tripStatus == TripStatus.RECOVERED
+                var editingCityId by rememberSaveable { mutableStateOf<Int?>(null) }
+
+                BackHandler(enabled = editingCityId != null) {
+                    editingCityId = null
+                }
+
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    TaxiMeterScreen(
-                        modifier = Modifier.padding(innerPadding),
-                        onRequestLocationPermission = ::requestLocationPermission,
-                        onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded
-                    )
+                    val targetCityId = editingCityId
+                    if (targetCityId != null) {
+                        RatesEditorScreen(
+                            cityId = targetCityId,
+                            isTripActive = isTripActive,
+                            onBack = { editingCityId = null },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                    } else {
+                        TaxiMeterScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            onRequestLocationPermission = ::requestLocationPermission,
+                            onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded,
+                            onOpenRatesEditor = { cityId, _ ->
+                                editingCityId = cityId
+                            }
+                        )
+                    }
                 }
             }
         }
