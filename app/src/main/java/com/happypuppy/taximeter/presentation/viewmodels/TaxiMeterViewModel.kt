@@ -36,6 +36,10 @@ class TaxiMeterViewModel @Inject constructor(
 
     fun selectCity(cityId: Int) = sessionManager.selectCity(cityId)
 
+    fun dismissInitialCityPicker() = sessionManager.dismissInitialCityPicker()
+
+    fun acknowledgeDisclaimer() = sessionManager.acknowledgeDisclaimer()
+
     fun setKeepScreenOn(enabled: Boolean) = sessionManager.setKeepScreenOn(enabled)
 
     fun clearError() = sessionManager.clearError()

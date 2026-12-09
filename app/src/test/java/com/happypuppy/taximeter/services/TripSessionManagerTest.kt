@@ -3,6 +3,7 @@ package com.happypuppy.taximeter.services
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
@@ -410,5 +411,120 @@ class TripSessionManagerTest {
 
         session.clearError()
         assertNull(session.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `first launch inside covered city selects nearest city automatically without opening picker`() {
+        val tokyo = CityRate(
+            id = 2, cityName = "Tokyo", countryCode = "JP", isActive = false, currency = "¥",
+            baseFare = 500.0, perMileRate = 694.0, perKmRate = 431.0, perMinuteWait = 70.59,
+            minimumFare = 500.0, distanceUnit = DistanceUnit.KM, speedThreshold = 10.0,
+            latitude = 35.6762, longitude = 139.6503
+        )
+        cityRepo.cities.value = listOf(newYork.copy(latitude = 40.7128, longitude = -74.0060), tokyo)
+        cityRepo.activeCity.value = newYork.copy(latitude = 40.7128, longitude = -74.0060)
+
+        val provider = FakeLocationProvider().apply {
+            lastKnownFix = GpsFix(latitude = 35.6812, longitude = 139.7671, accuracyMeters = 10f, timestampMs = 1_000L) // Tokyo Station
+        }
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = false,
+            hasAcknowledgedDisclaimer = true
+        )
+        val session = createSession(provider, appPreferences = prefs)
+
+        assertEquals(tokyo.id, session.uiState.value.activePricing?.id)
+        assertEquals(tokyo.id, session.uiState.value.nearestCityId)
+        assertTrue(prefs.hasSelectedInitialCity)
+        assertFalse(session.uiState.value.showInitialCityPicker)
+    }
+
+    @Test
+    fun `first launch outside supported city radius opens city picker`() {
+        cityRepo.cities.value = listOf(newYork.copy(latitude = 40.7128, longitude = -74.0060))
+        cityRepo.activeCity.value = newYork.copy(latitude = 40.7128, longitude = -74.0060)
+
+        val provider = FakeLocationProvider().apply {
+            lastKnownFix = GpsFix(latitude = -33.8688, longitude = 151.2093, accuracyMeters = 10f, timestampMs = 1_000L) // Sydney
+        }
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = false,
+            hasAcknowledgedDisclaimer = true
+        )
+        val session = createSession(provider, appPreferences = prefs)
+        session.onLocationPermissionResult(granted = true)
+
+        assertTrue(session.uiState.value.showInitialCityPicker)
+        assertNull(session.uiState.value.nearestCityId)
+
+        session.dismissInitialCityPicker()
+        assertFalse(session.uiState.value.showInitialCityPicker)
+        assertTrue(prefs.hasSelectedInitialCity)
+    }
+
+    @Test
+    fun `first launch with denied location permission opens city picker`() {
+        cityRepo.cities.value = listOf(newYork.copy(latitude = 40.7128, longitude = -74.0060))
+        val provider = FakeLocationProvider(permissionGranted = false)
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = false,
+            hasAcknowledgedDisclaimer = true
+        )
+        val session = createSession(provider, appPreferences = prefs)
+        session.onLocationPermissionResult(granted = false)
+
+        assertTrue(session.uiState.value.showInitialCityPicker)
+
+        session.selectCity(newYork.id)
+        assertFalse(session.uiState.value.showInitialCityPicker)
+        assertTrue(prefs.hasSelectedInitialCity)
+    }
+
+    @Test
+    fun `nearest city resolution never switches active city mid-trip`() {
+        val tokyo = CityRate(
+            id = 2, cityName = "Tokyo", countryCode = "JP", isActive = false, currency = "¥",
+            baseFare = 500.0, perMileRate = 694.0, perKmRate = 431.0, perMinuteWait = 70.59,
+            minimumFare = 500.0, distanceUnit = DistanceUnit.KM, speedThreshold = 10.0,
+            latitude = 35.6762, longitude = 139.6503
+        )
+        cityRepo.cities.value = listOf(newYork.copy(latitude = 40.7128, longitude = -74.0060), tokyo)
+        cityRepo.activeCity.value = newYork.copy(latitude = 40.7128, longitude = -74.0060)
+
+        val provider = FakeLocationProvider(permissionGranted = false)
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = false,
+            hasAcknowledgedDisclaimer = true
+        )
+        val session = createSession(provider, appPreferences = prefs)
+        session.startTrip()
+
+        provider.permissionGranted = true
+        provider.lastKnownFix = GpsFix(latitude = 35.6812, longitude = 139.7671, accuracyMeters = 10f, timestampMs = 1_000L)
+        session.onLocationPermissionResult(granted = true)
+
+        assertEquals(newYork.id, session.uiState.value.activePricing?.id)
+        assertFalse(prefs.hasSelectedInitialCity)
+    }
+
+    @Test
+    fun `first run shows disclaimer dialog until acknowledged`() {
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = true,
+            hasAcknowledgedDisclaimer = false
+        )
+        val session = createSession(appPreferences = prefs)
+
+        assertTrue(session.uiState.value.showDisclaimerDialog)
+
+        session.acknowledgeDisclaimer()
+
+        assertFalse(session.uiState.value.showDisclaimerDialog)
+        assertTrue(prefs.hasAcknowledgedDisclaimer)
     }
 }

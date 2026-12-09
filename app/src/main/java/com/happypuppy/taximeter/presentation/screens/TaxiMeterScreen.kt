@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -24,8 +25,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +43,8 @@ import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
+import com.happypuppy.taximeter.presentation.components.CityPickerSheet
+import com.happypuppy.taximeter.presentation.components.CityStatusChip
 import com.happypuppy.taximeter.presentation.components.DebugPanel
 import com.happypuppy.taximeter.presentation.components.DigitalDisplay
 import com.happypuppy.taximeter.presentation.components.DigitalSegmentText
@@ -56,6 +61,9 @@ import com.happypuppy.taximeter.utils.UnitConversions
  */
 data class TaxiMeterActions(
     val onCitySelected: (Int) -> Unit = {},
+    val onDismissInitialCityPicker: () -> Unit = {},
+    val onAcknowledgeDisclaimer: () -> Unit = {},
+    val onOpenRatesEditor: (Int) -> Unit = {},
     val onStartTrip: () -> Unit = {},
     val onStopTrip: () -> Unit = {},
     val onResetTrip: () -> Unit = {},
@@ -81,14 +89,20 @@ fun TaxiMeterScreen(
     modifier: Modifier = Modifier,
     onRequestLocationPermission: () -> Unit = {},
     onRequestNotificationPermission: () -> Unit = {},
+    onOpenRatesEditor: (cityId: Int, isTripActive: Boolean) -> Unit = { _, _ -> },
     viewModel: TaxiMeterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isTripLocked = uiState.tripStatus == TripStatus.IN_PROGRESS ||
+        uiState.tripStatus == TripStatus.RECOVERED
 
     TaxiMeterContent(
         state = uiState,
         actions = TaxiMeterActions(
             onCitySelected = viewModel::selectCity,
+            onDismissInitialCityPicker = viewModel::dismissInitialCityPicker,
+            onAcknowledgeDisclaimer = viewModel::acknowledgeDisclaimer,
+            onOpenRatesEditor = { cityId -> onOpenRatesEditor(cityId, isTripLocked) },
             onStartTrip = {
                 onRequestNotificationPermission()
                 viewModel.startTrip()
@@ -126,6 +140,9 @@ fun TaxiMeterContent(
     modifier: Modifier = Modifier
 ) {
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+    var showCityPicker by rememberSaveable { mutableStateOf(false) }
+    val isTripLocked = state.tripStatus == TripStatus.IN_PROGRESS ||
+        state.tripStatus == TripStatus.RECOVERED
     val view = LocalView.current
 
     DisposableEffect(view, state.keepScreenOn) {
@@ -158,19 +175,28 @@ fun TaxiMeterContent(
             LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
         }
 
-        // City Selector + Keep-screen-on toggle + About button header
+        // City Selector + Edit Rates + Keep-screen-on toggle + About button header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CitySelector(
-                selectedCity = state.activePricing?.cityName,
-                currency = state.currency,
-                availableCities = state.availableCities,
-                onCitySelected = actions.onCitySelected,
+            CitySelectorButton(
+                activeCity = state.activePricing,
+                onClick = { showCityPicker = true },
                 modifier = Modifier.weight(1f)
             )
+            IconButton(
+                onClick = { state.activePricing?.id?.let(actions.onOpenRatesEditor) },
+                enabled = state.activePricing != null,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_tune),
+                    contentDescription = stringResource(R.string.edit_rates_content_description),
+                    tint = if (state.activePricing != null) MeterLabelWhite else MeterLabelGray
+                )
+            }
             IconToggleButton(
                 checked = state.keepScreenOn,
                 onCheckedChange = actions.onToggleKeepScreenOn,
@@ -358,13 +384,88 @@ fun TaxiMeterContent(
         )
     }
 
+    if (showCityPicker || state.showInitialCityPicker) {
+        CityPickerSheet(
+            availableCities = state.availableCities,
+            activeCityId = state.activePricing?.id,
+            nearestCityId = state.nearestCityId,
+            cityDistancesMeters = state.cityDistancesMeters,
+            isTripLocked = isTripLocked,
+            onCitySelected = { cityId ->
+                actions.onCitySelected(cityId)
+                showCityPicker = false
+            },
+            onEditCityRates = { cityId ->
+                showCityPicker = false
+                if (state.showInitialCityPicker) {
+                    actions.onDismissInitialCityPicker()
+                }
+                actions.onOpenRatesEditor(cityId)
+            },
+            onDismiss = {
+                showCityPicker = false
+                if (state.showInitialCityPicker) {
+                    actions.onDismissInitialCityPicker()
+                }
+            }
+        )
+    }
+
+    if (state.showDisclaimerDialog) {
+        EstimatorDisclaimerDialog(onAccept = actions.onAcknowledgeDisclaimer)
+    }
+
     if (showAboutDialog) {
-        TaxiMeterAboutDialog(onDismiss = { showAboutDialog = false })
+        TaxiMeterAboutDialog(
+            ratesDataVersion = state.ratesDataVersion,
+            ratesVerifiedOn = state.ratesVerifiedOn,
+            onDismiss = { showAboutDialog = false }
+        )
     }
 }
 
 @Composable
+fun EstimatorDisclaimerDialog(
+    onAccept: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = MeterPanelBackground,
+        titleContentColor = MeterLabelWhite,
+        textContentColor = MeterLabelWhite,
+        title = {
+            Text(
+                text = stringResource(R.string.disclaimer_title),
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.disclaimer_body),
+                color = MeterLabelWhite,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onAccept,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MeterButtonTeal)
+            ) {
+                Text(
+                    text = stringResource(R.string.disclaimer_accept),
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    )
+}
+
+@Composable
 private fun TaxiMeterAboutDialog(
+    ratesDataVersion: Int?,
+    ratesVerifiedOn: String?,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -407,8 +508,27 @@ private fun TaxiMeterAboutDialog(
                     text = stringResource(R.string.about_tagline),
                     color = MeterLabelWhite,
                     style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
+                Text(
+                    text = stringResource(R.string.about_disclaimer),
+                    color = MeterLabelGray,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+                if (ratesDataVersion != null && !ratesVerifiedOn.isNullOrBlank()) {
+                    Text(
+                        text = stringResource(
+                            R.string.about_rates_dataset_format,
+                            ratesDataVersion,
+                            ratesVerifiedOn
+                        ),
+                        color = MeterDigitAmber,
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 Button(
                     onClick = { openPlayStore(context) },
                     modifier = Modifier
@@ -615,62 +735,35 @@ private fun LocationUnavailableBannerPreview() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CitySelector(
-    selectedCity: String?,
-    currency: String,
-    availableCities: List<CityRate>,
-    onCitySelected: (Int) -> Unit,
+private fun CitySelectorButton(
+    activeCity: CityRate?,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
+    Row(
         modifier = modifier
+            .heightIn(min = 48.dp)
+            .background(MeterPanelBackground, RoundedCornerShape(8.dp))
+            .border(1.dp, MeterLabelGray, RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        OutlinedTextField(
-            value = selectedCity ?: "Select City",
-            onValueChange = { },
-            readOnly = true,
-            trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = MeterLabelWhite,
-                unfocusedTextColor = MeterLabelWhite,
-                focusedBorderColor = MeterButtonTeal,
-                unfocusedBorderColor = MeterLabelGray,
-                focusedContainerColor = MeterPanelBackground,
-                unfocusedContainerColor = MeterPanelBackground
-            ),
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp)
+        Text(
+            text = activeCity?.cityName ?: stringResource(R.string.city_select_placeholder),
+            color = MeterLabelWhite,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
-
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MeterPanelBackground)
-        ) {
-            availableCities.forEach { city ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = "${city.cityName} (${city.currency})",
-                            color = MeterLabelWhite
-                        )
-                    },
-                    onClick = {
-                        onCitySelected(city.id)
-                        expanded = false
-                    }
-                )
-            }
+        if (activeCity?.isUserEdited == true) {
+            CityStatusChip(
+                label = stringResource(R.string.city_picker_edited_badge),
+                color = MeterDigitAmber
+            )
         }
     }
 }

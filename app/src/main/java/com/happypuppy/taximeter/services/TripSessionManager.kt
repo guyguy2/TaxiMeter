@@ -19,6 +19,7 @@ import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.utils.FareCalculator
 import com.happypuppy.taximeter.utils.FareState
 import com.happypuppy.taximeter.utils.LocationFilter
+import com.happypuppy.taximeter.utils.NearestCitySelector
 import com.happypuppy.taximeter.utils.UnitConversions
 import com.happypuppy.taximeter.utils.hasAcceptableAccuracy
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -107,6 +108,8 @@ class TripSessionManager @Inject constructor(
     private val surchargeCityId = MutableStateFlow<Int?>(null)
     /** Latest persisted active city from Room, restored after resetting a recovered trip. */
     private var latestDbActiveCity: CityRate? = null
+    /** Most recent location permission outcome reported by the UI, if any. */
+    private var lastReportedLocationPermission: Boolean? = null
 
     // Debug-related variables
     private var debugAutoIncrementJob: Job? = null
@@ -116,6 +119,7 @@ class TripSessionManager @Inject constructor(
 
     init {
         initializeDebugMode()
+        initializeRatesAndDisclaimerState()
         syncBundledRates()
         observeActiveCity()
         observeSurcharges()
@@ -125,11 +129,41 @@ class TripSessionManager @Inject constructor(
         restorePersistedTripIfPresent()
     }
 
+    private fun initializeRatesAndDisclaimerState() {
+        val metadata = ratesSynchronizer.datasetMetadata()
+        _uiState.update {
+            it.copy(
+                showDisclaimerDialog = !appPreferences.hasAcknowledgedDisclaimer,
+                ratesDataVersion = metadata?.first,
+                ratesVerifiedOn = metadata?.second
+            )
+        }
+    }
+
     private fun syncBundledRates() {
         scope.launch(exceptionHandler) {
             ratesSynchronizer.syncIfNeeded()
                 .onFailure { e -> recordError("Unable to load bundled city rates.", e) }
+            val metadata = ratesSynchronizer.datasetMetadata()
+            if (metadata != null) {
+                _uiState.update {
+                    it.copy(
+                        ratesDataVersion = metadata.first,
+                        ratesVerifiedOn = metadata.second
+                    )
+                }
+            }
         }
+    }
+
+    fun acknowledgeDisclaimer() {
+        appPreferences.hasAcknowledgedDisclaimer = true
+        _uiState.update { it.copy(showDisclaimerDialog = false) }
+    }
+
+    fun dismissInitialCityPicker() {
+        appPreferences.hasSelectedInitialCity = true
+        _uiState.update { it.copy(showInitialCityPicker = false) }
     }
 
     private fun recordError(userMessage: String, throwable: Throwable) {
@@ -545,13 +579,21 @@ class TripSessionManager @Inject constructor(
     /**
      * Called with the outcome of the runtime permission request. A grant during a trip starts the
      * updates that [startTrip] could not, so the trip begins measuring distance without a restart.
+     * When idle, also triggers initial nearest-city resolution (never changing cities mid-trip).
      */
     fun onLocationPermissionResult(granted: Boolean) {
+        lastReportedLocationPermission = granted
         if (granted && _uiState.value.isRunning && _uiState.value.locationUnavailable) {
             startLocationUpdates()
             tripServiceController.startTracking()
         } else {
             _uiState.update { it.copy(locationUnavailable = !granted) }
+        }
+        val status = _uiState.value.tripStatus
+        if (status == TripStatus.IDLE) {
+            scope.launch(exceptionHandler) {
+                resolveNearestCityIfIdle(permissionOutcome = granted)
+            }
         }
     }
 
@@ -662,6 +704,8 @@ class TripSessionManager @Inject constructor(
         // Pricing must stay fixed while a trip is running or awaiting recovery choice.
         val status = _uiState.value.tripStatus
         if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) return
+        appPreferences.hasSelectedInitialCity = true
+        _uiState.update { it.copy(showInitialCityPicker = false) }
         scope.launch(exceptionHandler) {
             cityRepository.setActiveCity(cityId)
                 .onFailure { e -> recordError("Unable to switch active city.", e) }
@@ -677,7 +721,54 @@ class TripSessionManager @Inject constructor(
                         Log.d(TAG, "Loaded ${cities.size} cities")
                     }
                     _uiState.update { it.copy(availableCities = cities) }
+                    if (cities.isNotEmpty() && _uiState.value.tripStatus == TripStatus.IDLE) {
+                        resolveNearestCityIfIdle(permissionOutcome = lastReportedLocationPermission)
+                    }
                 }
+        }
+    }
+
+    /**
+     * Updates city proximity metadata for the picker and, on first launch only, auto-selects
+     * the nearest covered city (or opens the city picker if outside coverage / location denied).
+     * Never changes the active city while a trip is running or awaiting recovery.
+     */
+    private suspend fun resolveNearestCityIfIdle(permissionOutcome: Boolean?) {
+        val status = _uiState.value.tripStatus
+        if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) return
+        val cities = _uiState.value.availableCities
+        if (cities.isEmpty()) return
+
+        val fix = if (permissionOutcome == false) null else locationProvider.getLastKnownLocation()
+        val distances = fix?.let {
+            NearestCitySelector.distancesByCityId(it.latitude, it.longitude, cities)
+        } ?: emptyMap()
+        val nearest = fix?.let {
+            NearestCitySelector.findNearestCity(it.latitude, it.longitude, cities)
+        }
+
+        _uiState.update {
+            it.copy(
+                nearestCityId = nearest?.city?.id,
+                cityDistancesMeters = distances
+            )
+        }
+
+        if (appPreferences.hasSelectedInitialCity) return
+
+        // Re-check trip status after the suspending location read so a trip started mid-read wins.
+        val statusAfterRead = _uiState.value.tripStatus
+        if (statusAfterRead == TripStatus.IN_PROGRESS || statusAfterRead == TripStatus.RECOVERED) return
+
+        if (nearest != null) {
+            cityRepository.setActiveCity(nearest.city.id)
+                .onSuccess {
+                    appPreferences.hasSelectedInitialCity = true
+                    _uiState.update { it.copy(showInitialCityPicker = false) }
+                }
+                .onFailure { e -> recordError("Unable to select nearest city.", e) }
+        } else if (permissionOutcome != null) {
+            _uiState.update { it.copy(showInitialCityPicker = true) }
         }
     }
 

@@ -21,7 +21,14 @@ data class TaxiMeterUiState(
     val currentRateNumber: Int = 1,     // Rate tier (1, 2, etc.) for display
     val locationUnavailable: Boolean = false, // Location permission denied or services off
     val keepScreenOn: Boolean = false,  // Optional screen-awake toggle while viewing the meter
-    val errorMessage: String? = null    // Non-fatal repository or persistence error message
+    val errorMessage: String? = null,   // Non-fatal repository or persistence error message
+    // Wave 5: rates discovery & estimator disclaimer
+    val nearestCityId: Int? = null,
+    val cityDistancesMeters: Map<Int, Double> = emptyMap(),
+    val showInitialCityPicker: Boolean = false,
+    val showDisclaimerDialog: Boolean = false,
+    val ratesDataVersion: Int? = null,
+    val ratesVerifiedOn: String? = null
 )
 
 enum class TripStatus {

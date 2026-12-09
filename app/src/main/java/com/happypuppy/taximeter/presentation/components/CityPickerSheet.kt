@@ -1,0 +1,323 @@
+package com.happypuppy.taximeter.presentation.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.happypuppy.taximeter.R
+import com.happypuppy.taximeter.domain.models.CityRate
+import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.ui.theme.MeterButtonTeal
+import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
+import com.happypuppy.taximeter.ui.theme.MeterGlassBackground
+import com.happypuppy.taximeter.ui.theme.MeterGlassBorderLight
+import com.happypuppy.taximeter.ui.theme.MeterHiredGreen
+import com.happypuppy.taximeter.ui.theme.MeterLabelGray
+import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
+import com.happypuppy.taximeter.ui.theme.MeterPanelBackground
+import com.happypuppy.taximeter.utils.NearestCitySelector
+import com.happypuppy.taximeter.utils.UnitConversions
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CityPickerSheet(
+    availableCities: List<CityRate>,
+    activeCityId: Int?,
+    nearestCityId: Int?,
+    cityDistancesMeters: Map<Int, Double>,
+    isTripLocked: Boolean,
+    onCitySelected: (Int) -> Unit,
+    onEditCityRates: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MeterPanelBackground,
+        contentColor = MeterLabelWhite
+    ) {
+        CityPickerContent(
+            availableCities = availableCities,
+            activeCityId = activeCityId,
+            nearestCityId = nearestCityId,
+            cityDistancesMeters = cityDistancesMeters,
+            isTripLocked = isTripLocked,
+            onCitySelected = onCitySelected,
+            onEditCityRates = onEditCityRates,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+    }
+}
+
+/**
+ * Stateless searchable city picker body (directly testable in Compose UI tests).
+ * Pins [nearestCityId] on top when known and filters by city name or country code.
+ */
+@Composable
+fun CityPickerContent(
+    availableCities: List<CityRate>,
+    activeCityId: Int?,
+    nearestCityId: Int?,
+    cityDistancesMeters: Map<Int, Double>,
+    isTripLocked: Boolean,
+    onCitySelected: (Int) -> Unit,
+    onEditCityRates: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+
+    val orderedCities = remember(availableCities, nearestCityId, cityDistancesMeters) {
+        NearestCitySelector.orderCitiesForPicker(
+            cities = availableCities,
+            nearestCityId = nearestCityId,
+            distancesMeters = cityDistancesMeters
+        )
+    }
+
+    val filteredCities = remember(orderedCities, query) {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) {
+            orderedCities
+        } else {
+            orderedCities.filter { city ->
+                city.cityName.lowercase().contains(needle) ||
+                    city.countryCode.lowercase().contains(needle)
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.city_picker_title),
+            color = MeterLabelWhite,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        if (isTripLocked) {
+            Text(
+                text = stringResource(R.string.city_picker_locked_notice),
+                color = MeterDigitAmber,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.city_picker_search_placeholder),
+                    color = MeterLabelGray
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = null,
+                    tint = MeterLabelGray
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = MeterLabelWhite,
+                unfocusedTextColor = MeterLabelWhite,
+                focusedBorderColor = MeterButtonTeal,
+                unfocusedBorderColor = MeterGlassBorderLight,
+                focusedContainerColor = MeterGlassBackground,
+                unfocusedContainerColor = MeterGlassBackground,
+                cursorColor = MeterButtonTeal
+            ),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (filteredCities.isEmpty()) {
+            Text(
+                text = stringResource(R.string.city_picker_empty_results),
+                color = MeterLabelGray,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(vertical = 24.dp)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(filteredCities, key = { it.id }) { city ->
+                    CityPickerRow(
+                        city = city,
+                        isSelected = city.id == activeCityId,
+                        isNearest = city.id == nearestCityId,
+                        distanceMeters = cityDistancesMeters[city.id],
+                        isTripLocked = isTripLocked,
+                        onSelect = { onCitySelected(city.id) },
+                        onEdit = { onEditCityRates(city.id) }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun CityPickerRow(
+    city: CityRate,
+    isSelected: Boolean,
+    isNearest: Boolean,
+    distanceMeters: Double?,
+    isTripLocked: Boolean,
+    onSelect: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val borderColor = if (isSelected) MeterButtonTeal else MeterGlassBorderLight
+    val backgroundColor = if (isSelected) MeterButtonTeal.copy(alpha = 0.14f) else MeterGlassBackground
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(backgroundColor, RoundedCornerShape(8.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+            .clickable(enabled = !isTripLocked, role = Role.Button, onClick = onSelect)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${city.cityName} (${city.countryCode})",
+                    color = MeterLabelWhite,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isNearest) {
+                    CityStatusChip(
+                        label = stringResource(R.string.city_picker_nearest_badge),
+                        color = MeterHiredGreen
+                    )
+                }
+                if (city.isUserEdited) {
+                    CityStatusChip(
+                        label = stringResource(R.string.city_picker_edited_badge),
+                        color = MeterDigitAmber
+                    )
+                }
+            }
+            Text(
+                text = formatRateSummary(city, distanceMeters),
+                color = MeterLabelGray,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        TextButton(
+            onClick = onEdit,
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.city_picker_edit_rates_action),
+                color = MeterButtonTeal,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+    HorizontalDivider(color = Color.Transparent, thickness = 0.dp)
+}
+
+@Composable
+internal fun CityStatusChip(
+    label: String,
+    color: Color
+) {
+    Text(
+        text = label,
+        color = color,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+        modifier = Modifier
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp)
+    )
+}
+
+internal fun formatRateSummary(city: CityRate, distanceMeters: Double?): String {
+    val unitRate = when (city.distanceUnit) {
+        DistanceUnit.MILE -> "${formatMoney(city.currency, city.perMileRate)}/mi"
+        DistanceUnit.KM -> "${formatMoney(city.currency, city.perKmRate)}/km"
+    }
+    val base = "${formatMoney(city.currency, city.baseFare)} base + $unitRate"
+    if (distanceMeters == null) return base
+    val distanceText = when (city.distanceUnit) {
+        DistanceUnit.MILE -> String.format(Locale.US, "%.1f mi away", UnitConversions.metersToMiles(distanceMeters))
+        DistanceUnit.KM -> String.format(Locale.US, "%.1f km away", distanceMeters / 1000.0)
+    }
+    return "$base - $distanceText"
+}
+
+private fun formatMoney(currency: String, amount: Double): String {
+    val formatted = if (currency == "¥") {
+        String.format(Locale.US, "%.0f", amount)
+    } else {
+        String.format(Locale.US, "%.2f", amount)
+    }
+    return "$currency$formatted"
+}

@@ -30,6 +30,7 @@ class FakeLocationProvider(var permissionGranted: Boolean = true) : LocationProv
         private set
     var stopCalls = 0
         private set
+    var lastKnownFix: GpsFix? = null
 
     fun emit(fix: GpsFix) {
         updates.tryEmit(fix)
@@ -47,6 +48,9 @@ class FakeLocationProvider(var permissionGranted: Boolean = true) : LocationProv
     override fun stopLocationUpdates() {
         stopCalls++
     }
+
+    override suspend fun getLastKnownLocation(): GpsFix? =
+        if (permissionGranted) lastKnownFix else null
 }
 
 /**

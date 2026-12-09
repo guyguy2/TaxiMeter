@@ -19,4 +19,10 @@ interface LocationProvider {
     fun startLocationUpdates(): Boolean
 
     fun stopLocationUpdates()
+
+    /**
+     * One-shot read of the device's last known fix for initial nearest-city matching.
+     * Returns null cleanly when permission is denied or no fix is cached.
+     */
+    suspend fun getLastKnownLocation(): GpsFix?
 }

@@ -9,6 +9,7 @@ import com.happypuppy.taximeter.domain.models.GpsFix
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -86,6 +87,18 @@ class LocationService internal constructor(
     override fun stopLocationUpdates() {
         fusedLocationClient.removeLocationUpdates(locationCallback)
         releaseLooperHandle()
+    }
+
+    override suspend fun getLastKnownLocation(): GpsFix? {
+        return try {
+            fusedLocationClient.lastLocation.await()?.toGpsFix()
+        } catch (e: SecurityException) {
+            Log.w("LocationService", "Location permission not granted; last known location unavailable", e)
+            null
+        } catch (e: Exception) {
+            Log.w("LocationService", "Unable to read last known location", e)
+            null
+        }
     }
 
     private fun releaseLooperHandle() {

@@ -38,6 +38,8 @@ class DebugLocationProvider(
 
     override fun stopLocationUpdates() = real.stopLocationUpdates()
 
+    override suspend fun getLastKnownLocation(): GpsFix? = real.getLastKnownLocation()
+
     override fun enableDebugMode(enabled: Boolean) {
         isDebugModeEnabled = enabled
         if (enabled) {
