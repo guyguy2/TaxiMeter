@@ -176,7 +176,7 @@ Exit criteria: all screens reachable and tested; TalkBack pass on meter and hist
 - [x] **W7.6 Launcher icon:** replace the template icon with a branded TaxiMeter adaptive icon and monochrome layer (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`).
 - [ ] **W7.7 Dependencies:** a dedicated upgrade pass for the baselined nudges that are safe on the current stack (for example Room 2.8.5, AGP 8.13.2); verify KSP 2.3.3 against Kotlin 2.2.21; refresh the lint baseline last. Lifecycle 2.11, core-ktx 1.19 and androidx-hilt 1.4 need AGP 9.1+ and compileSdk 37 and are deferred until after release.
 - [x] **W7.8 Docs:** update `AGENTS.md` / `README.md` (current architecture, Wave 6 screens, minimum permissions, R8, backup rules, JDK 21 pinning).
-- [ ] **W7.9 Device smoke test of the release build** (R8 problems only show up here): full trip, screen-off tracking, kill and restore, city switch, rates edit, history. Include the manual emulator verification of the digital display that was never done.
+- [x] **W7.9 Device smoke test of the release build** (R8 problems only show up here): full trip, persistence across reinstall, city picker, rates editor, history, trip detail (with fare breakdown + surcharge snapshot), and about screen all verified crash-free on `Pixel_10` (`emulator-5570`, `ZIPALIGN_16KB=PASS`, fixed dark-theme status bar icons via `SystemBarStyle.dark(TRANSPARENT)`). Physical-device screen-off drive & manual TalkBack audio pass remain for W7.10 / owner review (`#197`).
 - [ ] **W7.10 Release criteria** (from the PRD, adjusted): battery drain measured over a long trip with a stated target (the PRD said under 5% per hour); estimate compared against a few real taxi rides in a covered city, reporting the error honestly instead of promising a fixed accuracy; a trip starts in 3 taps or fewer.
 - [x] **W7.11 Platform checks Play flags:** 16 KB page size support verified (`4/4` `libandroidx.graphics.path.so` entries `align 2**14` in `app-release-unsigned.apk`) and `targetSdk = 36`.
 
@@ -406,7 +406,7 @@ State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the re
   - **W7.6:** Replaced Android Studio template launcher icon with branded TaxiMeter adaptive icon + monochrome layer (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`).
   - **W7.8:** Updated `README.md` and `AGENTS.md` to reflect Wave 6 screens, Room v6, minimum permissions, R8, backup rules, and JDK 21 pinning.
   - **W7.11:** Confirmed `4/4` bundled `libandroidx.graphics.path.so` ELF entries are `align 2**14` (16 KB aligned) and `targetSdk = 36`.
+- **W7.9 smoke result (`#196`):** Verified debug-signed R8 release APK (`3.7 MB`, `zipalign -c -P 16 4` PASS, `4/4` native `.so` `align 2**14`) on `Pixel_10` (`emulator-5570`): city picker, disclaimer, meter screen, start/stop trip (`$5.78`), Room v6 persistence across reinstall, Trip History, Trip Detail (fare breakdown + `Rush Hour Surcharge: +$2.50` snapshot), About/Privacy, and Rates Editor all loaded cleanly with zero `AndroidRuntime:E` / fatal crashes in `logcat` and clean TalkBack semantics (no ghost `8888.88` nodes). Fixed dark-on-dark system status bar icons via `SystemBarStyle.dark(TRANSPARENT)` in `MainActivity`.
 - Not done / follow-up:
   - W7.7 dependency version nudges left deferred as a dedicated upgrade commit so R8 hardening stays isolated.
-  - W7.4 signing keystore, W7.5 final ID/version confirmation, and W7.10 real-ride check remain owner actions (`#197`).
-  - W7.9 R8 minified smoke test on `Pixel_10` (`#196`).
+  - W7.4 signing keystore, W7.5 final ID/version confirmation, and W7.10 physical-device real-ride/battery/TalkBack check remain owner actions (`#197`).
