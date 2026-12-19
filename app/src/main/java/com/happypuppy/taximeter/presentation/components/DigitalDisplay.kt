@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -60,7 +63,9 @@ fun DigitalDisplay(
     digitColor: Color = MeterDigitAmber,
     dimColor: Color = MeterDigitDim
 ) {
-    val formattedValue = formatDigitalValue(value, digitCount, decimalPlaces)
+    val formattedValue = remember(value, digitCount, decimalPlaces) {
+        formatDigitalValue(value, digitCount, decimalPlaces)
+    }
     val backgroundPattern = remember(digitCount, decimalPlaces) {
         buildBackgroundPattern(digitCount, decimalPlaces)
     }
@@ -113,6 +118,12 @@ private fun DigitalSegmentWindow(
             offset = Offset.Zero,
             blurRadius = 20f
         )
+    }
+    // Cap font scaling inside the fixed-width seven-segment LED cavity so 2.0x system font scale
+    // remains legible without clipping digits off the bezel.
+    val fontScale = LocalDensity.current.fontScale
+    val effectiveFontSize = remember(fontSize, fontScale) {
+        if (fontScale > 1.25f) fontSize * (1.25f / fontScale) else fontSize
     }
 
     Box(
@@ -172,11 +183,13 @@ private fun DigitalSegmentWindow(
             softWrap = false,
             style = TextStyle(
                 fontFamily = Dseg7FontFamily,
-                fontSize = fontSize,
+                fontSize = effectiveFontSize,
                 color = dimColor,
                 textAlign = TextAlign.End
             ),
-            modifier = Modifier.alpha(0.42f)
+            modifier = Modifier
+                .alpha(0.42f)
+                .clearAndSetSemantics { testTag = "digital_display_ghost" }
         )
 
         // Foreground lit LED segments with phosphor bloom.
@@ -186,7 +199,7 @@ private fun DigitalSegmentWindow(
             softWrap = false,
             style = TextStyle(
                 fontFamily = Dseg7FontFamily,
-                fontSize = fontSize,
+                fontSize = effectiveFontSize,
                 color = digitColor,
                 textAlign = TextAlign.End,
                 shadow = glowShadow

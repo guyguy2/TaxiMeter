@@ -91,7 +91,12 @@ internal fun TripHistory.toDomain(): TripRecord = TripRecord(
     startLongitude = startLongitude,
     endLatitude = endLatitude,
     endLongitude = endLongitude,
-    routePolyline = routePolyline
+    baseFare = baseFare,
+    distanceFare = distanceFare,
+    waitingFare = waitingFare,
+    surchargesFare = surchargesFare,
+    surchargesDetail = surchargesDetail,
+    actualPaidAmount = actualPaidAmount
 )
 
 internal fun TripRecord.toEntity(): TripHistory = TripHistory(
@@ -106,7 +111,12 @@ internal fun TripRecord.toEntity(): TripHistory = TripHistory(
     startLongitude = startLongitude,
     endLatitude = endLatitude,
     endLongitude = endLongitude,
-    routePolyline = routePolyline
+    baseFare = baseFare,
+    distanceFare = distanceFare,
+    waitingFare = waitingFare,
+    surchargesFare = surchargesFare,
+    surchargesDetail = surchargesDetail,
+    actualPaidAmount = actualPaidAmount
 )
 
 internal fun ActiveTripSnapshot.toDomain(): ActiveTripState = ActiveTripState(

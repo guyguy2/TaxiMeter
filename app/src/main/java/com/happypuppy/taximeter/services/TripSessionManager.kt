@@ -20,6 +20,7 @@ import com.happypuppy.taximeter.utils.FareCalculator
 import com.happypuppy.taximeter.utils.FareState
 import com.happypuppy.taximeter.utils.LocationFilter
 import com.happypuppy.taximeter.utils.NearestCitySelector
+import com.happypuppy.taximeter.utils.TripSummaryFormatter
 import com.happypuppy.taximeter.utils.UnitConversions
 import com.happypuppy.taximeter.utils.hasAcceptableAccuracy
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -494,6 +495,7 @@ class TripSessionManager @Inject constructor(
         recoveredSnapshot = null
 
         val state = _uiState.value
+        val savedFareState = fareState
         _uiState.update {
             it.copy(
                 isRunning = false,
@@ -504,6 +506,8 @@ class TripSessionManager @Inject constructor(
 
         scope.launch(exceptionHandler) {
             state.activePricing?.let { pricing ->
+                val breakdown = state.fareBreakdown ?: fareCalculator.breakdown(savedFareState, pricing)
+                val subtotal = breakdown.baseFare + breakdown.distanceFare + breakdown.timeFare
                 tripRepository.saveTrip(
                     TripRecord(
                         cityId = pricing.id,
@@ -516,7 +520,15 @@ class TripSessionManager @Inject constructor(
                         startLongitude = snapshot.startLongitude ?: 0.0,
                         endLatitude = snapshot.lastLatitude,
                         endLongitude = snapshot.lastLongitude,
-                        routePolyline = null
+                        baseFare = breakdown.baseFare,
+                        distanceFare = breakdown.distanceFare,
+                        waitingFare = breakdown.timeFare,
+                        surchargesFare = breakdown.surcharges,
+                        surchargesDetail = TripSummaryFormatter.buildSurchargesDetail(
+                            surcharges = savedFareState.surcharges,
+                            subtotal = subtotal,
+                            currencySymbol = pricing.currency
+                        )
                     )
                 ).onFailure { e -> recordError("Unable to save recovered trip.", e) }
             }
@@ -675,9 +687,12 @@ class TripSessionManager @Inject constructor(
         val distanceMeters = totalDistance
         val startLat = tripStartFix?.latitude ?: 0.0
         val startLon = tripStartFix?.longitude ?: 0.0
+        val savedFareState = fareState
 
         scope.launch(exceptionHandler) {
             state.activePricing?.let { pricing ->
+                val breakdown = state.fareBreakdown ?: fareCalculator.breakdown(savedFareState, pricing)
+                val subtotal = breakdown.baseFare + breakdown.distanceFare + breakdown.timeFare
                 tripRepository.saveTrip(
                     TripRecord(
                         cityId = pricing.id,
@@ -691,7 +706,15 @@ class TripSessionManager @Inject constructor(
                         startLongitude = startLon,
                         endLatitude = endLat,
                         endLongitude = endLon,
-                        routePolyline = null
+                        baseFare = breakdown.baseFare,
+                        distanceFare = breakdown.distanceFare,
+                        waitingFare = breakdown.timeFare,
+                        surchargesFare = breakdown.surcharges,
+                        surchargesDetail = TripSummaryFormatter.buildSurchargesDetail(
+                            surcharges = savedFareState.surcharges,
+                            subtotal = subtotal,
+                            currencySymbol = pricing.currency
+                        )
                     )
                 ).onFailure { e -> recordError("Unable to save trip history.", e) }
             }

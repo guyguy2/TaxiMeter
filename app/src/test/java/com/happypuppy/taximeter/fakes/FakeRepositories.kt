@@ -138,7 +138,12 @@ class FakeTripRepository : TripRepository {
             nextSaveTripFailure = null
             return Result.failure(failure)
         }
-        val id = nextId++
+        val id = if (trip.id > 0) {
+            if (trip.id >= nextId) nextId = trip.id + 1
+            trip.id
+        } else {
+            nextId++
+        }
         trips.update { it + trip.copy(id = id) }
         return Result.success(id.toLong())
     }

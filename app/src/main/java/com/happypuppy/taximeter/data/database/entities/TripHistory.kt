@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.data.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,5 +22,15 @@ data class TripHistory(
     val startLongitude: Double,
     val endLatitude: Double?,
     val endLongitude: Double?,
-    val routePolyline: String?         // Encoded polyline of route
+    @ColumnInfo(defaultValue = "0.0")
+    val baseFare: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val distanceFare: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val waitingFare: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val surchargesFare: Double = 0.0,
+    @ColumnInfo(defaultValue = "''")
+    val surchargesDetail: String = "",
+    val actualPaidAmount: Double? = null
 )

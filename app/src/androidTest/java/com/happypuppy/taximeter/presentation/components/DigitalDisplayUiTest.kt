@@ -2,6 +2,7 @@ package com.happypuppy.taximeter.presentation.components
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Rule
 import org.junit.Test
@@ -37,10 +38,13 @@ class DigitalDisplayUiTest {
             DigitalDisplay(value = 0.0)
         }
 
-        // Background pattern of "all 8s" should be present.
+        // Background ghost pattern of "all 8s" is rendered but hidden from TalkBack semantics.
+        composeTestRule
+            .onNodeWithTag("digital_display_ghost")
+            .assertIsDisplayed()
         composeTestRule
             .onNodeWithText("8888.88")
-            .assertIsDisplayed()
+            .assertDoesNotExist()
     }
 
     @Test
@@ -58,10 +62,13 @@ class DigitalDisplayUiTest {
             .onNodeWithText("!980")
             .assertIsDisplayed()
 
-        // Background pattern with no decimals
+        // Background ghost pattern with no decimals is rendered but hidden from TalkBack.
+        composeTestRule
+            .onNodeWithTag("digital_display_ghost")
+            .assertIsDisplayed()
         composeTestRule
             .onNodeWithText("8888")
-            .assertIsDisplayed()
+            .assertDoesNotExist()
     }
 
     @Test

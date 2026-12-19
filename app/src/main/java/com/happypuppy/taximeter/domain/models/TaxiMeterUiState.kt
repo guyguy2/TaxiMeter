@@ -1,5 +1,8 @@
 package com.happypuppy.taximeter.domain.models
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class TaxiMeterUiState(
     val activePricing: CityRate? = null,
     val surcharges: List<SurchargeRule> = emptyList(),

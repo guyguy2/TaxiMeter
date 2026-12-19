@@ -13,5 +13,10 @@ data class TripRecord(
     val startLongitude: Double,
     val endLatitude: Double?,
     val endLongitude: Double?,
-    val routePolyline: String? = null
+    val baseFare: Double = 0.0,
+    val distanceFare: Double = 0.0,
+    val waitingFare: Double = 0.0,
+    val surchargesFare: Double = 0.0,
+    val surchargesDetail: String = "",
+    val actualPaidAmount: Double? = null
 )

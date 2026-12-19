@@ -143,7 +143,6 @@ class TaxiMeterDaoTest {
         startLatitude = 40.7128,
         startLongitude = -74.0060,
         endLatitude = 40.7228,
-        endLongitude = -74.0060,
-        routePolyline = null
+        endLongitude = -74.0060
     )
 }

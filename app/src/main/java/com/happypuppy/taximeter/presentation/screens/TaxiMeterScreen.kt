@@ -1,9 +1,5 @@
 package com.happypuppy.taximeter.presentation.screens
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,36 +16,36 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.R
-import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
-import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.presentation.components.CityPickerSheet
 import com.happypuppy.taximeter.presentation.components.CityStatusChip
 import com.happypuppy.taximeter.presentation.components.DebugPanel
 import com.happypuppy.taximeter.presentation.components.DigitalDisplay
 import com.happypuppy.taximeter.presentation.components.DigitalSegmentText
 import com.happypuppy.taximeter.presentation.components.MeterRow
+import com.happypuppy.taximeter.presentation.models.CityUiModel
+import com.happypuppy.taximeter.presentation.models.toUiModel
+import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.ui.theme.*
+import com.happypuppy.taximeter.utils.TripSummaryFormatter
 import com.happypuppy.taximeter.utils.UnitConversions
 
 /**
@@ -64,6 +60,8 @@ data class TaxiMeterActions(
     val onDismissInitialCityPicker: () -> Unit = {},
     val onAcknowledgeDisclaimer: () -> Unit = {},
     val onOpenRatesEditor: (Int) -> Unit = {},
+    val onOpenHistory: () -> Unit = {},
+    val onOpenAbout: () -> Unit = {},
     val onStartTrip: () -> Unit = {},
     val onStopTrip: () -> Unit = {},
     val onResetTrip: () -> Unit = {},
@@ -90,6 +88,8 @@ fun TaxiMeterScreen(
     onRequestLocationPermission: () -> Unit = {},
     onRequestNotificationPermission: () -> Unit = {},
     onOpenRatesEditor: (cityId: Int, isTripActive: Boolean) -> Unit = { _, _ -> },
+    onOpenHistory: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     viewModel: TaxiMeterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -103,6 +103,8 @@ fun TaxiMeterScreen(
             onDismissInitialCityPicker = viewModel::dismissInitialCityPicker,
             onAcknowledgeDisclaimer = viewModel::acknowledgeDisclaimer,
             onOpenRatesEditor = { cityId -> onOpenRatesEditor(cityId, isTripLocked) },
+            onOpenHistory = onOpenHistory,
+            onOpenAbout = onOpenAbout,
             onStartTrip = {
                 onRequestNotificationPermission()
                 viewModel.startTrip()
@@ -139,8 +141,8 @@ fun TaxiMeterContent(
     actions: TaxiMeterActions,
     modifier: Modifier = Modifier
 ) {
-    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
     var showCityPicker by rememberSaveable { mutableStateOf(false) }
+    val activeCityUi = remember(state.activePricing) { state.activePricing?.toUiModel() }
     val isTripLocked = state.tripStatus == TripStatus.IN_PROGRESS ||
         state.tripStatus == TripStatus.RECOVERED
     val view = LocalView.current
@@ -175,26 +177,36 @@ fun TaxiMeterContent(
             LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
         }
 
-        // City Selector + Edit Rates + Keep-screen-on toggle + About button header
+        // City Selector + Edit Rates + History + Keep-screen-on toggle + About button header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CitySelectorButton(
-                activeCity = state.activePricing,
+                activeCity = activeCityUi,
                 onClick = { showCityPicker = true },
                 modifier = Modifier.weight(1f)
             )
             IconButton(
-                onClick = { state.activePricing?.id?.let(actions.onOpenRatesEditor) },
-                enabled = state.activePricing != null,
+                onClick = { activeCityUi?.id?.let(actions.onOpenRatesEditor) },
+                enabled = activeCityUi != null,
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_tune),
                     contentDescription = stringResource(R.string.edit_rates_content_description),
-                    tint = if (state.activePricing != null) MeterLabelWhite else MeterLabelGray
+                    tint = if (activeCityUi != null) MeterLabelWhite else MeterLabelGray
+                )
+            }
+            IconButton(
+                onClick = actions.onOpenHistory,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_history),
+                    contentDescription = stringResource(R.string.history_content_description),
+                    tint = MeterLabelWhite
                 )
             }
             IconToggleButton(
@@ -222,7 +234,7 @@ fun TaxiMeterContent(
                 )
             }
             IconButton(
-                onClick = { showAboutDialog = true },
+                onClick = actions.onOpenAbout,
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
@@ -310,7 +322,7 @@ fun TaxiMeterContent(
                 ) {
                     // FARE row (amber LED)
                     MeterRow(
-                        label = "FARE ${state.currency}",
+                        label = stringResource(R.string.meter_fare_label_format, state.currency),
                         value = state.displayFare,
                         digitFontSize = 36.sp,
                         labelFontSize = 16.sp,
@@ -322,7 +334,7 @@ fun TaxiMeterContent(
 
                     // EXTRAS row (amber LED)
                     MeterRow(
-                        label = "EXTRAS ${state.currency}",
+                        label = stringResource(R.string.meter_extras_label_format, state.currency),
                         value = state.displayExtras,
                         digitFontSize = 36.sp,
                         labelFontSize = 16.sp,
@@ -343,7 +355,7 @@ fun TaxiMeterContent(
 
                     // TOTAL row (larger red LED)
                     MeterRow(
-                        label = "TOTAL ${state.currency}",
+                        label = stringResource(R.string.meter_total_label_format, state.currency),
                         value = state.displayTotal,
                         digitFontSize = 46.sp,
                         labelFontSize = 19.sp,
@@ -414,14 +426,6 @@ fun TaxiMeterContent(
     if (state.showDisclaimerDialog) {
         EstimatorDisclaimerDialog(onAccept = actions.onAcknowledgeDisclaimer)
     }
-
-    if (showAboutDialog) {
-        TaxiMeterAboutDialog(
-            ratesDataVersion = state.ratesDataVersion,
-            ratesVerifiedOn = state.ratesVerifiedOn,
-            onDismiss = { showAboutDialog = false }
-        )
-    }
 }
 
 @Composable
@@ -460,135 +464,6 @@ fun EstimatorDisclaimerDialog(
             }
         }
     )
-}
-
-@Composable
-private fun TaxiMeterAboutDialog(
-    ratesDataVersion: Int?,
-    ratesVerifiedOn: String?,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MeterPanelBackground,
-        titleContentColor = MeterLabelWhite,
-        textContentColor = MeterLabelWhite,
-        icon = {
-            Image(
-                painter = painterResource(R.drawable.happy_puppy_logo_badge),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(72.dp)
-            )
-        },
-        title = {
-            Text(
-                text = stringResource(R.string.about_title),
-                textAlign = TextAlign.Center
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.about_version_format,
-                        BuildConfig.VERSION_NAME,
-                        BuildConfig.VERSION_CODE
-                    ),
-                    color = MeterLabelGray,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = stringResource(R.string.about_tagline),
-                    color = MeterLabelWhite,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = stringResource(R.string.about_disclaimer),
-                    color = MeterLabelGray,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center
-                )
-                if (ratesDataVersion != null && !ratesVerifiedOn.isNullOrBlank()) {
-                    Text(
-                        text = stringResource(
-                            R.string.about_rates_dataset_format,
-                            ratesDataVersion,
-                            ratesVerifiedOn
-                        ),
-                        color = MeterDigitAmber,
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center
-                    )
-                }
-                Button(
-                    onClick = { openPlayStore(context) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MeterButtonTeal)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_star),
-                        contentDescription = null,
-                        tint = Color.Black
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.about_rate_app),
-                        color = Color.Black,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.about_studio_brand),
-                    color = MeterLabelGray,
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.about_close),
-                    color = MeterButtonTeal
-                )
-            }
-        }
-    )
-}
-
-private fun openPlayStore(context: Context) {
-    val marketIntent = Intent(
-        Intent.ACTION_VIEW,
-        "market://details?id=${context.packageName}".toUri()
-    ).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    try {
-        context.startActivity(marketIntent)
-    } catch (_: ActivityNotFoundException) {
-        val webIntent = Intent(
-            Intent.ACTION_VIEW,
-            "https://play.google.com/store/apps/details?id=${context.packageName}".toUri()
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(webIntent)
-        } catch (_: ActivityNotFoundException) {
-            // No Play Store or browser installed; ignore safely.
-        }
-    }
 }
 
 @Composable
@@ -737,7 +612,7 @@ private fun LocationUnavailableBannerPreview() {
 
 @Composable
 private fun CitySelectorButton(
-    activeCity: CityRate?,
+    activeCity: CityUiModel?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -774,10 +649,16 @@ private fun StatusIndicatorRow(
     rateNumber: Int
 ) {
     val lampColor = if (isHired) MeterHiredGreen else MeterForHireRed
+    val statusText = stringResource(
+        if (isHired) R.string.meter_status_hired else R.string.meter_status_for_hire
+    )
+    val rateText = stringResource(R.string.meter_rate_format, rateNumber)
+    val statusCd = stringResource(R.string.meter_status_cd, statusText, rateNumber)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = statusCd }
             .padding(horizontal = 12.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -805,7 +686,7 @@ private fun StatusIndicatorRow(
                     }
             )
             Text(
-                text = if (isHired) "HIRED" else "FOR HIRE",
+                text = statusText,
                 color = lampColor,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -836,7 +717,7 @@ private fun StatusIndicatorRow(
                     }
             )
             Text(
-                text = "Rate $rateNumber",
+                text = rateText,
                 color = MeterDigitAmber,
                 style = MaterialTheme.typography.labelLarge.tabular(),
                 fontWeight = FontWeight.Bold,
@@ -860,8 +741,15 @@ private fun TripInfoRow(
         DistanceUnit.MILE -> "MI"
         DistanceUnit.KM -> "KM"
     }
-    val formattedDuration = formatDuration(duration)
+    val formattedDuration = remember(duration) {
+        TripSummaryFormatter.formatDurationSeconds(duration / 1000L)
+    }
     val durationBackground = if (formattedDuration.length > 5) "8:88:88" else "88:88"
+    val formattedDistanceText = remember(distanceValue) {
+        String.format(java.util.Locale.getDefault(), "%.2f", distanceValue)
+    }
+    val distanceCd = stringResource(R.string.meter_distance_cd, formattedDistanceText, unitSuffix)
+    val durationCd = stringResource(R.string.meter_duration_cd, formattedDuration)
 
     Row(
         modifier = Modifier
@@ -872,11 +760,12 @@ private fun TripInfoRow(
     ) {
         // Distance in green seven-segment LED window
         Column(
+            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = distanceCd },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "DISTANCE ($unitSuffix)",
+                text = stringResource(R.string.meter_distance_label_format, unitSuffix),
                 color = MeterPlaqueText,
                 style = MaterialTheme.typography.labelSmall,
                 letterSpacing = 1.2.sp,
@@ -894,11 +783,12 @@ private fun TripInfoRow(
 
         // Duration in green seven-segment LED window
         Column(
+            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = durationCd },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "DURATION",
+                text = stringResource(R.string.meter_duration_label),
                 color = MeterPlaqueText,
                 style = MaterialTheme.typography.labelSmall,
                 letterSpacing = 1.2.sp,
@@ -923,11 +813,11 @@ private fun MeterControlButton(
     onReset: () -> Unit,
     onResume: () -> Unit
 ) {
-    val (buttonText, buttonColor, onClick) = when (tripStatus) {
-        TripStatus.IDLE -> Triple("PRESS TO START", MeterButtonTeal, onStart)
-        TripStatus.IN_PROGRESS -> Triple("PRESS TO STOP", Color(0xFFFF5233), onStop)
-        TripStatus.COMPLETED -> Triple("PRESS TO RESET", MeterButtonTeal, onReset)
-        TripStatus.RECOVERED -> Triple("PRESS TO RESUME", MeterButtonTeal, onResume)
+    val (buttonTextRes, buttonColor, onClick) = when (tripStatus) {
+        TripStatus.IDLE -> Triple(R.string.meter_control_start, MeterButtonTeal, onStart)
+        TripStatus.IN_PROGRESS -> Triple(R.string.meter_control_stop, Color(0xFFFF5233), onStop)
+        TripStatus.COMPLETED -> Triple(R.string.meter_control_reset, MeterButtonTeal, onReset)
+        TripStatus.RECOVERED -> Triple(R.string.meter_control_resume, MeterButtonTeal, onResume)
     }
 
     Box(
@@ -941,14 +831,14 @@ private fun MeterControlButton(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
+                .heightIn(min = 60.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = buttonColor
             ),
             shape = RoundedCornerShape(7.dp)
         ) {
             Text(
-                text = buttonText,
+                text = stringResource(buttonTextRes),
                 fontSize = 19.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.6.sp,
@@ -956,17 +846,5 @@ private fun MeterControlButton(
                 textAlign = TextAlign.Center
             )
         }
-    }
-}
-
-private fun formatDuration(milliseconds: Long): String {
-    val totalSeconds = milliseconds / 1000
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val remainingSeconds = totalSeconds % 60
-    return if (hours > 0) {
-        String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, remainingSeconds)
-    } else {
-        String.format(java.util.Locale.US, "%02d:%02d", minutes, remainingSeconds)
     }
 }

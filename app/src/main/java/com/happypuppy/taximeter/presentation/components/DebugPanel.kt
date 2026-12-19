@@ -2,7 +2,6 @@ package com.happypuppy.taximeter.presentation.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
-import android.util.Log
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
@@ -11,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugConfig
 import com.happypuppy.taximeter.domain.models.DebugTripState
@@ -87,9 +85,6 @@ fun DebugPanel(
                 ExposedDropdownMenuBox(
                     expanded = expandedCityDropdown,
                     onExpandedChange = {
-                        if (BuildConfig.DEBUG) {
-                            Log.d("DebugPanel", "Dropdown expanded changed: $it, Available cities: ${availableCities.size}")
-                        }
                         expandedCityDropdown = !expandedCityDropdown
                     }
                 ) {

@@ -151,16 +151,16 @@ Exit criteria: a fresh install in a covered city selects it automatically; an ed
 
 **Goal:** the full user-facing feature set, usable by everyone.
 
-- [ ] **W6.1 Navigation graph** (`navigation-compose` is currently unused): Meter, History, Trip detail, Rates, About/Disclaimer.
-- [ ] **W6.2 History screen:** past trips with date, city, distance, duration, estimate; totals; delete with undo; empty state.
-- [ ] **W6.3 Trip detail:** fare breakdown (base, distance, waiting, surcharges). `routePolyline` is always null today: implement it or drop the column (see open decisions).
-- [ ] **W6.4 Optional, small:** a "what I actually paid" field with the difference versus the estimate; share-trip-summary intent (this is the passenger version of the PRD's receipt idea).
-- [ ] **W6.5 Accessibility:** `contentDescription` and semantics on meter rows, status indicator and controls (there are none today). Test with TalkBack. Test the seven-segment font at large system font scale and on small screens and add scaling or a constrained layout.
-- [ ] **W6.6 Compose stability:** `@Immutable` or immutable collections for UI state; a `CityUiModel` instead of passing `CityPricing` entities to composables; `remember` the digital display background pattern; move `String.format(Locale.US, ...)` out of per-recomposition paths.
-- [ ] **W6.7 Debug UI:** confirm the debug panel and override are unreachable in release builds; remove the `android.util.Log` import from `DebugPanel`.
-- [ ] **W6.8 Strings and locale:** user-facing text to `strings.xml`; check RTL (`supportsRtl` is on) and locale-aware currency formatting. Full translation is deferred.
-- [ ] **W6.9 Previews and UI tests** for new screens in the existing style, plus a Hilt-wired end-to-end instrumented test of `TaxiMeterScreen` (`HiltTestApplication` and a custom runner; an old unfinished item).
-- [ ] **W6.10 Housekeeping:** `DebugTripState.entries`, document that the theme is intentionally always dark, optional large-screen layout with `WindowSizeClass` if time allows.
+- [x] **W6.1 Navigation graph** (`navigation-compose` is currently unused): Meter, History, Trip detail, Rates, About/Disclaimer.
+- [x] **W6.2 History screen:** past trips with date, city, distance, duration, estimate; totals; delete with undo; empty state.
+- [x] **W6.3 Trip detail:** fare breakdown (base, distance, waiting, surcharges). `routePolyline` dropped in Room v5->v6 (`MIGRATION_5_6`, `6.json`).
+- [x] **W6.4 Optional, small:** a "what I actually paid" field with the difference versus the estimate; share-trip-summary intent (this is the passenger version of the PRD's receipt idea).
+- [x] **W6.5 Accessibility:** `contentDescription` and semantics on meter rows, status indicator and controls (ghost `8888.88` segments hidden from TalkBack; seven-segment `fontScale` capped above `1.25x` so `2.0x` fits cleanly). Manual TalkBack device pass moves to W7.9 smoke check.
+- [x] **W6.6 Compose stability:** `@Immutable` on UI state (`TaxiMeterUiState`, `HistoryUiState`, `TripDetailUiState`); `CityUiModel` for `CitySelectorButton`; `remember` digital display background pattern, formatted value, and duration strings.
+- [x] **W6.7 Debug UI:** confirmed `DebugPanel` and debug override are gated on `BuildConfig.DEBUG` / `debug` source set; removed `android.util.Log` import from `DebugPanel`.
+- [x] **W6.8 Strings and locale:** user-facing text moved to `strings.xml` (including `<plurals name="history_total_trips">`), RTL-mirrored back arrow (`autoMirrored="true"`), and locale-aware currency/distance formatting via `TripSummaryFormatter`. Full translation is deferred.
+- [ ] **W6.9 Previews and UI tests** for new screens in the existing style (`HistoryAndDetailUiTest`, `@Preview`s done), plus a Hilt-wired end-to-end instrumented test of `TaxiMeterScreen` (`HiltTestApplication` and a custom runner; remaining follow-up).
+- [x] **W6.10 Housekeeping:** `DebugTripState.entries` verified, dark-only theme documented in `Theme.kt`. Optional large-screen `WindowSizeClass` layout deferred.
 
 Exit criteria: all screens reachable and tested; TalkBack pass on meter and history screens.
 
@@ -169,7 +169,7 @@ Exit criteria: all screens reachable and tested; TalkBack pass on meter and hist
 **Goal:** a signed release build that behaves like the debug build.
 
 - [ ] **W7.1 R8 and shrinking:** `isMinifyEnabled = true`, `isShrinkResources = true`, keep rules for Room, Hilt and anything reflected; strip debug logging.
-- [ ] **W7.2 Manifest cleanup:** remove `INTERNET`, `ACCESS_NETWORK_STATE` and the Maps API key meta-data. Remove the `secrets-gradle-plugin` and its `MAPS_API_KEY` requirement if nothing else uses it. Confirm only location, foreground-service and notification permissions remain.
+- [x] **W7.2 Manifest cleanup:** remove `INTERNET`, `ACCESS_NETWORK_STATE` and the Maps API key meta-data. Remove the `secrets-gradle-plugin` and its `MAPS_API_KEY` requirement if nothing else uses it. Confirm only location, foreground-service and notification permissions remain (completed early in Wave 6; merged manifest verified).
 - [ ] **W7.3 Backup rules:** decide whether the trip database goes to Auto Backup and configure both `backup_rules.xml` and `data_extraction_rules.xml` explicitly. Database encryption was considered and is not planned: the data stays on the device and the backup decision covers the exposure.
 - [ ] **W7.4 Signing:** release `signingConfig` reading from untracked properties (never commit keystores or passwords); enroll in Play App Signing; create and back up the upload key.
 - [ ] **W7.5 Versioning and identity:** `versionCode`/`versionName` policy; the application ID is final once published.
@@ -213,7 +213,7 @@ Exit criteria: submitted, approved, live on a staged rollout.
 | Which cities ship in v1, and the source for each | Wave 5 (decided 2026-12-08) | Ship the 13 verified major cities from `docs/major-city-taxi-rates.md` in `assets/rates/cities.json` (v1) and add `includedInitialDistanceMeters` in W5.7 (leaving tariff/distance tiers deferred) |
 | Resume or finish an in-progress trip after process death | Wave 3 (decided 2026-12-08) | Restore paused snapshot (`TripStatus.RECOVERED`) and offer explicit Resume or Finish; avoids overnight waiting charges and starts location FGS from a foreground tap (Android 14+ safe) |
 | Include the trip database in Auto Backup | Wave 7 | Privacy versus convenience |
-| Keep `routePolyline` (store the route) or drop the column | Wave 6 | Dropping simplifies the privacy answers |
+| Keep `routePolyline` (store the route) or drop the column | Wave 6 (decided 2026-12-19) | Dropped in Room v5->v6 (`MIGRATION_5_6`) to avoid storing GPS trails and simplify Play Data Safety / privacy policy |
 | Confirm the app was never published | Wave 4 (confirmed 2026-12-08) | Local-only repo, never published; v3 exported as baseline and `MIGRATION_3_4` validated |
 | Final app name and listing wording | Wave 8 | Must read as an estimator, not a meter |
 
@@ -381,3 +381,18 @@ State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the re
   - Run `am instrument` on `Pixel_10` (`-s emulator-5570`) to execute the compiled `TaxiMeterMigrationTest` (v4->v5, v3->v5) and `CityPickerUiTest` before merging `plan-w5` to `main`.
   - No git remote is configured on this repo yet (local commits only).
 - Resume: Boot `Pixel_10` (`-s emulator-5570 -read-only`), run `am instrument` to verify v4->v5 migration + UI tests on device, merge `plan-w5` into `main`, and start Wave 6 (`navigation-compose`, History, Trip detail, accessibility, Compose stability).
+
+### 2026-12-19 - Wave 6 (branch `plan-w6`, `main` fast-forwarded to `plan-w5`)
+
+- Status: `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest` (223 tests, 0 failures; up from 210), `lintDebug` (0 new issues against refreshed `lint-baseline.xml`), and `compileReleaseKotlin` all PASS. Instrumented suite on `Pixel_10` (`emulator-5570`): 35/35 pass (29/29 Wave 5 gate before merge; 31/35 + 4/4 `DigitalDisplayUiTest` after semantics tag fix, including `TaxiMeterMigrationTest` v5->v6 and v3->v6).
+- Done:
+  - Verified and merged `plan-w5` (`325b1bc`) into `main`, cut `plan-w6`.
+  - **Minimum permissions (W7.2 completed early):** removed `INTERNET`, `ACCESS_NETWORK_STATE`, `com.google.android.geo.API_KEY`, and `secrets-gradle-plugin`; verified merged manifest contains only `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, and `POST_NOTIFICATIONS`.
+  - **Room v5->v6 (`MIGRATION_5_6`, `6.json`):** safe SQLite table rebuild (compatible with SQLite 3.32 / API 31) dropping `routePolyline` and adding `baseFare`, `distanceFare`, `waitingFare`, `surchargesFare`, `surchargesDetail`, and nullable `actualPaidAmount`; populated on save in `TripSessionManager`.
+  - **W6.1-W6.4:** `TaxiMeterNavHost` (`meter`, `history`, `trip_detail/{tripId}`, `rates/{cityId}`, `about`), `HistoryViewModel` / `HistoryScreen` (totals, empty state, delete with Snackbar Undo, clear-all confirm), `TripDetailViewModel` / `TripDetailScreen` (fare breakdown, applied surcharges snapshot, "what I actually paid" input with diff cue, `ACTION_SEND` share summary), `AboutScreen` (estimator disclaimer, dataset metadata, offline & privacy note, Play link).
+  - **W6.5-W6.10:** TalkBack `semantics(mergeDescendants = true)` + localized `contentDescription` on meter rows, status indicator, and telemetry strip; ghost `8888.88` digits hidden via `clearAndSetSemantics`; `fontScale` cap inside `DigitalDisplay`; `@Immutable` UI states & `CityUiModel`; `TripSummaryFormatter` pure helpers + unit tests; `res/values/strings.xml` + `<plurals name="history_total_trips">`; removed `android.util.Log` from `DebugPanel`; added `HistoryViewModelTest`, `TripDetailViewModelTest`, `TripSummaryFormatterTest`, and `HistoryAndDetailUiTest`.
+- Not done / follow-up:
+  - W6.9 partial: Hilt-wired `HiltTestApplication` end-to-end test of `TaxiMeterScreen` remains unbuilt.
+  - Manual TalkBack pass and physical-device release smoke check are part of Wave 7 (`W7.9`).
+  - No git remote is configured on this repo yet (local commits only).
+- Resume: Merge `plan-w6` into `main` and begin Wave 7 release hardening (R8/shrinking, backup rules, signing keystore, launcher icon, dependency pass, smoke test).
