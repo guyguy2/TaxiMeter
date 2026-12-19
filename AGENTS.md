@@ -18,16 +18,19 @@
 
 ## Architecture & Repo-Specific Invariants
 - **Packages (`app/src/main/java/com/happypuppy/taximeter/`):**
-  - `data/database/` - Room DB (`TaxiMeterDatabase`) with `CityPricing`, `Surcharge`, and `TripHistory` entities + DAOs (`TaxiMeterDatabase.getDatabaseCallback()` seeds initial cities and surcharges).
-  - `di/` - Hilt modules (`DatabaseModule`, `LocationModule`, `TimeModule`, plus variant-specific `LocationBindingsModule` in `src/debug/` and `src/release/`).
-  - `domain/models/` - `TaxiMeterUiState`, `FareBreakdown`, `GpsFix`, `DebugConfig`.
-  - `services/` - `LocationProvider`, `LocationService` (`FusedLocationProviderClient`; returns `false` cleanly if location permission is missing), and `DebugLocationController`.
-  - `utils/` - Cumulative `FareCalculator` (injects `java.time.Clock` via `TimeModule`), `LocationFilter`, `UnitConversions`.
-  - `presentation/` & `ui/theme/` - `TaxiMeterViewModel`, `TaxiMeterScreen` (stateful wrapper + stateless `TaxiMeterContent`), `DigitalDisplay` (`DSEG7` font), `MeterRow`, `DebugPanel`, Material 3 theme (`Inter` + `DSEG7`).
-- **Build & Test Config (`app/build.gradle.kts`):**
+  - `data/database/` - Room v6 (`TaxiMeterDatabase`, `exportSchema = true`, `app/schemas/`, explicit `MIGRATION_3_4`, `MIGRATION_4_5`, `MIGRATION_5_6`) with `CityPricing`, `Surcharge`, `TripHistory` (no `routePolyline`; stores breakdown + `actualPaidAmount`), and `ActiveTripSnapshot` entities + DAOs + `TaxiMeterTypeConverters`.
+  - `data/rates/` & `data/preferences/` - Versioned `assets/rates/cities.json` parser, `RatesDatasetSynchronizer` (preserves `isUserEdited` rows), and `AppPreferences`.
+  - `data/repository/` - `CityRepository`, `SurchargeRepository`, `TripRepository` with `safeRepoCall` `Result` wrappers and entity/domain mappers.
+  - `di/` - Hilt modules (`CoroutinesModule`, `DatabaseModule`, `LocationModule`, `RepositoryModule`, `ServiceModule`, `TimeModule`, plus variant-specific `LocationBindingsModule` in `src/debug/` and `src/release/`).
+  - `domain/models/` - `CityRate`, `SurchargeRule`, `TripRecord`, `ActiveTripState`, `TaxiMeterUiState`, `FareBreakdown`, `GpsFix`, `DebugConfig`.
+  - `services/` - `LocationProvider`, `LocationService`, `DebugLocationController`, `TripSessionManager` (`@Singleton`), `TripTrackingService` (`foregroundServiceType="location"`), `TripServiceController`, `TripNotificationFormatter`.
+  - `utils/` - Cumulative `FareCalculator` (injects `java.time.Clock`), `LocationFilter`, `NearestCitySelector`, `RateValidator`, `TripSummaryFormatter`, `UnitConversions`.
+  - `presentation/` & `ui/theme/` - `navigation/TaxiMeterNavHost`, `screens/TaxiMeterScreen`, `viewmodels/TaxiMeterViewModel`, `rates/RatesEditorScreen`, `history/HistoryScreen` & `TripDetailScreen`, `about/AboutScreen`, `models/CityUiModel`, `components/` (`CityPickerSheet`, `DigitalDisplay`, `MeterRow`, `DebugPanel`), dark-only Material 3 theme (`Inter` + `DSEG7`).
+- **Build, Permissions & Test Config (`app/build.gradle.kts`, `AndroidManifest.xml`):**
   - `testOptions` sets `animationsDisabled = true` and `unitTests.isReturnDefaultValues = true`.
-  - `secrets-gradle-plugin` injects `MAPS_API_KEY` from git-ignored `local.properties` into `AndroidManifest.xml`; Maps SDK dependencies are currently deferred until a map screen exists.
-  - Release build currently has `isMinifyEnabled = false` (check [PLAN.md](PLAN.md) before Play release hardening).
+  - Release build enables R8 (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`) with `debugSymbolLevel = "SYMBOL_TABLE"`.
+  - Minimum permissions only: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS` (no `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_BACKGROUND_LOCATION`, or Maps API key).
+  - Auto Backup (`backup_rules.xml`, `data_extraction_rules.xml`) excludes the Room `database` domain and includes only `sharedpref`.
 
 ## Testing
 - **JVM unit tests (`app/src/test/`, `app/src/testDebug/`):** `FareCalculatorTest`, `LocationFilterTest`, `UnitConversionsTest`, `TaxiMeterViewModelTest`, `LocationServiceTest`, `DigitalDisplayFormatTest`, `SpeedUnitLabelTest`, `SplashThemeGuardTest`, `TypographyGuardTest`, `DebugOverrideWithDecoratorTest`, `DebugLocationProviderTest`, backed by hand-written fakes in `app/src/test/.../fakes/` (`FakeDaos`, `FakeFusedLocationProviderClient`, `FakeLocationProvider`, `GpsFixes`, `SchedulerClock`).

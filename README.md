@@ -1,39 +1,37 @@
 # TaxiMeter
 
-A passenger-side Android fare estimator built with Kotlin, Jetpack Compose, and Material 3. Riders in any car can view a live seven-segment taxi meter display showing what the trip would cost under configurable local city rates and surcharges.
+A passenger-side Android fare estimator built with Kotlin, Jetpack Compose, and Material 3. Riders in any car can view a live seven-segment taxi meter display showing what a ride would cost under bundled, editable local city rates and surcharges.
 
-> **Status:** Active development (see [PLAN.md](PLAN.md) for wave progress and release readiness tasks).
+> **Status:** Wave 6 complete; Wave 7 release hardening in progress (see [PLAN.md](PLAN.md)). Not a certified taxi meter; all readouts are estimates only.
 
 ## Features
 
-- **Real-Time Fare Estimation:** Cumulative distance and waiting-time fare calculation via GPS (`FusedLocationProviderClient`) with speed-based rate switching.
-- **Seven-Segment Meter Display:** Classic `DSEG7` digital meter UI (`FARE`, `EXTRAS`, `TOTAL`, `HIRED`, and active rate indicators) alongside `Inter` typography.
-- **Multi-City Pricing & Surcharges:** Local Room database pre-populated with city rate profiles (`CityPricing`) and time-window or fixed surcharges (`Surcharge`).
-- **Trip History & Unit Support:** Persistent trip records (`TripHistory`) with metric/imperial unit conversion.
-- **Debug Location Simulator:** Debug-build location override and panel (`DebugLocationController`, `DebugPanel`) for testing routes and speeds without moving.
+- **Cumulative Fare Estimation:** Monotonic distance and waiting-time fare calculation via GPS (`FusedLocationProviderClient` + `LocationFilter`) with speed-based rate switching and a foreground `TripTrackingService` so trips survive backgrounding and process death.
+- **Seven-Segment Meter Display:** Classic `DSEG7` digital meter UI (`FARE`, `EXTRAS`, `TOTAL`, `HIRED`, distance, duration, and active rate indicators) alongside `Inter` typography and TalkBack-friendly semantics.
+- **Bundled & Editable City Rates:** Versioned `assets/rates/cities.json` (13 verified major cities) with nearest-city auto-selection, searchable city picker, and full `RatesEditorScreen` (reset-to-default, `EDITED` indicator, active-trip lock).
+- **Trip History & Detail:** `HistoryScreen` with totals and Undo delete, `TripDetailScreen` with fare breakdown, optional "What I Actually Paid" comparison, and `ACTION_SEND` share summary.
+- **Offline-First & Debug Simulation:** Zero `INTERNET` permission, zero ads, and debug-only location simulation (`DebugLocationProvider`, `DebugPanel`) stripped from release builds.
 
 ## Tech Stack
 
-- **Language & Build:** Kotlin, Gradle Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`), KSP, JDK 21 Gradle daemon (`gradle/gradle-daemon-jvm.properties`)
-- **UI:** Jetpack Compose, Material 3, AndroidX SplashScreen API
-- **Architecture & DI:** MVVM (`StateFlow`), Hilt
-- **Data & Location:** Room (SQLite), Google Play Services Location (`FusedLocationProviderClient`), Kotlin Coroutines
-- **Testing:** JUnit 4, Kotlinx Coroutines Test, Compose UI Tests, hand-written DAO & location fakes
+- **Language & Build:** Kotlin, Gradle Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`), KSP, R8 minification & resource shrinking for release, JDK 21 Gradle daemon (`gradle/gradle-daemon-jvm.properties`)
+- **UI & Navigation:** Jetpack Compose, Material 3, Navigation Compose (`meter`, `history`, `trip_detail/{tripId}`, `rates/{cityId}`, `about`), AndroidX SplashScreen API
+- **Architecture & DI:** Repository layer, process-scoped `TripSessionManager`, MVVM (`StateFlow`), Hilt
+- **Data & Location:** Room v6 (`exportSchema = true`, explicit migrations `3->4->5->6`), Google Play Services Location, Kotlin Coroutines
+- **Testing:** JUnit 4, Kotlinx Coroutines Test, Room Migration Tests, Compose UI Tests, hand-written DAO/repository/location fakes
 
 ## Building & Testing
 
 ```bash
-# Unit tests, lint, and debug APK
-./gradlew testDebugUnitTest lintDebug assembleDebug
+# Unit tests, lint, debug APK, and R8-minified release build
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
 
-# Instrumented Compose UI tests (always pass an explicit emulator serial)
+# Instrumented Compose UI & Room migration tests (always pass an explicit emulator serial)
 ANDROID_SERIAL=emulator-NNNN ./gradlew connectedDebugAndroidTest
 ```
 
-Note: `secrets-gradle-plugin` expects `MAPS_API_KEY` in `local.properties` for manifest placeholder injection (`AndroidManifest.xml`).
-
 ## Privacy & Permissions
 
-- **Local Storage:** City rates, surcharges, and trip history are stored locally on-device in Room with no accounts or ads.
-- **Location:** `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` are used to track trip distance and speed for fare estimation.
-- **Network Metadata:** `INTERNET` / `ACCESS_NETWORK_STATE` permissions and `MAPS_API_KEY` metadata are declared in `AndroidManifest.xml` for future Maps integration; current rate tables are bundled locally.
+- **Minimum Permissions Only:** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, and optional `POST_NOTIFICATIONS`. No `INTERNET`, `ACCESS_NETWORK_STATE`, or `ACCESS_BACKGROUND_LOCATION`.
+- **On-Device Storage:** City rates, surcharges, and trip history stay on-device in Room (no GPS route trails stored; `routePolyline` dropped in Room v6).
+- **Auto Backup:** `backup_rules.xml` and `data_extraction_rules.xml` exclude the Room database domain (`database`) and back up only lightweight `sharedpref` UI flags.

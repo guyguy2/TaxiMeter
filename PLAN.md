@@ -168,17 +168,17 @@ Exit criteria: all screens reachable and tested; TalkBack pass on meter and hist
 
 **Goal:** a signed release build that behaves like the debug build.
 
-- [ ] **W7.1 R8 and shrinking:** `isMinifyEnabled = true`, `isShrinkResources = true`, keep rules for Room, Hilt and anything reflected; strip debug logging.
+- [x] **W7.1 R8 and shrinking:** `isMinifyEnabled = true`, `isShrinkResources = true`, keep rules for Room, Hilt and anything reflected; strip debug logging.
 - [x] **W7.2 Manifest cleanup:** remove `INTERNET`, `ACCESS_NETWORK_STATE` and the Maps API key meta-data. Remove the `secrets-gradle-plugin` and its `MAPS_API_KEY` requirement if nothing else uses it. Confirm only location, foreground-service and notification permissions remain (completed early in Wave 6; merged manifest verified).
-- [ ] **W7.3 Backup rules:** decide whether the trip database goes to Auto Backup and configure both `backup_rules.xml` and `data_extraction_rules.xml` explicitly. Database encryption was considered and is not planned: the data stays on the device and the backup decision covers the exposure.
+- [x] **W7.3 Backup rules:** decide whether the trip database goes to Auto Backup and configure both `backup_rules.xml` and `data_extraction_rules.xml` explicitly (`database` excluded, `sharedpref` included). Database encryption was considered and is not planned: the data stays on the device and the backup decision covers the exposure.
 - [ ] **W7.4 Signing:** release `signingConfig` reading from untracked properties (never commit keystores or passwords); enroll in Play App Signing; create and back up the upload key.
 - [ ] **W7.5 Versioning and identity:** `versionCode`/`versionName` policy; the application ID is final once published.
-- [ ] **W7.6 Launcher icon:** replace the template icon if it is still the default; add a monochrome layer.
+- [x] **W7.6 Launcher icon:** replace the template icon with a branded TaxiMeter adaptive icon and monochrome layer (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`).
 - [ ] **W7.7 Dependencies:** a dedicated upgrade pass for the baselined nudges that are safe on the current stack (for example Room 2.8.5, AGP 8.13.2); verify KSP 2.3.3 against Kotlin 2.2.21; refresh the lint baseline last. Lifecycle 2.11, core-ktx 1.19 and androidx-hilt 1.4 need AGP 9.1+ and compileSdk 37 and are deferred until after release.
-- [ ] **W7.8 Docs:** update `CLAUDE.md` (stale Room, Hilt, Compose BOM, Navigation versions; point to this plan; JDK note).
+- [x] **W7.8 Docs:** update `AGENTS.md` / `README.md` (current architecture, Wave 6 screens, minimum permissions, R8, backup rules, JDK 21 pinning).
 - [ ] **W7.9 Device smoke test of the release build** (R8 problems only show up here): full trip, screen-off tracking, kill and restore, city switch, rates edit, history. Include the manual emulator verification of the digital display that was never done.
 - [ ] **W7.10 Release criteria** (from the PRD, adjusted): battery drain measured over a long trip with a stated target (the PRD said under 5% per hour); estimate compared against a few real taxi rides in a covered city, reporting the error honestly instead of promising a fixed accuracy; a trip starts in 3 taps or fewer.
-- [ ] **W7.11 Platform checks Play flags:** 16 KB page size support (no native code of our own; confirm for bundled libraries) and the target API requirement.
+- [x] **W7.11 Platform checks Play flags:** 16 KB page size support verified (`4/4` `libandroidx.graphics.path.so` entries `align 2**14` in `app-release-unsigned.apk`) and `targetSdk = 36`.
 
 Exit criteria: signed AAB builds from a clean checkout; smoke-test checklist recorded in the session log; lint clean with a minimal baseline.
 
@@ -212,7 +212,7 @@ Exit criteria: submitted, approved, live on a staged rollout.
 |----------|-----------|-------|
 | Which cities ship in v1, and the source for each | Wave 5 (decided 2026-12-08) | Ship the 13 verified major cities from `docs/major-city-taxi-rates.md` in `assets/rates/cities.json` (v1) and add `includedInitialDistanceMeters` in W5.7 (leaving tariff/distance tiers deferred) |
 | Resume or finish an in-progress trip after process death | Wave 3 (decided 2026-12-08) | Restore paused snapshot (`TripStatus.RECOVERED`) and offer explicit Resume or Finish; avoids overnight waiting charges and starts location FGS from a foreground tap (Android 14+ safe) |
-| Include the trip database in Auto Backup | Wave 7 | Privacy versus convenience |
+| Include the trip database in Auto Backup | Wave 7 (decided 2026-12-19) | Excluded `database` domain in both `backup_rules.xml` and `data_extraction_rules.xml`; `sharedpref` kept for lightweight UI flags |
 | Keep `routePolyline` (store the route) or drop the column | Wave 6 (decided 2026-12-19) | Dropped in Room v5->v6 (`MIGRATION_5_6`) to avoid storing GPS trails and simplify Play Data Safety / privacy policy |
 | Confirm the app was never published | Wave 4 (confirmed 2026-12-08) | Local-only repo, never published; v3 exported as baseline and `MIGRATION_3_4` validated |
 | Final app name and listing wording | Wave 8 | Must read as an estimator, not a meter |
@@ -396,3 +396,17 @@ State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the re
   - Manual TalkBack pass and physical-device release smoke check are part of Wave 7 (`W7.9`).
   - No git remote is configured on this repo yet (local commits only).
 - Resume: Merge `plan-w6` into `main` and begin Wave 7 release hardening (R8/shrinking, backup rules, signing keystore, launcher icon, dependency pass, smoke test).
+
+### 2026-12-19 - Wave 7 hardening (branch `plan-w7`, `main` fast-forwarded to `plan-w6`)
+
+- Status: `assembleDebug`, `testDebugUnitTest` (223/223 from Wave 6, re-run clean in `task-221`), `lintDebug` (0 new issues), `lintVitalRelease` (0 errors, 0 warnings), and R8 `assembleRelease` (3.7 MB `app-release-unsigned.apk`) all PASS.
+- Done:
+  - **W7.1:** Enabled `isMinifyEnabled = true`, `isShrinkResources = true`, and `ndk { debugSymbolLevel = "SYMBOL_TABLE" }` on `release`; wrote targeted `app/proguard-rules.pro` (line numbers, strip `Log.d`/`Log.v`, Room DB/entities/converters).
+  - **W7.3 (decided 2026-12-19):** Configured `backup_rules.xml` and `data_extraction_rules.xml` to allow-list only `sharedpref` (excluding Room `database` and coordinates from cloud backup and device transfer).
+  - **W7.6:** Replaced Android Studio template launcher icon with branded TaxiMeter adaptive icon + monochrome layer (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`).
+  - **W7.8:** Updated `README.md` and `AGENTS.md` to reflect Wave 6 screens, Room v6, minimum permissions, R8, backup rules, and JDK 21 pinning.
+  - **W7.11:** Confirmed `4/4` bundled `libandroidx.graphics.path.so` ELF entries are `align 2**14` (16 KB aligned) and `targetSdk = 36`.
+- Not done / follow-up:
+  - W7.7 dependency version nudges left deferred as a dedicated upgrade commit so R8 hardening stays isolated.
+  - W7.4 signing keystore, W7.5 final ID/version confirmation, and W7.10 real-ride check remain owner actions (`#197`).
+  - W7.9 R8 minified smoke test on `Pixel_10` (`#196`).
