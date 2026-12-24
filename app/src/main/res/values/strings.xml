@@ -6,10 +6,17 @@
     <string name="about_title">About Taxi Meter</string>
     <string name="about_version_format">Version %1$s (%2$d)</string>
     <string name="about_tagline">Passenger-side taxi fare estimator</string>
+    <string name="about_trust_badge">Offline &#183; Ad-free &#183; No data collected</string>
     <string name="about_disclaimer">Estimate only. Rates are bundled in the app and may be out of date or omit tolls, tips, and airport fees. Not a certified taxi meter.</string>
     <string name="about_rates_dataset_format">Bundled rates v%1$d (verified %2$s)</string>
+    <string name="about_privacy_policy">Privacy Policy</string>
     <string name="about_rate_app">Rate on Google Play</string>
+    <string name="about_store_unavailable">Google Play or a web browser is not available on this device.</string>
+    <string name="about_licenses_title">Open-source licenses</string>
+    <string name="about_licenses_body">Released under the MIT License (&#169; 2026 Happy Puppy Apps). Built with Jetpack Compose, Material 3, AndroidX Room, Navigation, Hilt, and Kotlin Coroutines (Apache License 2.0), plus Inter and DSEG7 fonts (SIL Open Font License 1.1).</string>
+    <string name="about_dialog_close">Close</string>
     <string name="about_studio_brand" translatable="false">Happy Puppy Apps</string>
+    <string name="about_copyright">&#169; 2026 Happy Puppy Apps</string>
     <string name="disclaimer_title">Fare Estimator Notice</string>
     <string name="disclaimer_body">Taxi Meter is a passenger-side fare estimator, not a certified taxi meter. Estimates are based on device GPS and bundled city rates that may be out of date or exclude tolls, tips, airport fees, or special tariff tiers. You can inspect official sources and adjust any city\'s rates at any time.</string>
     <string name="disclaimer_accept">I Understand</string>
@@ -78,7 +85,7 @@
     <string name="trip_detail_actual_paid_saved">Saved actual amount paid.</string>
     <string name="trip_detail_estimate_disclaimer">Estimate only. Rates may exclude tolls, tips, airport fees, or special tariffs. Not a certified taxi meter.</string>
     <string name="about_privacy_title">Offline &amp; Privacy</string>
-    <string name="about_privacy_body">All rates and trip history stay on your device. This app does not request internet permission, does not show ads, and does not save GPS route trails. Location permission is used only during your trip to measure distance.</string>
+    <string name="about_privacy_body">Taxi Meter is offline and ad-free. All rates and trip history stay on your device. This app does not request internet permission, does not show ads, and does not save GPS route trails. Location permission is used only during your trip to measure distance.</string>
     <string name="meter_fare_label_format">FARE %1$s</string>
     <string name="meter_extras_label_format">EXTRAS %1$s</string>
     <string name="meter_total_label_format">TOTAL %1$s</string>

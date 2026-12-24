@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TripRecord
 import com.happypuppy.taximeter.presentation.about.AboutScreen
@@ -142,8 +143,14 @@ class HistoryAndDetailUiTest {
             }
         }
 
+        composeRule.onNodeWithText("Offline \u00B7 Ad-free \u00B7 No data collected").assertIsDisplayed()
+        composeRule.onNodeWithText("Bundled rates v1 (verified 2026-12-08)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Privacy Policy").performScrollTo().performClick()
         composeRule.onNodeWithText("Offline & Privacy").assertIsDisplayed()
-        composeRule.onNodeWithText("Bundled rates v1 (verified 2026-12-08)").assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.onNodeWithText("Open-source licenses").performScrollTo().performClick()
+        composeRule.onNodeWithText("Close").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Happy Puppy Apps").performScrollTo().assertIsDisplayed()
     }
 
     private fun sampleRecord(id: Int) = TripRecord(
