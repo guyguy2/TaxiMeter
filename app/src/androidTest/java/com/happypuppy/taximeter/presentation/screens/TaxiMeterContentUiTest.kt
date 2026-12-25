@@ -1,14 +1,27 @@
 package com.happypuppy.taximeter.presentation.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
+import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -222,6 +235,67 @@ class TaxiMeterContentUiTest {
             .performClick()
 
         assertEquals(true, latestValue)
+    }
+
+    @Test
+    fun errorAndRecoveredBanners_exposePoliteLiveRegion() {
+        val state = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.RECOVERED,
+            errorMessage = "Unable to save trip checkpoint."
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterTheme {
+                TaxiMeterContent(state = state, actions = TaxiMeterActions())
+            }
+        }
+
+        val liveNodes = composeTestRule.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        )
+        assertTrue(
+            "Expected at least 2 polite live-region banners (error + recovered)",
+            liveNodes.fetchSemanticsNodes().size >= 2
+        )
+    }
+
+    @Test
+    fun compactLandscapeWithStackedBannersAndLargeFont_scrollsWithoutClipping() {
+        val state = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.RECOVERED,
+            currency = "$",
+            locationUnavailable = true,
+            errorMessage = "Unable to save trip checkpoint."
+        )
+
+        composeTestRule.setContent {
+            val current = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = current.density, fontScale = 2.0f)
+            ) {
+                TaxiMeterTheme {
+                    Box(modifier = Modifier.size(width = 640.dp, height = 380.dp)) {
+                        TaxiMeterContent(state = state, actions = TaxiMeterActions())
+                    }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Grant permission").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("TOTAL $", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        val buttonBounds = composeTestRule.onNodeWithText("PRESS TO RESUME")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        val totalBoundsAtSameScroll = composeTestRule
+            .onNodeWithText("TOTAL $", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue(
+            "Control button ($buttonBounds) must not overlap TOTAL row ($totalBoundsAtSameScroll)",
+            buttonBounds.top >= totalBoundsAtSameScroll.bottom
+        )
     }
 }
 

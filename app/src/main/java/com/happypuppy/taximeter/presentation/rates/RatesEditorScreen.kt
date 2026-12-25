@@ -52,7 +52,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +74,7 @@ import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.ui.theme.MeterBackground
 import com.happypuppy.taximeter.ui.theme.MeterBezelInner
 import com.happypuppy.taximeter.ui.theme.MeterButtonTeal
+import com.happypuppy.taximeter.ui.theme.MeterControlBorder
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
 import com.happypuppy.taximeter.ui.theme.MeterForHireRed
 import com.happypuppy.taximeter.ui.theme.MeterGlassBackground
@@ -83,6 +87,7 @@ import com.happypuppy.taximeter.ui.theme.MeterPlaqueText
 import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 import com.happypuppy.taximeter.ui.theme.tabular
 import com.happypuppy.taximeter.utils.RateField
+import com.happypuppy.taximeter.utils.RateValidationError
 import com.happypuppy.taximeter.utils.RateValidator
 import com.happypuppy.taximeter.utils.SurchargeDraft
 
@@ -187,7 +192,7 @@ fun RatesEditorContent(
             .background(MeterBackground)
     ) {
         RatesEditorTopBar(
-            cityName = city?.cityName ?: "Edit Rates",
+            cityName = city?.cityName ?: stringResource(R.string.rates_editor_default_title),
             isUserEdited = city?.isUserEdited == true,
             canSave = canSave,
             isSaving = state.isSaving,
@@ -207,14 +212,14 @@ fun RatesEditorContent(
         ) {
             if (isTripActive) {
                 StatusBanner(
-                    text = "Trip in progress - rates are read-only until the current trip ends.",
+                    text = stringResource(R.string.rates_trip_active_readonly_notice),
                     accentColor = MeterDigitAmber
                 )
             }
 
-            state.errorMessage?.let { message ->
+            state.errorMessageRes?.let { messageRes ->
                 StatusBanner(
-                    text = message,
+                    text = stringResource(messageRes),
                     accentColor = MeterForHireRed,
                     onDismiss = actions.onClearTransientFlags
                 )
@@ -222,14 +227,14 @@ fun RatesEditorContent(
 
             if (state.resetSuccessfully) {
                 StatusBanner(
-                    text = "Restored bundled default rates.",
+                    text = stringResource(R.string.rates_reset_success_message),
                     accentColor = MeterHiredGreen,
                     onDismiss = actions.onClearTransientFlags
                 )
             }
 
             if (city == null) {
-                if (state.errorMessage == null) {
+                if (state.errorMessageRes == null) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -237,7 +242,7 @@ fun RatesEditorContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Loading city rates...",
+                            text = stringResource(R.string.rates_loading_message),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MeterLabelGray
                         )
@@ -287,7 +292,7 @@ fun RatesEditorContent(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "Reset to Default",
+                            text = stringResource(R.string.rates_reset_to_default_action),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -317,14 +322,14 @@ fun RatesEditorContent(
             textContentColor = MeterPlaqueText,
             title = {
                 Text(
-                    text = "Reset to Default Rates?",
+                    text = stringResource(R.string.rates_reset_dialog_title),
                     style = MaterialTheme.typography.titleMedium
                 )
             },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "This will replace your custom tariff and surcharges for ${city.cityName} with the bundled defaults.",
+                        text = stringResource(R.string.rates_reset_dialog_body, city.cityName),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -342,7 +347,7 @@ fun RatesEditorContent(
                     )
                 ) {
                     Text(
-                        text = "Reset",
+                        text = stringResource(R.string.rates_reset_confirm_action),
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -354,7 +359,7 @@ fun RatesEditorContent(
                     colors = ButtonDefaults.textButtonColors(contentColor = MeterLabelWhite)
                 ) {
                     Text(
-                        text = "Cancel",
+                        text = stringResource(R.string.rates_cancel_action),
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -533,6 +538,7 @@ private fun StatusBanner(
             shape = RoundedCornerShape(8.dp)
         )
         .padding(horizontal = 12.dp, vertical = 10.dp)
+        .semantics { liveRegion = LiveRegionMode.Polite }
 
     if (isLargeFont) {
         Column(
@@ -597,38 +603,42 @@ private fun FareTariffCard(
     val draft = state.draft
     val errors = state.validation.fieldErrors
     val distanceLabel = when (draft.distanceUnit) {
-        DistanceUnit.MILE -> "Per Mile Rate (${city.currency})"
-        DistanceUnit.KM -> "Per Km Rate (${city.currency})"
+        DistanceUnit.MILE -> stringResource(R.string.rates_field_per_mile_label, city.currency)
+        DistanceUnit.KM -> stringResource(R.string.rates_field_per_km_label, city.currency)
     }
     val speedLabel = when (draft.distanceUnit) {
-        DistanceUnit.MILE -> "Wait Speed Threshold (mph)"
-        DistanceUnit.KM -> "Wait Speed Threshold (km/h)"
+        DistanceUnit.MILE -> stringResource(R.string.rates_field_speed_threshold_mph_label)
+        DistanceUnit.KM -> stringResource(R.string.rates_field_speed_threshold_kmh_label)
     }
 
     EditorSectionCard(
-        title = "FARE TARIFF",
-        trailingText = "${city.countryCode} / ${city.currency}"
+        title = stringResource(R.string.rates_section_fare_tariff),
+        trailingText = stringResource(
+            R.string.rates_country_currency_format,
+            city.countryCode,
+            city.currency
+        )
     ) {
         Text(
-            text = "Distance Unit",
+            text = stringResource(R.string.rates_distance_unit_label),
             style = MaterialTheme.typography.labelMedium,
             color = MeterPlaqueText
         )
 
         UnitTogglePair(
-            firstLabel = "MILE (mi / mph)",
+            firstLabel = stringResource(R.string.rates_unit_mile_label),
             firstSelected = draft.distanceUnit == DistanceUnit.MILE,
             onFirstClick = { actions.onDistanceUnitChange(DistanceUnit.MILE) },
-            secondLabel = "KM (km / km/h)",
+            secondLabel = stringResource(R.string.rates_unit_km_label),
             secondSelected = draft.distanceUnit == DistanceUnit.KM,
             onSecondClick = { actions.onDistanceUnitChange(DistanceUnit.KM) },
             enabled = isEditable
         )
 
         RateNumberField(
-            label = "Base Fare / Flag Drop (${city.currency})",
+            label = stringResource(R.string.rates_field_base_fare_label, city.currency),
             value = draft.baseFare,
-            error = errors[RateField.BASE_FARE],
+            error = errors[RateField.BASE_FARE]?.toLocalizedMessage(),
             enabled = isEditable,
             onValueChange = actions.onBaseFareChange
         )
@@ -636,15 +646,15 @@ private fun FareTariffCard(
         RateNumberField(
             label = distanceLabel,
             value = draft.perDistanceRate,
-            error = errors[RateField.PER_DISTANCE_RATE],
+            error = errors[RateField.PER_DISTANCE_RATE]?.toLocalizedMessage(),
             enabled = isEditable,
             onValueChange = actions.onPerDistanceRateChange
         )
 
         RateNumberField(
-            label = "Waiting Rate (${city.currency} / min)",
+            label = stringResource(R.string.rates_field_wait_rate_label, city.currency),
             value = draft.perMinuteWait,
-            error = errors[RateField.PER_MINUTE_WAIT],
+            error = errors[RateField.PER_MINUTE_WAIT]?.toLocalizedMessage(),
             enabled = isEditable,
             onValueChange = actions.onPerMinuteWaitChange
         )
@@ -652,23 +662,23 @@ private fun FareTariffCard(
         RateNumberField(
             label = speedLabel,
             value = draft.speedThreshold,
-            error = errors[RateField.SPEED_THRESHOLD],
+            error = errors[RateField.SPEED_THRESHOLD]?.toLocalizedMessage(),
             enabled = isEditable,
             onValueChange = actions.onSpeedThresholdChange
         )
 
         RateNumberField(
-            label = "Minimum Fare (${city.currency})",
+            label = stringResource(R.string.rates_field_minimum_fare_label, city.currency),
             value = draft.minimumFare,
-            error = errors[RateField.MINIMUM_FARE],
+            error = errors[RateField.MINIMUM_FARE]?.toLocalizedMessage(),
             enabled = isEditable,
             onValueChange = actions.onMinimumFareChange
         )
 
         RateNumberField(
-            label = "Included Initial Distance (meters)",
+            label = stringResource(R.string.rates_field_included_distance_label),
             value = draft.includedInitialDistanceMeters,
-            error = errors[RateField.INCLUDED_INITIAL_DISTANCE],
+            error = errors[RateField.INCLUDED_INITIAL_DISTANCE]?.toLocalizedMessage(),
             enabled = isEditable,
             onValueChange = actions.onIncludedInitialDistanceChange
         )
@@ -738,7 +748,7 @@ private fun UnitToggleButton(
 ) {
     val containerColor = if (selected) MeterButtonTeal else MeterGlassBackground
     val contentColor = if (selected) MeterBackground else MeterLabelWhite
-    val borderColor = if (selected) MeterButtonTeal else MeterGlassBorderLight
+    val borderColor = if (selected) MeterButtonTeal else MeterControlBorder
 
     OutlinedButton(
         onClick = onClick,
@@ -804,14 +814,14 @@ private fun RateNumberField(
 private fun SurchargesCard(
     currency: String,
     surcharges: List<SurchargeDraft>,
-    surchargeErrors: Map<Int, String>,
+    surchargeErrors: Map<Int, RateValidationError>,
     isEditable: Boolean,
     onAddClick: () -> Unit,
     onToggleActive: (Int, Boolean) -> Unit,
     onDelete: (Int) -> Unit
 ) {
     EditorSectionCard(
-        title = "SURCHARGES",
+        title = stringResource(R.string.rates_section_surcharges),
         trailingContent = {
             OutlinedButton(
                 onClick = onAddClick,
@@ -843,7 +853,7 @@ private fun SurchargesCard(
     ) {
         if (surcharges.isEmpty()) {
             Text(
-                text = "No surcharges configured for this city.",
+                text = stringResource(R.string.rates_no_surcharges_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MeterLabelGray
             )
@@ -855,7 +865,7 @@ private fun SurchargesCard(
                 SurchargeRow(
                     currency = currency,
                     surcharge = surcharge,
-                    error = surchargeErrors[surcharge.localId],
+                    error = surchargeErrors[surcharge.localId]?.toLocalizedMessage(),
                     isEditable = isEditable,
                     onToggleActive = { active -> onToggleActive(surcharge.localId, active) },
                     onDelete = { onDelete(surcharge.localId) }
@@ -874,19 +884,31 @@ private fun SurchargeRow(
     onToggleActive: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
-    val summaryParts = buildList {
-        val formattedValue = when (surcharge.type) {
-            SurchargeType.FIXED -> "$currency${surcharge.value}"
-            SurchargeType.PERCENTAGE -> "${surcharge.value}%"
-        }
-        add(formattedValue)
-        if (surcharge.startTime.isNotBlank() && surcharge.endTime.isNotBlank()) {
-            add("${surcharge.startTime}-${surcharge.endTime}")
-        }
-        if (surcharge.daysOfWeek.isNotBlank()) {
-            add("Days ${surcharge.daysOfWeek}")
-        }
+    val formattedValue = when (surcharge.type) {
+        SurchargeType.FIXED -> stringResource(
+            R.string.rates_surcharge_fixed_format,
+            currency,
+            surcharge.value
+        )
+        SurchargeType.PERCENTAGE -> stringResource(
+            R.string.rates_surcharge_percent_format,
+            surcharge.value
+        )
     }
+    val windowText = if (surcharge.startTime.isNotBlank() && surcharge.endTime.isNotBlank()) {
+        stringResource(R.string.rates_surcharge_window_format, surcharge.startTime, surcharge.endTime)
+    } else {
+        null
+    }
+    val daysText = if (surcharge.daysOfWeek.isNotBlank()) {
+        stringResource(R.string.rates_surcharge_days_format, surcharge.daysOfWeek)
+    } else {
+        null
+    }
+    val summaryParts = listOfNotNull(formattedValue, windowText, daysText)
+    val displayName = surcharge.name.ifBlank { stringResource(R.string.rates_unnamed_surcharge) }
+    val actionTargetLabel = surcharge.name.ifBlank { stringResource(R.string.rates_default_surcharge_noun) }
+    val toggleDescription = stringResource(R.string.rates_toggle_surcharge_cd, actionTargetLabel)
 
     val isLargeFont = isLargeFontScale()
 
@@ -896,7 +918,7 @@ private fun SurchargeRow(
     ) {
         if (isLargeFont) {
             Text(
-                text = surcharge.name.ifBlank { "Unnamed surcharge" },
+                text = displayName,
                 style = MaterialTheme.typography.titleSmall,
                 color = if (surcharge.isActive) MeterLabelWhite else MeterLabelGray
             )
@@ -919,19 +941,18 @@ private fun SurchargeRow(
                         onCheckedChange = onToggleActive,
                         enabled = isEditable,
                         modifier = Modifier.semantics {
-                            contentDescription = "Toggle ${surcharge.name}"
+                            contentDescription = toggleDescription
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MeterBackground,
                             checkedTrackColor = MeterButtonTeal,
                             uncheckedThumbColor = MeterLabelGray,
                             uncheckedTrackColor = MeterGlassBackground,
-                            uncheckedBorderColor = MeterGlassBorderLight
+                            uncheckedBorderColor = MeterControlBorder
                         )
                     )
                 }
 
-                val removeLabel = surcharge.name.ifBlank { "surcharge" }
                 IconButton(
                     onClick = onDelete,
                     enabled = isEditable,
@@ -941,7 +962,7 @@ private fun SurchargeRow(
                         painter = painterResource(R.drawable.ic_delete),
                         contentDescription = stringResource(
                             R.string.rates_remove_surcharge_cd,
-                            removeLabel
+                            actionTargetLabel
                         ),
                         tint = if (isEditable) MeterForHireRed else MeterLabelGray
                     )
@@ -958,7 +979,7 @@ private fun SurchargeRow(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = surcharge.name.ifBlank { "Unnamed surcharge" },
+                        text = displayName,
                         style = MaterialTheme.typography.titleSmall,
                         color = if (surcharge.isActive) MeterLabelWhite else MeterLabelGray
                     )
@@ -978,19 +999,18 @@ private fun SurchargeRow(
                         onCheckedChange = onToggleActive,
                         enabled = isEditable,
                         modifier = Modifier.semantics {
-                            contentDescription = "Toggle ${surcharge.name}"
+                            contentDescription = toggleDescription
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MeterBackground,
                             checkedTrackColor = MeterButtonTeal,
                             uncheckedThumbColor = MeterLabelGray,
                             uncheckedTrackColor = MeterGlassBackground,
-                            uncheckedBorderColor = MeterGlassBorderLight
+                            uncheckedBorderColor = MeterControlBorder
                         )
                     )
                 }
 
-                val removeLabel = surcharge.name.ifBlank { "surcharge" }
                 IconButton(
                     onClick = onDelete,
                     enabled = isEditable,
@@ -1000,7 +1020,7 @@ private fun SurchargeRow(
                         painter = painterResource(R.drawable.ic_delete),
                         contentDescription = stringResource(
                             R.string.rates_remove_surcharge_cd,
-                            removeLabel
+                            actionTargetLabel
                         ),
                         tint = if (isEditable) MeterForHireRed else MeterLabelGray
                     )
@@ -1024,10 +1044,10 @@ private fun SourceAttributionCard(
     sourceUrl: String,
     onOpenUrl: (String) -> Unit
 ) {
-    EditorSectionCard(title = "RATE SOURCE") {
+    EditorSectionCard(title = stringResource(R.string.rates_section_source)) {
         if (verifiedOn.isNotBlank()) {
             Text(
-                text = "Verified on $verifiedOn",
+                text = stringResource(R.string.rates_verified_on_format, verifiedOn),
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 color = MeterPlaqueText
             )
@@ -1079,7 +1099,8 @@ private fun EditorSectionCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MeterDigitAmber,
                     letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 if (trailingContent != null) {
                     trailingContent()
@@ -1102,7 +1123,8 @@ private fun EditorSectionCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MeterDigitAmber,
                     letterSpacing = 1.2.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 if (trailingContent != null) {
                     trailingContent()
@@ -1159,7 +1181,7 @@ private fun AddSurchargeDialog(
         textContentColor = MeterPlaqueText,
         title = {
             Text(
-                text = "Add Surcharge",
+                text = stringResource(R.string.rates_add_surcharge_dialog_title),
                 style = MaterialTheme.typography.titleMedium
             )
         },
@@ -1173,17 +1195,17 @@ private fun AddSurchargeDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(text = "Surcharge Name") },
+                    label = { Text(text = stringResource(R.string.rates_surcharge_name_label)) },
                     singleLine = true,
                     colors = rateFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 UnitTogglePair(
-                    firstLabel = "Fixed ($currency)",
+                    firstLabel = stringResource(R.string.rates_surcharge_type_fixed, currency),
                     firstSelected = type == SurchargeType.FIXED,
                     onFirstClick = { type = SurchargeType.FIXED },
-                    secondLabel = "Percent (%)",
+                    secondLabel = stringResource(R.string.rates_surcharge_type_percent),
                     secondSelected = type == SurchargeType.PERCENTAGE,
                     onSecondClick = { type = SurchargeType.PERCENTAGE },
                     enabled = true
@@ -1195,9 +1217,9 @@ private fun AddSurchargeDialog(
                     label = {
                         Text(
                             text = if (type == SurchargeType.FIXED) {
-                                "Amount ($currency)"
+                                stringResource(R.string.rates_surcharge_amount_label, currency)
                             } else {
-                                "Percentage (%)"
+                                stringResource(R.string.rates_surcharge_percentage_label)
                             }
                         )
                     },
@@ -1211,8 +1233,13 @@ private fun AddSurchargeDialog(
                 OutlinedTextField(
                     value = startTime,
                     onValueChange = { startTime = it },
-                    label = { Text(text = "Start Time (HH:mm, optional)") },
-                    placeholder = { Text(text = "22:00", color = MeterLabelGray) },
+                    label = { Text(text = stringResource(R.string.rates_surcharge_start_time_label)) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.rates_surcharge_start_time_placeholder),
+                            color = MeterLabelGray
+                        )
+                    },
                     singleLine = true,
                     colors = rateFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -1221,8 +1248,13 @@ private fun AddSurchargeDialog(
                 OutlinedTextField(
                     value = endTime,
                     onValueChange = { endTime = it },
-                    label = { Text(text = "End Time (HH:mm, optional)") },
-                    placeholder = { Text(text = "05:00", color = MeterLabelGray) },
+                    label = { Text(text = stringResource(R.string.rates_surcharge_end_time_label)) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.rates_surcharge_end_time_placeholder),
+                            color = MeterLabelGray
+                        )
+                    },
                     singleLine = true,
                     colors = rateFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -1231,8 +1263,13 @@ private fun AddSurchargeDialog(
                 OutlinedTextField(
                     value = daysOfWeek,
                     onValueChange = { daysOfWeek = it },
-                    label = { Text(text = "Days 1-7 (optional)") },
-                    placeholder = { Text(text = "1,2,3,4,5", color = MeterLabelGray) },
+                    label = { Text(text = stringResource(R.string.rates_surcharge_days_label)) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.rates_surcharge_days_placeholder),
+                            color = MeterLabelGray
+                        )
+                    },
                     singleLine = true,
                     colors = rateFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -1240,7 +1277,7 @@ private fun AddSurchargeDialog(
 
                 if (attemptedSubmit && validationError != null) {
                     Text(
-                        text = validationError,
+                        text = validationError.toLocalizedMessage(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MeterForHireRed
                     )
@@ -1262,7 +1299,7 @@ private fun AddSurchargeDialog(
                 )
             ) {
                 Text(
-                    text = "Add",
+                    text = stringResource(R.string.rates_add_surcharge_action),
                     style = MaterialTheme.typography.labelLarge
                 )
             }
@@ -1274,7 +1311,7 @@ private fun AddSurchargeDialog(
                 colors = ButtonDefaults.textButtonColors(contentColor = MeterLabelWhite)
             ) {
                 Text(
-                    text = "Cancel",
+                    text = stringResource(R.string.rates_cancel_action),
                     style = MaterialTheme.typography.labelLarge
                 )
             }
@@ -1283,9 +1320,45 @@ private fun AddSurchargeDialog(
 }
 
 @Composable
+private fun RateValidationError.toLocalizedMessage(): String = when (this) {
+    is RateValidationError.FieldRequired -> {
+        val fieldLabelRes = when (field) {
+            RateField.BASE_FARE -> R.string.rates_validation_field_base_fare
+            RateField.PER_DISTANCE_RATE -> R.string.rates_validation_field_distance_rate
+            RateField.PER_MINUTE_WAIT -> R.string.rates_validation_field_wait_rate
+            RateField.SPEED_THRESHOLD -> R.string.rates_validation_field_speed_threshold
+            RateField.MINIMUM_FARE -> R.string.rates_validation_field_minimum_fare
+            RateField.INCLUDED_INITIAL_DISTANCE -> R.string.rates_validation_field_included_distance
+        }
+        stringResource(R.string.rates_validation_required, stringResource(fieldLabelRes))
+    }
+    RateValidationError.SurchargeNameRequired ->
+        stringResource(R.string.rates_validation_surcharge_name_required)
+    is RateValidationError.SurchargeValueRequired -> {
+        val labelRes = when (type) {
+            SurchargeType.FIXED -> R.string.rates_validation_surcharge_amount
+            SurchargeType.PERCENTAGE -> R.string.rates_validation_surcharge_percentage
+        }
+        stringResource(R.string.rates_validation_required, stringResource(labelRes))
+    }
+    RateValidationError.InvalidNumber ->
+        stringResource(R.string.rates_validation_invalid_number)
+    RateValidationError.NegativeNumber ->
+        stringResource(R.string.rates_validation_non_negative)
+    is RateValidationError.ExceedsMaximum ->
+        stringResource(R.string.rates_validation_max_exceeded, maxFormatted)
+    RateValidationError.IncompleteTimeWindow ->
+        stringResource(R.string.rates_validation_time_window_incomplete)
+    RateValidationError.InvalidTimeWindowFormat ->
+        stringResource(R.string.rates_validation_time_window_format)
+    RateValidationError.InvalidDaysOfWeek ->
+        stringResource(R.string.rates_validation_days_of_week)
+}
+
+@Composable
 private fun rateFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MeterButtonTeal,
-    unfocusedBorderColor = MeterGlassBorderLight,
+    unfocusedBorderColor = MeterControlBorder,
     disabledBorderColor = MeterGlassBorderLight.copy(alpha = 0.5f),
     errorBorderColor = MeterForHireRed,
     focusedTextColor = MeterLabelWhite,

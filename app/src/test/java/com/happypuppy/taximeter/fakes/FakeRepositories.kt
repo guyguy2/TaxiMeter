@@ -7,6 +7,7 @@ import com.happypuppy.taximeter.domain.models.ActiveTripState
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.TripRecord
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -121,6 +122,8 @@ class FakeTripRepository : TripRepository {
     var clearSnapshotCalls = 0
         private set
     var nextSaveTripFailure: Throwable? = null
+    var saveTripGate: CompletableDeferred<Unit>? = null
+    var saveSnapshotGate: CompletableDeferred<Unit>? = null
     private var nextId = 1
 
     override fun getAllTrips(): Flow<List<TripRecord>> =
@@ -133,6 +136,10 @@ class FakeTripRepository : TripRepository {
         Result.success(trips.value.find { it.id == tripId })
 
     override suspend fun saveTrip(trip: TripRecord): Result<Long> {
+        saveTripGate?.let { gate ->
+            saveTripGate = null
+            gate.await()
+        }
         val failure = nextSaveTripFailure
         if (failure != null) {
             nextSaveTripFailure = null
@@ -172,6 +179,10 @@ class FakeTripRepository : TripRepository {
         Result.success(activeSnapshot)
 
     override suspend fun saveActiveTripSnapshot(snapshot: ActiveTripState): Result<Unit> {
+        saveSnapshotGate?.let { gate ->
+            saveSnapshotGate = null
+            gate.await()
+        }
         upsertSnapshotCalls++
         activeSnapshot = snapshot
         return Result.success(Unit)

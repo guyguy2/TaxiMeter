@@ -1,8 +1,11 @@
 package com.happypuppy.taximeter.presentation.history
 
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.data.repository.CityRepository
 import com.happypuppy.taximeter.data.repository.TripRepository
 import com.happypuppy.taximeter.domain.models.DistanceUnit
@@ -35,12 +38,12 @@ data class TripDetailUiState(
     val surchargesDetailLines: List<String> = emptyList(),
     val estimatedTotalText: String = "",
     val actualPaidInput: String = "",
-    val actualPaidError: String? = null,
+    @get:StringRes val actualPaidErrorRes: Int? = null,
     val differenceText: String? = null,
     val differenceStatus: DifferenceStatus = DifferenceStatus.NONE,
     val savedBannerVisible: Boolean = false,
     val shareText: String = "",
-    val errorMessage: String? = null
+    @get:StringRes val errorMessageRes: Int? = null
 )
 
 enum class DifferenceStatus {
@@ -64,25 +67,28 @@ class TripDetailViewModel @Inject constructor(
     fun loadTrip(tripId: Int) {
         if (loadedTripId == tripId && _uiState.value.trip != null) return
         loadedTripId = tripId
-        _uiState.update { it.copy(isLoading = true, notFound = false, errorMessage = null) }
+        _uiState.update { it.copy(isLoading = true, notFound = false, errorMessageRes = null) }
         viewModelScope.launch {
             val trip = tripRepository.getTripById(tripId)
-                .onFailure {
+                .onFailure { error ->
+                    loadedTripId = null
+                    Log.w(TAG, "Failed to load trip id=$tripId", error)
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = "Unable to load trip details.")
+                        it.copy(isLoading = false, errorMessageRes = R.string.trip_detail_error_load_failed)
                     }
                 }
                 .getOrNull()
 
             if (trip == null) {
-                if (_uiState.value.errorMessage == null) {
+                loadedTripId = null
+                if (_uiState.value.errorMessageRes == null) {
                     _uiState.update { it.copy(isLoading = false, notFound = true) }
                 }
                 return@launch
             }
 
             val city = cityRepository.getCityById(trip.cityId).getOrNull()
-            val cityName = city?.cityName ?: "Unknown City"
+            val cityName = city?.cityName.orEmpty()
             val currency = city?.currency ?: "$"
             val unit = city?.distanceUnit ?: DistanceUnit.KM
 
@@ -123,7 +129,7 @@ class TripDetailViewModel @Inject constructor(
                     .filter(String::isNotEmpty),
                 estimatedTotalText = TripSummaryFormatter.formatCurrencyAmount(trip.totalFare, currency),
                 actualPaidInput = inputText,
-                actualPaidError = null,
+                actualPaidErrorRes = null,
                 differenceText = diffPair.first,
                 differenceStatus = diffPair.second,
                 shareText = TripSummaryFormatter.buildShareSummary(trip, cityName, currency, unit)
@@ -135,13 +141,13 @@ class TripDetailViewModel @Inject constructor(
         val current = _uiState.value
         val trip = current.trip ?: return
         val parsed = if (value.isBlank()) null else value.toDoubleOrNull()
-        val error = when {
+        val errorRes = when {
             value.isBlank() -> null
-            parsed == null || parsed.isNaN() || parsed < 0.0 -> "Enter a valid non-negative amount"
-            parsed > MAX_ACTUAL_PAID -> "Amount is too large"
+            parsed == null || parsed.isNaN() || parsed < 0.0 -> R.string.trip_detail_error_invalid_amount
+            parsed > MAX_ACTUAL_PAID -> R.string.trip_detail_error_amount_too_large
             else -> null
         }
-        val diffPair = if (error == null) {
+        val diffPair = if (errorRes == null) {
             computeDifference(parsed, trip.totalFare, current.currency)
         } else {
             null to DifferenceStatus.NONE
@@ -149,7 +155,7 @@ class TripDetailViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 actualPaidInput = value,
-                actualPaidError = error,
+                actualPaidErrorRes = errorRes,
                 differenceText = diffPair.first,
                 differenceStatus = diffPair.second,
                 savedBannerVisible = false
@@ -162,9 +168,16 @@ class TripDetailViewModel @Inject constructor(
         val trip = current.trip ?: return
         val raw = current.actualPaidInput.trim()
         val parsed = if (raw.isEmpty()) null else raw.toDoubleOrNull()
-        if (raw.isNotEmpty() && (parsed == null || parsed.isNaN() || parsed < 0.0 || parsed > MAX_ACTUAL_PAID)) {
-            _uiState.update { it.copy(actualPaidError = "Enter a valid non-negative amount") }
-            return
+        if (raw.isNotEmpty()) {
+            val errorRes = when {
+                parsed == null || parsed.isNaN() || parsed < 0.0 -> R.string.trip_detail_error_invalid_amount
+                parsed > MAX_ACTUAL_PAID -> R.string.trip_detail_error_amount_too_large
+                else -> null
+            }
+            if (errorRes != null) {
+                _uiState.update { it.copy(actualPaidErrorRes = errorRes) }
+                return
+            }
         }
 
         val updated = trip.copy(actualPaidAmount = parsed)
@@ -174,8 +187,9 @@ class TripDetailViewModel @Inject constructor(
                     applyTripToState(updated, current.cityName, current.currency, current.distanceUnit)
                     _uiState.update { it.copy(savedBannerVisible = true) }
                 }
-                .onFailure {
-                    _uiState.update { it.copy(errorMessage = "Unable to save actual amount paid.") }
+                .onFailure { error ->
+                    Log.w(TAG, "Failed to save actual paid for trip id=${trip.id}", error)
+                    _uiState.update { it.copy(errorMessageRes = R.string.trip_detail_error_save_paid_failed) }
                 }
         }
     }
@@ -189,8 +203,9 @@ class TripDetailViewModel @Inject constructor(
                 .onSuccess {
                     applyTripToState(updated, current.cityName, current.currency, current.distanceUnit)
                 }
-                .onFailure {
-                    _uiState.update { it.copy(errorMessage = "Unable to clear actual amount paid.") }
+                .onFailure { error ->
+                    Log.w(TAG, "Failed to clear actual paid for trip id=${trip.id}", error)
+                    _uiState.update { it.copy(errorMessageRes = R.string.trip_detail_error_clear_paid_failed) }
                 }
         }
     }
@@ -200,12 +215,15 @@ class TripDetailViewModel @Inject constructor(
         viewModelScope.launch {
             tripRepository.deleteTrip(trip)
                 .onSuccess { _uiState.update { it.copy(deleted = true) } }
-                .onFailure { _uiState.update { it.copy(errorMessage = "Unable to delete trip.") } }
+                .onFailure { error ->
+                    Log.w(TAG, "Failed to delete trip id=${trip.id}", error)
+                    _uiState.update { it.copy(errorMessageRes = R.string.trip_detail_error_delete_failed) }
+                }
         }
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(errorMessageRes = null) }
     }
 
     private fun computeDifference(
@@ -225,6 +243,7 @@ class TripDetailViewModel @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "TripDetailViewModel"
         const val MAX_ACTUAL_PAID = 1_000_000.0
     }
 }

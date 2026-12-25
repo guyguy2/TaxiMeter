@@ -21,8 +21,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,9 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
+import com.happypuppy.taximeter.domain.models.LocationPermissionAction
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
 import com.happypuppy.taximeter.presentation.components.CityPickerSheet
@@ -120,11 +124,11 @@ fun TaxiMeterScreen(
             onFinishRecoveredTrip = viewModel::finishRecoveredTrip,
             onToggleKeepScreenOn = viewModel::setKeepScreenOn,
             onDismissError = viewModel::clearError,
-            onToggleDebugMode = viewModel::toggleDebugOverride,
-            onDebugCitySelected = viewModel::setDebugCity,
-            onDebugStateChanged = viewModel::setDebugTripState,
-            onDebugSpeedChanged = viewModel::setDebugSpeed,
-            onDebugAddDistance = viewModel::addDebugDistance,
+            onToggleDebugMode = if (BuildConfig.DEBUG) viewModel::toggleDebugOverride else { _ -> },
+            onDebugCitySelected = if (BuildConfig.DEBUG) viewModel::setDebugCity else { _ -> },
+            onDebugStateChanged = if (BuildConfig.DEBUG) viewModel::setDebugTripState else { _ -> },
+            onDebugSpeedChanged = if (BuildConfig.DEBUG) viewModel::setDebugSpeed else { _ -> },
+            onDebugAddDistance = if (BuildConfig.DEBUG) viewModel::addDebugDistance else { _ -> },
             onGrantLocationPermission = onRequestLocationPermission
         ),
         modifier = modifier
@@ -163,9 +167,14 @@ fun TaxiMeterContent(
             .fillMaxSize()
             .background(MeterBackground)
     ) {
+        val hasTopBanner = state.errorMessage != null ||
+            state.tripStatus == TripStatus.RECOVERED ||
+            state.locationUnavailable ||
+            state.isApproximateLocationOnly
         val useScrollableLayout = isLargeFont ||
             maxHeight < 600.dp ||
-            state.debugConfig.isDebugOverrideEnabled
+            (hasTopBanner && maxHeight < 760.dp) ||
+            (BuildConfig.DEBUG && state.debugConfig.isDebugOverrideEnabled)
 
         val rootColumnModifier = if (useScrollableLayout) {
             Modifier
@@ -195,7 +204,17 @@ fun TaxiMeterContent(
             }
 
             if (state.locationUnavailable) {
-                LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
+                LocationUnavailableBanner(
+                    permissionAction = state.locationPermissionAction,
+                    isApproximateOnly = false,
+                    onGrantPermission = actions.onGrantLocationPermission
+                )
+            } else if (state.isApproximateLocationOnly) {
+                LocationUnavailableBanner(
+                    permissionAction = state.locationPermissionAction,
+                    isApproximateOnly = true,
+                    onGrantPermission = actions.onGrantLocationPermission
+                )
             }
 
             MeterTopHeader(
@@ -284,7 +303,7 @@ fun TaxiMeterContent(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = stringResource(R.string.meter_faceplate_legend),
-                            color = MeterLabelGray,
+                            color = MeterPlaqueText,
                             style = MaterialTheme.typography.labelSmall,
                             letterSpacing = 1.6.sp,
                             textAlign = TextAlign.Center,
@@ -364,17 +383,19 @@ fun TaxiMeterContent(
                 onResume = actions.onResumeRecoveredTrip
             )
 
-            // Debug Panel (only visible in debug builds)
-            DebugPanel(
-                debugConfig = state.debugConfig,
-                availableCities = state.availableCities,
-                distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM,
-                onToggleDebugMode = actions.onToggleDebugMode,
-                onCitySelected = actions.onDebugCitySelected,
-                onStateChanged = actions.onDebugStateChanged,
-                onSpeedChanged = actions.onDebugSpeedChanged,
-                onAddDistance = actions.onDebugAddDistance
-            )
+            // Debug Panel (compiled and rendered in debug builds only)
+            if (BuildConfig.DEBUG) {
+                DebugPanel(
+                    debugConfig = state.debugConfig,
+                    availableCities = state.availableCities,
+                    distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM,
+                    onToggleDebugMode = actions.onToggleDebugMode,
+                    onCitySelected = actions.onDebugCitySelected,
+                    onStateChanged = actions.onDebugStateChanged,
+                    onSpeedChanged = actions.onDebugSpeedChanged,
+                    onAddDistance = actions.onDebugAddDistance
+                )
+            }
         }
     }
 
@@ -565,6 +586,7 @@ private fun ErrorBanner(
     val isLargeFont = isLargeFontScale()
     val bannerModifier = modifier
         .fillMaxWidth()
+        .semantics { liveRegion = LiveRegionMode.Polite }
         .background(MeterForHireRed.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
         .border(1.dp, MeterForHireRed, RoundedCornerShape(8.dp))
         .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -633,6 +655,7 @@ fun RecoveredTripBanner(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .background(MeterButtonTeal.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
             .border(1.dp, MeterButtonTeal, RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -716,69 +739,87 @@ fun RecoveredTripBanner(
 }
 
 /**
- * Warns that location is off-limits to the app, so distance is not measured and the estimate is
- * time-only. [onGrantPermission] re-requests the runtime permission.
+ * Warns that location is off-limits or approximate-only, so distance is not measured and the
+ * estimate is time-only. [onGrantPermission] requests the runtime permission or opens App Settings
+ * when permanently denied.
  */
 @Composable
 fun LocationUnavailableBanner(
     onGrantPermission: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    permissionAction: LocationPermissionAction = LocationPermissionAction.REQUEST_PERMISSION,
+    isApproximateOnly: Boolean = false
 ) {
     val isLargeFont = isLargeFontScale()
+    val messageRes = if (isApproximateOnly) {
+        R.string.location_approximate_message
+    } else {
+        R.string.location_unavailable_message
+    }
+    val actionLabelRes = when {
+        permissionAction == LocationPermissionAction.OPEN_APP_SETTINGS ->
+            R.string.location_unavailable_open_settings_action
+        isApproximateOnly -> R.string.location_approximate_upgrade_action
+        else -> R.string.location_unavailable_grant_action
+    }
     val bannerModifier = modifier
         .fillMaxWidth()
+        .semantics { liveRegion = LiveRegionMode.Polite }
         .background(MeterDigitAmber.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
         .border(1.dp, MeterDigitAmber, RoundedCornerShape(8.dp))
         .padding(horizontal = 12.dp, vertical = 8.dp)
 
-    if (isLargeFont) {
-        Column(
-            modifier = bannerModifier,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.location_unavailable_message),
-                color = MeterLabelWhite,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Button(
-                onClick = onGrantPermission,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
-                shape = RoundedCornerShape(8.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val stackVertically = isLargeFont || maxWidth < 360.dp
+        if (stackVertically) {
+            Column(
+                modifier = bannerModifier,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.location_unavailable_grant_action),
-                    color = Color.Black,
-                    fontWeight = FontWeight.Bold
+                    text = stringResource(messageRes),
+                    color = MeterLabelWhite,
+                    style = MaterialTheme.typography.bodyMedium
                 )
+                Button(
+                    onClick = onGrantPermission,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(actionLabelRes),
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
-        }
-    } else {
-        Row(
-            modifier = bannerModifier,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.location_unavailable_message),
-                color = MeterLabelWhite,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = onGrantPermission,
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
-                shape = RoundedCornerShape(8.dp)
+        } else {
+            Row(
+                modifier = bannerModifier,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.location_unavailable_grant_action),
-                    color = Color.Black,
-                    fontWeight = FontWeight.Bold
+                    text = stringResource(messageRes),
+                    color = MeterLabelWhite,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
                 )
+                Button(
+                    onClick = onGrantPermission,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(actionLabelRes),
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

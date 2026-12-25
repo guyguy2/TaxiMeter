@@ -45,6 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +61,7 @@ import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TripRecord
 import com.happypuppy.taximeter.ui.theme.MeterBackground
 import com.happypuppy.taximeter.ui.theme.MeterButtonTeal
+import com.happypuppy.taximeter.ui.theme.MeterControlBorder
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
 import com.happypuppy.taximeter.ui.theme.MeterDigitGreen
 import com.happypuppy.taximeter.ui.theme.MeterForHireRed
@@ -68,6 +73,7 @@ import com.happypuppy.taximeter.ui.theme.MeterPanelBackground
 import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
 import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 import com.happypuppy.taximeter.ui.theme.tabular
+import com.happypuppy.taximeter.utils.TripSummaryFormatter
 
 @Composable
 fun TripDetailScreen(
@@ -79,6 +85,7 @@ fun TripDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val currentOnBack by rememberUpdatedState(onBack)
+    val unknownCityLabel = stringResource(R.string.unknown_city)
 
     LaunchedEffect(tripId) {
         viewModel.loadTrip(tripId)
@@ -91,7 +98,19 @@ fun TripDetailScreen(
     TripDetailContent(
         state = uiState,
         onBack = onBack,
-        onShare = { shareTripSummary(context, uiState.shareText) },
+        onShare = {
+            val summary = if (uiState.cityName.isBlank() && uiState.trip != null) {
+                TripSummaryFormatter.buildShareSummary(
+                    trip = uiState.trip!!,
+                    cityName = unknownCityLabel,
+                    currencySymbol = uiState.currency,
+                    distanceUnit = uiState.distanceUnit
+                )
+            } else {
+                uiState.shareText
+            }
+            shareTripSummary(context, summary)
+        },
         onActualPaidChange = viewModel::onActualPaidInputChange,
         onSaveActualPaid = viewModel::saveActualPaid,
         onClearActualPaid = viewModel::clearActualPaid,
@@ -180,7 +199,7 @@ fun TripDetailContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = state.errorMessage ?: stringResource(R.string.trip_detail_not_found),
+                        text = stringResource(state.errorMessageRes ?: R.string.trip_detail_not_found),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MeterLabelGray,
                         textAlign = TextAlign.Center
@@ -198,17 +217,18 @@ fun TripDetailContent(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    state.errorMessage?.let { error ->
+                    state.errorMessageRes?.let { errorRes ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(MeterForHireRed.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
                                 .border(1.dp, MeterForHireRed, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = error,
+                                text = stringResource(errorRes),
                                 color = MeterLabelWhite,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
@@ -236,7 +256,7 @@ fun TripDetailContent(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = state.cityName,
+                            text = state.cityName.ifBlank { stringResource(R.string.unknown_city) },
                             style = MaterialTheme.typography.titleLarge,
                             color = MeterLabelWhite,
                             fontWeight = FontWeight.Bold
@@ -331,7 +351,8 @@ fun TripDetailContent(
                             text = stringResource(R.string.trip_detail_breakdown_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = MeterButtonTeal,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
                         )
                         BreakdownRow(stringResource(R.string.trip_detail_base_fare), state.baseFareText)
                         BreakdownRow(stringResource(R.string.trip_detail_distance_fare), state.distanceFareText)
@@ -374,7 +395,8 @@ fun TripDetailContent(
                             text = stringResource(R.string.trip_detail_actual_paid_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = MeterButtonTeal,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
                         )
                         if (isLargeFont) {
                             Column(
@@ -386,14 +408,16 @@ fun TripDetailContent(
                                     onValueChange = onActualPaidChange,
                                     label = { Text(stringResource(R.string.trip_detail_actual_paid_label, state.currency)) },
                                     singleLine = true,
-                                    isError = state.actualPaidError != null,
-                                    supportingText = state.actualPaidError?.let { err -> { Text(err) } },
+                                    isError = state.actualPaidErrorRes != null,
+                                    supportingText = state.actualPaidErrorRes?.let { errRes ->
+                                        { Text(stringResource(errRes)) }
+                                    },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = MeterLabelWhite,
                                         unfocusedTextColor = MeterLabelWhite,
                                         focusedBorderColor = MeterButtonTeal,
-                                        unfocusedBorderColor = MeterGlassBorderLight,
+                                        unfocusedBorderColor = MeterControlBorder,
                                         focusedLabelColor = MeterButtonTeal,
                                         unfocusedLabelColor = MeterLabelGray
                                     ),
@@ -405,13 +429,13 @@ fun TripDetailContent(
                                 ) {
                                     IconButton(
                                         onClick = onSaveActualPaid,
-                                        enabled = state.actualPaidError == null,
+                                        enabled = state.actualPaidErrorRes == null,
                                         modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_check),
                                             contentDescription = stringResource(R.string.trip_detail_save_paid_cd),
-                                            tint = if (state.actualPaidError == null) MeterHiredGreen else MeterLabelGray
+                                            tint = if (state.actualPaidErrorRes == null) MeterHiredGreen else MeterLabelGray
                                         )
                                     }
                                     if (state.actualPaidInput.isNotEmpty() || state.trip.actualPaidAmount != null) {
@@ -439,14 +463,16 @@ fun TripDetailContent(
                                     onValueChange = onActualPaidChange,
                                     label = { Text(stringResource(R.string.trip_detail_actual_paid_label, state.currency)) },
                                     singleLine = true,
-                                    isError = state.actualPaidError != null,
-                                    supportingText = state.actualPaidError?.let { err -> { Text(err) } },
+                                    isError = state.actualPaidErrorRes != null,
+                                    supportingText = state.actualPaidErrorRes?.let { errRes ->
+                                        { Text(stringResource(errRes)) }
+                                    },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = MeterLabelWhite,
                                         unfocusedTextColor = MeterLabelWhite,
                                         focusedBorderColor = MeterButtonTeal,
-                                        unfocusedBorderColor = MeterGlassBorderLight,
+                                        unfocusedBorderColor = MeterControlBorder,
                                         focusedLabelColor = MeterButtonTeal,
                                         unfocusedLabelColor = MeterLabelGray
                                     ),
@@ -454,13 +480,13 @@ fun TripDetailContent(
                                 )
                                 IconButton(
                                     onClick = onSaveActualPaid,
-                                    enabled = state.actualPaidError == null,
+                                    enabled = state.actualPaidErrorRes == null,
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_check),
                                         contentDescription = stringResource(R.string.trip_detail_save_paid_cd),
-                                        tint = if (state.actualPaidError == null) MeterHiredGreen else MeterLabelGray
+                                        tint = if (state.actualPaidErrorRes == null) MeterHiredGreen else MeterLabelGray
                                     )
                                 }
                                 if (state.actualPaidInput.isNotEmpty() || state.trip.actualPaidAmount != null) {
@@ -506,7 +532,8 @@ fun TripDetailContent(
                             Text(
                                 text = stringResource(R.string.trip_detail_actual_paid_saved),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MeterHiredGreen
+                                color = MeterHiredGreen,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             )
                         }
                     }

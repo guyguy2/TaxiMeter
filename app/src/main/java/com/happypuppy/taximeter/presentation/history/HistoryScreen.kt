@@ -44,8 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -178,30 +180,43 @@ fun HistoryContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_history),
-                        contentDescription = null,
-                        tint = MeterLabelGray,
-                        modifier = Modifier.size(56.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.history_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MeterLabelWhite,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.history_empty_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MeterLabelGray,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
+                    state.errorMessageRes?.let { errorRes ->
+                        HistoryErrorBanner(
+                            message = stringResource(errorRes),
+                            onDismiss = onDismissError,
+                            modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_history),
+                            contentDescription = null,
+                            tint = MeterLabelGray,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.history_empty_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MeterLabelWhite,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.history_empty_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MeterLabelGray,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                 }
             }
 
@@ -213,33 +228,12 @@ fun HistoryContent(
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    state.errorMessage?.let { error ->
+                    state.errorMessageRes?.let { errorRes ->
                         item(key = "error") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MeterForHireRed.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-                                    .border(1.dp, MeterForHireRed, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = error,
-                                    color = MeterLabelWhite,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = onDismissError,
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_close),
-                                        contentDescription = stringResource(R.string.error_dismiss_action),
-                                        tint = MeterLabelWhite
-                                    )
-                                }
-                            }
+                            HistoryErrorBanner(
+                                message = stringResource(errorRes),
+                                onDismiss = onDismissError
+                            )
                         }
                     }
 
@@ -291,6 +285,40 @@ fun HistoryContent(
 }
 
 @Composable
+private fun HistoryErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MeterForHireRed.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+            .border(1.dp, MeterForHireRed, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = message,
+            color = MeterLabelWhite,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_close),
+                contentDescription = stringResource(R.string.error_dismiss_action),
+                tint = MeterLabelWhite
+            )
+        }
+    }
+}
+
+@Composable
 private fun HistoryTotalsCard(totals: HistoryTotalsUiModel) {
     val isLargeFont = isLargeFontScale()
 
@@ -306,7 +334,8 @@ private fun HistoryTotalsCard(totals: HistoryTotalsUiModel) {
             text = stringResource(R.string.history_totals_header),
             style = MaterialTheme.typography.labelSmall,
             color = MeterLabelGray,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() }
         )
         if (isLargeFont) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -367,10 +396,9 @@ private fun TripHistoryCard(
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val cardDescription = stringResource(
-        R.string.history_trip_card_cd,
-        item.cityName,
-        item.estimatedFareText,
+    val displayCityName = item.cityName.ifBlank { stringResource(R.string.unknown_city) }
+    val distanceDurationText = stringResource(
+        R.string.history_distance_duration_format,
         item.distanceText,
         item.durationText
     )
@@ -380,7 +408,6 @@ private fun TripHistoryCard(
         .background(MeterPanelBackground, RoundedCornerShape(10.dp))
         .border(1.dp, MeterGlassBorderLight, RoundedCornerShape(10.dp))
         .clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = cardDescription }
 
     if (isLargeFont) {
         Column(
@@ -393,7 +420,7 @@ private fun TripHistoryCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = item.cityName,
+                    text = displayCityName,
                     style = MaterialTheme.typography.titleMedium,
                     color = MeterLabelWhite,
                     fontWeight = FontWeight.SemiBold,
@@ -419,7 +446,7 @@ private fun TripHistoryCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${item.distanceText}  |  ${item.durationText}",
+                text = distanceDurationText,
                 style = MaterialTheme.typography.labelMedium.tabular(),
                 color = MeterDigitGreen,
                 maxLines = 2,
@@ -462,7 +489,7 @@ private fun TripHistoryCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = item.cityName,
+                    text = displayCityName,
                     style = MaterialTheme.typography.titleMedium,
                     color = MeterLabelWhite,
                     fontWeight = FontWeight.SemiBold,
@@ -477,7 +504,7 @@ private fun TripHistoryCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${item.distanceText}  |  ${item.durationText}",
+                    text = distanceDurationText,
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = MeterDigitGreen,
                     maxLines = 1,

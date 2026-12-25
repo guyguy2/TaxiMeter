@@ -2,6 +2,10 @@ package com.happypuppy.taximeter.services
 
 import android.os.Looper
 import com.happypuppy.taximeter.fakes.FakeFusedLocationProviderClient
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -44,9 +48,10 @@ class LocationServiceTest {
     fun `startLocationUpdates creates a background looper handle and stopLocationUpdates quits it`() {
         val handles = mutableListOf<FakeLooperHandle>()
         val capturing = FakeFusedLocationProviderClient.CapturingClient()
-        val service = LocationService(capturing.client) {
-            FakeLooperHandle().also { handles.add(it) }
-        }
+        val service = LocationService(
+            fusedLocationClient = capturing.client,
+            startCallbackLooper = { FakeLooperHandle().also { handles.add(it) } }
+        )
 
         assertTrue(service.startLocationUpdates())
         assertEquals(1, handles.size)
@@ -64,13 +69,48 @@ class LocationServiceTest {
     @Test
     fun `security exception releases the newly created looper handle immediately`() {
         val handles = mutableListOf<FakeLooperHandle>()
-        val service = LocationService(FakeFusedLocationProviderClient.withoutPermission()) {
-            FakeLooperHandle().also { handles.add(it) }
-        }
+        val service = LocationService(
+            fusedLocationClient = FakeFusedLocationProviderClient.withoutPermission(),
+            startCallbackLooper = { FakeLooperHandle().also { handles.add(it) } }
+        )
 
         assertFalse(service.startLocationUpdates())
         assertEquals(1, handles.size)
         assertEquals(1, handles.single().quitCalls)
+    }
+
+    @Test
+    fun `startLocationUpdates returns false without creating looper handle when permission check fails`() = runTest {
+        val handles = mutableListOf<FakeLooperHandle>()
+        val service = LocationService(
+            fusedLocationClient = FakeFusedLocationProviderClient.noOp(),
+            startCallbackLooper = { FakeLooperHandle().also { handles.add(it) } },
+            hasLocationPermission = { false }
+        )
+
+        assertFalse(service.startLocationUpdates())
+        assertEquals(0, handles.size)
+        assertNull(service.getLastKnownLocation())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `async registration failure releases looper handle and emits locationAvailability false`() = runTest {
+        val handles = mutableListOf<FakeLooperHandle>()
+        val service = LocationService(
+            fusedLocationClient = FakeFusedLocationProviderClient.failingAsync(),
+            startCallbackLooper = { FakeLooperHandle().also { handles.add(it) } }
+        )
+        val availabilityEvents = mutableListOf<Boolean>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            service.locationAvailability.collect { availabilityEvents.add(it) }
+        }
+
+        assertTrue(service.startLocationUpdates())
+        assertEquals(1, handles.size)
+        assertEquals(1, handles.single().quitCalls)
+        assertEquals(listOf(false), availabilityEvents)
+        collector.cancel()
     }
 
     @Test

@@ -1,9 +1,12 @@
 package com.happypuppy.taximeter.services
 
+import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.GpsFix
+import com.happypuppy.taximeter.domain.models.LocationPermissionAction
+import com.happypuppy.taximeter.domain.models.LocationPermissionLevel
 import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
 import com.happypuppy.taximeter.domain.models.TripStatus
@@ -19,6 +22,7 @@ import com.happypuppy.taximeter.fakes.SchedulerClock
 import com.happypuppy.taximeter.fakes.preSyncedRatesSynchronizer
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.utils.FareCalculator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -311,7 +315,12 @@ class TripSessionManagerTest {
         session.toggleDebugOverride(true)
         session.toggleDebugOverride(false)
 
-        assertEquals(2, provider.startCalls)
+        if (BuildConfig.DEBUG) {
+            assertEquals(2, provider.startCalls)
+        } else {
+            assertFalse(session.uiState.value.debugConfig.isDebugOverrideEnabled)
+            assertEquals(1, provider.startCalls)
+        }
     }
 
     @Test
@@ -526,5 +535,117 @@ class TripSessionManagerTest {
 
         assertFalse(session.uiState.value.showDisclaimerDialog)
         assertTrue(prefs.hasAcknowledgedDisclaimer)
+    }
+
+    @Test
+    fun `stopTrip suspended in saveTrip does not clear new trip snapshot after resetTrip and startTrip`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        session.startTrip()
+        tick(2)
+        val firstTripStart = tripRepo.activeSnapshot!!.startTimeMs
+
+        val saveGate = CompletableDeferred<Unit>()
+        tripRepo.saveTripGate = saveGate
+        session.stopTrip()
+
+        // While trip 1 is suspended inside saveTrip(), reset and start trip 2.
+        tick(1)
+        session.resetTrip()
+        session.startTrip()
+
+        // Release trip 1's saveTrip(); trip 1 is saved and trip 2's snapshot remains intact.
+        saveGate.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+
+        val savedTrips = tripRepo.trips.value
+        assertEquals(1, savedTrips.size)
+        assertEquals(firstTripStart, savedTrips.single().startTime)
+        val currentSnapshot = tripRepo.activeSnapshot
+        assertNotNull(currentSnapshot)
+        assertTrue(currentSnapshot!!.startTimeMs > firstTripStart)
+    }
+
+    @Test
+    fun `delayed snapshot suspended in saveActiveTripSnapshot does not resurrect after stopTrip and resetTrip`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        session.startTrip()
+        tick(SNAPSHOT_INTERVAL_TICKS - 1)
+
+        val snapshotGate = CompletableDeferred<Unit>()
+        tripRepo.saveSnapshotGate = snapshotGate
+        // Triggers the periodic 5s persistCurrentSnapshot(), suspended inside saveActiveTripSnapshot().
+        tick(1)
+
+        // Stop and reset while the periodic snapshot write is still in flight.
+        session.stopTrip()
+        session.resetTrip()
+
+        snapshotGate.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(tripRepo.activeSnapshot)
+        assertEquals(1, tripRepo.trips.value.size)
+    }
+
+    @Test
+    fun `coarse only permission marks approximate location without locationUnavailable and still resolves nearest city`() {
+        val tokyo = CityRate(
+            id = 2, cityName = "Tokyo", countryCode = "JP", isActive = false, currency = "¥",
+            baseFare = 500.0, perMileRate = 694.0, perKmRate = 431.0, perMinuteWait = 70.59,
+            minimumFare = 500.0, distanceUnit = DistanceUnit.KM, speedThreshold = 10.0,
+            latitude = 35.6762, longitude = 139.6503
+        )
+        cityRepo.cities.value = listOf(newYork.copy(latitude = 40.7128, longitude = -74.0060), tokyo)
+        cityRepo.activeCity.value = newYork.copy(latitude = 40.7128, longitude = -74.0060)
+
+        val provider = FakeLocationProvider()
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = false,
+            hasAcknowledgedDisclaimer = true
+        )
+        val session = createSession(provider, appPreferences = prefs)
+        assertEquals(newYork.id, session.uiState.value.activePricing?.id)
+
+        provider.lastKnownFix = GpsFix(latitude = 35.6812, longitude = 139.7671, accuracyMeters = 1000f, timestampMs = 1_000L)
+        session.onLocationPermissionResult(
+            level = LocationPermissionLevel.COARSE_ONLY,
+            action = LocationPermissionAction.REQUEST_PERMISSION
+        )
+
+        assertTrue(session.uiState.value.isApproximateLocationOnly)
+        assertFalse(session.uiState.value.locationUnavailable)
+        assertEquals(LocationPermissionLevel.COARSE_ONLY, session.uiState.value.locationPermissionLevel)
+        assertEquals(tokyo.id, session.uiState.value.nearestCityId)
+        assertEquals(tokyo.id, session.uiState.value.activePricing?.id)
+
+        session.onLocationPermissionResult(
+            level = LocationPermissionLevel.FINE,
+            action = LocationPermissionAction.OPEN_APP_SETTINGS
+        )
+
+        assertFalse(session.uiState.value.isApproximateLocationOnly)
+        assertFalse(session.uiState.value.locationUnavailable)
+        assertEquals(LocationPermissionLevel.FINE, session.uiState.value.locationPermissionLevel)
+        assertEquals(LocationPermissionAction.REQUEST_PERMISSION, session.uiState.value.locationPermissionAction)
+    }
+
+    @Test
+    fun `denied permission with OPEN_APP_SETTINGS updates locationPermissionAction`() {
+        val session = createSession()
+
+        session.onLocationPermissionResult(
+            level = LocationPermissionLevel.NONE,
+            action = LocationPermissionAction.OPEN_APP_SETTINGS
+        )
+
+        assertTrue(session.uiState.value.locationUnavailable)
+        assertFalse(session.uiState.value.isApproximateLocationOnly)
+        assertEquals(LocationPermissionLevel.NONE, session.uiState.value.locationPermissionLevel)
+        assertEquals(LocationPermissionAction.OPEN_APP_SETTINGS, session.uiState.value.locationPermissionAction)
     }
 }

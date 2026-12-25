@@ -1,11 +1,16 @@
 package com.happypuppy.taximeter.services
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.happypuppy.taximeter.domain.models.GpsFix
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,13 +21,27 @@ import javax.inject.Singleton
 @Singleton
 class LocationService internal constructor(
     private val fusedLocationClient: FusedLocationProviderClient,
-    private val startCallbackLooper: () -> CallbackLooperHandle
+    private val startCallbackLooper: () -> CallbackLooperHandle = { HandlerThreadLooperHandle() },
+    private val hasLocationPermission: () -> Boolean = { true }
 ) : LocationProvider {
 
     @Inject
-    constructor(fusedLocationClient: FusedLocationProviderClient) : this(
+    constructor(
+        fusedLocationClient: FusedLocationProviderClient,
+        @ApplicationContext context: Context
+    ) : this(
         fusedLocationClient = fusedLocationClient,
-        startCallbackLooper = { HandlerThreadLooperHandle() }
+        startCallbackLooper = { HandlerThreadLooperHandle() },
+        hasLocationPermission = {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+        }
     )
 
     // A shared flow, not a state flow: GpsFix is a data class, so a state flow would drop
@@ -60,6 +79,11 @@ class LocationService internal constructor(
      * has not been granted.
      */
     override fun startLocationUpdates(): Boolean {
+        if (!hasLocationPermission()) {
+            Log.w("LocationService", "Location permission not granted; GPS updates unavailable")
+            return false
+        }
+
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000)
             .setWaitForAccurateLocation(false)
             .setMinUpdateIntervalMillis(500)
@@ -75,10 +99,14 @@ class LocationService internal constructor(
                 locationRequest,
                 locationCallback,
                 looperHandle.looper
-            )
+            )?.addOnFailureListener { error ->
+                releaseLooperHandle(expected = looperHandle)
+                _locationAvailability.tryEmit(false)
+                Log.w("LocationService", "Async GPS registration failed", error)
+            }
             true
         } catch (e: SecurityException) {
-            releaseLooperHandle()
+            releaseLooperHandle(expected = looperHandle)
             Log.w("LocationService", "Location permission not granted; GPS updates unavailable", e)
             false
         }
@@ -90,6 +118,9 @@ class LocationService internal constructor(
     }
 
     override suspend fun getLastKnownLocation(): GpsFix? {
+        if (!hasLocationPermission()) {
+            return null
+        }
         return try {
             fusedLocationClient.lastLocation.await()?.toGpsFix()
         } catch (e: SecurityException) {
@@ -101,9 +132,12 @@ class LocationService internal constructor(
         }
     }
 
-    private fun releaseLooperHandle() {
+    private fun releaseLooperHandle(expected: CallbackLooperHandle? = null) {
         val handle = synchronized(looperLock) {
             val existing = activeLooperHandle
+            if (expected != null && existing !== expected) {
+                return
+            }
             activeLooperHandle = null
             existing
         }

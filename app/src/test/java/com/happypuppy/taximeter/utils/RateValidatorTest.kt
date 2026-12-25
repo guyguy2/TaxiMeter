@@ -113,6 +113,7 @@ class RateValidatorTest {
 
         assertFalse(result.isValid)
         assertEquals(RateField.entries.toSet(), result.fieldErrors.keys)
+        assertTrue(result.fieldErrors.values.all { it == RateValidationError.NegativeNumber })
     }
 
     @Test
@@ -130,7 +131,17 @@ class RateValidatorTest {
         val result = RateValidator.validate(draft, emptyList())
 
         assertFalse(result.isValid)
-        assertEquals(RateField.entries.toSet(), result.fieldErrors.keys)
+        assertEquals(
+            mapOf(
+                RateField.BASE_FARE to RateValidationError.FieldRequired(RateField.BASE_FARE),
+                RateField.PER_DISTANCE_RATE to RateValidationError.InvalidNumber,
+                RateField.PER_MINUTE_WAIT to RateValidationError.InvalidNumber,
+                RateField.SPEED_THRESHOLD to RateValidationError.InvalidNumber,
+                RateField.MINIMUM_FARE to RateValidationError.FieldRequired(RateField.MINIMUM_FARE),
+                RateField.INCLUDED_INITIAL_DISTANCE to RateValidationError.InvalidNumber
+            ),
+            result.fieldErrors
+        )
     }
 
     @Test
@@ -148,7 +159,17 @@ class RateValidatorTest {
         val result = RateValidator.validate(draft, emptyList())
 
         assertFalse(result.isValid)
-        assertEquals(RateField.entries.toSet(), result.fieldErrors.keys)
+        assertEquals(
+            mapOf(
+                RateField.BASE_FARE to RateValidationError.ExceedsMaximum("100000"),
+                RateField.PER_DISTANCE_RATE to RateValidationError.ExceedsMaximum("100000"),
+                RateField.PER_MINUTE_WAIT to RateValidationError.ExceedsMaximum("100000"),
+                RateField.SPEED_THRESHOLD to RateValidationError.ExceedsMaximum("200"),
+                RateField.MINIMUM_FARE to RateValidationError.ExceedsMaximum("100000"),
+                RateField.INCLUDED_INITIAL_DISTANCE to RateValidationError.ExceedsMaximum("50000")
+            ),
+            result.fieldErrors
+        )
     }
 
     @Test
@@ -160,7 +181,7 @@ class RateValidatorTest {
         val result = RateValidator.validate(validUsDraft(), surcharges)
 
         assertFalse(result.isValid)
-        assertTrue(result.surchargeErrors.containsKey(7))
+        assertEquals(RateValidationError.SurchargeNameRequired, result.surchargeErrors[7])
     }
 
     @Test
@@ -169,13 +190,25 @@ class RateValidatorTest {
             SurchargeDraft(localId = 1, name = "Negative Fixed", type = SurchargeType.FIXED, value = "-1"),
             SurchargeDraft(localId = 2, name = "Too High Fixed", type = SurchargeType.FIXED, value = "100001"),
             SurchargeDraft(localId = 3, name = "Too High Percent", type = SurchargeType.PERCENTAGE, value = "500.1"),
-            SurchargeDraft(localId = 4, name = "Text Percent", type = SurchargeType.PERCENTAGE, value = "twenty")
+            SurchargeDraft(localId = 4, name = "Text Percent", type = SurchargeType.PERCENTAGE, value = "twenty"),
+            SurchargeDraft(localId = 5, name = "Blank Fixed", type = SurchargeType.FIXED, value = " "),
+            SurchargeDraft(localId = 6, name = "Blank Percent", type = SurchargeType.PERCENTAGE, value = "")
         )
 
         val result = RateValidator.validate(validUsDraft(), surcharges)
 
         assertFalse(result.isValid)
-        assertEquals(setOf(1, 2, 3, 4), result.surchargeErrors.keys)
+        assertEquals(
+            mapOf(
+                1 to RateValidationError.NegativeNumber,
+                2 to RateValidationError.ExceedsMaximum("100000"),
+                3 to RateValidationError.ExceedsMaximum("500"),
+                4 to RateValidationError.InvalidNumber,
+                5 to RateValidationError.SurchargeValueRequired(SurchargeType.FIXED),
+                6 to RateValidationError.SurchargeValueRequired(SurchargeType.PERCENTAGE)
+            ),
+            result.surchargeErrors
+        )
     }
 
     @Test
@@ -191,7 +224,16 @@ class RateValidatorTest {
         val result = RateValidator.validate(validUsDraft(), surcharges)
 
         assertFalse(result.isValid)
-        assertEquals(setOf(1, 2, 3, 4, 5), result.surchargeErrors.keys)
+        assertEquals(
+            mapOf(
+                1 to RateValidationError.IncompleteTimeWindow,
+                2 to RateValidationError.IncompleteTimeWindow,
+                3 to RateValidationError.InvalidTimeWindowFormat,
+                4 to RateValidationError.InvalidTimeWindowFormat,
+                5 to RateValidationError.InvalidTimeWindowFormat
+            ),
+            result.surchargeErrors
+        )
     }
 
     @Test
@@ -207,6 +249,7 @@ class RateValidatorTest {
 
         assertFalse(result.isValid)
         assertEquals(setOf(1, 2, 3, 4), result.surchargeErrors.keys)
+        assertTrue(result.surchargeErrors.values.all { it == RateValidationError.InvalidDaysOfWeek })
     }
 
     @Test

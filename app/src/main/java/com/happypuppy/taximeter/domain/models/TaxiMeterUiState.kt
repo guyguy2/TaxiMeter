@@ -23,6 +23,8 @@ data class TaxiMeterUiState(
     val isHired: Boolean = false,       // Whether meter is in HIRED mode
     val currentRateNumber: Int = 1,     // Rate tier (1, 2, etc.) for display
     val locationUnavailable: Boolean = false, // Location permission denied or services off
+    val locationPermissionLevel: LocationPermissionLevel? = null, // Reported by host Activity
+    val locationPermissionAction: LocationPermissionAction = LocationPermissionAction.REQUEST_PERMISSION,
     val keepScreenOn: Boolean = false,  // Optional screen-awake toggle while viewing the meter
     val errorMessage: String? = null,   // Non-fatal repository or persistence error message
     // Wave 5: rates discovery & estimator disclaimer
@@ -32,7 +34,10 @@ data class TaxiMeterUiState(
     val showDisclaimerDialog: Boolean = false,
     val ratesDataVersion: Int? = null,
     val ratesVerifiedOn: String? = null
-)
+) {
+    val isApproximateLocationOnly: Boolean
+        get() = locationPermissionLevel == LocationPermissionLevel.COARSE_ONLY
+}
 
 enum class TripStatus {
     IDLE, IN_PROGRESS, COMPLETED, RECOVERED

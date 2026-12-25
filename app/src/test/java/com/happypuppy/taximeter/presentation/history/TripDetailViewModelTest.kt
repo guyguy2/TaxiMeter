@@ -1,5 +1,7 @@
 package com.happypuppy.taximeter.presentation.history
 
+import com.happypuppy.taximeter.R
+import com.happypuppy.taximeter.data.repository.TripRepository
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TripRecord
@@ -15,7 +17,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -71,10 +72,13 @@ class TripDetailViewModelTest {
         advanceUntilIdle()
 
         vm.onActualPaidInputChange("-5")
-        assertNotNull(vm.uiState.value.actualPaidError)
+        assertEquals(R.string.trip_detail_error_invalid_amount, vm.uiState.value.actualPaidErrorRes)
+
+        vm.onActualPaidInputChange("2000000")
+        assertEquals(R.string.trip_detail_error_amount_too_large, vm.uiState.value.actualPaidErrorRes)
 
         vm.onActualPaidInputChange("17.00")
-        assertNull(vm.uiState.value.actualPaidError)
+        assertNull(vm.uiState.value.actualPaidErrorRes)
         assertEquals(DifferenceStatus.ABOVE, vm.uiState.value.differenceStatus)
         assertTrue(vm.uiState.value.differenceText!!.contains("2.50"))
 
@@ -110,6 +114,33 @@ class TripDetailViewModelTest {
         vm.loadTrip(999)
         advanceUntilIdle()
         assertTrue(vm.uiState.value.notFound)
+    }
+
+    @Test
+    fun loadTripFailure_setsSafeLocalizedErrorRes() = runTest {
+        val failingTripRepo = object : TripRepository by tripRepo {
+            override suspend fun getTripById(tripId: Int): Result<TripRecord?> =
+                Result.failure(RuntimeException("SQLITE_CORRUPT: internal detail"))
+        }
+
+        val vm = TripDetailViewModel(failingTripRepo, cityRepo)
+        vm.loadTrip(10)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals(R.string.trip_detail_error_load_failed, state.errorMessageRes)
+    }
+
+    @Test
+    fun loadTripWithMissingCity_leavesCityNameBlankForLocalizedUiFallback() = runTest {
+        tripRepo.trips.value = listOf(sampleTrip(actualPaid = null))
+
+        val vm = TripDetailViewModel(tripRepo, cityRepo)
+        vm.loadTrip(10)
+        advanceUntilIdle()
+
+        assertEquals("", vm.uiState.value.cityName)
     }
 
     private fun sampleCity() = CityRate(

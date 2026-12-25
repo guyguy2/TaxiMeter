@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,16 +47,18 @@ import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.ui.theme.MeterButtonTeal
+import com.happypuppy.taximeter.ui.theme.MeterControlBorder
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
 import com.happypuppy.taximeter.ui.theme.MeterGlassBackground
-import com.happypuppy.taximeter.ui.theme.MeterGlassBorderLight
 import com.happypuppy.taximeter.ui.theme.MeterHiredGreen
 import com.happypuppy.taximeter.ui.theme.MeterLabelGray
 import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
 import com.happypuppy.taximeter.ui.theme.MeterPanelBackground
 import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 import com.happypuppy.taximeter.utils.NearestCitySelector
+import com.happypuppy.taximeter.utils.TripSummaryFormatter
 import com.happypuppy.taximeter.utils.UnitConversions
+import java.text.NumberFormat
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,7 +138,8 @@ fun CityPickerContent(
             text = stringResource(R.string.city_picker_title),
             color = MeterLabelWhite,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
         )
 
         if (isTripLocked) {
@@ -166,7 +171,7 @@ fun CityPickerContent(
                 focusedTextColor = MeterLabelWhite,
                 unfocusedTextColor = MeterLabelWhite,
                 focusedBorderColor = MeterButtonTeal,
-                unfocusedBorderColor = MeterGlassBorderLight,
+                unfocusedBorderColor = MeterControlBorder,
                 focusedContainerColor = MeterGlassBackground,
                 unfocusedContainerColor = MeterGlassBackground,
                 cursorColor = MeterButtonTeal
@@ -217,9 +222,15 @@ private fun CityPickerRow(
     onSelect: () -> Unit,
     onEdit: () -> Unit
 ) {
-    val borderColor = if (isSelected) MeterButtonTeal else MeterGlassBorderLight
+    val borderColor = if (isSelected) MeterButtonTeal else MeterControlBorder
     val backgroundColor = if (isSelected) MeterButtonTeal.copy(alpha = 0.14f) else MeterGlassBackground
     val isLargeFont = isLargeFontScale()
+    val cityTitle = stringResource(
+        R.string.city_picker_name_country_format,
+        city.cityName,
+        city.countryCode
+    )
+    val rateSummary = rememberLocalizedRateSummary(city, distanceMeters)
     val rowModifier = Modifier
         .fillMaxWidth()
         .background(backgroundColor, RoundedCornerShape(8.dp))
@@ -233,7 +244,7 @@ private fun CityPickerRow(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "${city.cityName} (${city.countryCode})",
+                text = cityTitle,
                 color = MeterLabelWhite,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -260,7 +271,7 @@ private fun CityPickerRow(
                 }
             }
             Text(
-                text = formatRateSummary(city, distanceMeters),
+                text = rateSummary,
                 color = MeterLabelGray,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 3,
@@ -301,7 +312,7 @@ private fun CityPickerRow(
                     itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${city.cityName} (${city.countryCode})",
+                        text = cityTitle,
                         color = MeterLabelWhite,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -322,7 +333,7 @@ private fun CityPickerRow(
                     }
                 }
                 Text(
-                    text = formatRateSummary(city, distanceMeters),
+                    text = rateSummary,
                     color = MeterLabelGray,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
@@ -365,25 +376,64 @@ internal fun CityStatusChip(
     )
 }
 
-internal fun formatRateSummary(city: CityRate, distanceMeters: Double?): String {
+@Composable
+private fun rememberLocalizedRateSummary(
+    city: CityRate,
+    distanceMeters: Double?
+): String {
+    val locale = Locale.getDefault()
+    val baseAmount = TripSummaryFormatter.formatCurrencyAmount(city.baseFare, city.currency, locale)
     val unitRate = when (city.distanceUnit) {
-        DistanceUnit.MILE -> "${formatMoney(city.currency, city.perMileRate)}/mi"
-        DistanceUnit.KM -> "${formatMoney(city.currency, city.perKmRate)}/km"
+        DistanceUnit.MILE -> stringResource(
+            R.string.city_picker_rate_per_mile,
+            TripSummaryFormatter.formatCurrencyAmount(city.perMileRate, city.currency, locale)
+        )
+        DistanceUnit.KM -> stringResource(
+            R.string.city_picker_rate_per_km,
+            TripSummaryFormatter.formatCurrencyAmount(city.perKmRate, city.currency, locale)
+        )
     }
-    val base = "${formatMoney(city.currency, city.baseFare)} base + $unitRate"
-    if (distanceMeters == null) return base
+    val baseSummary = stringResource(R.string.city_picker_rate_summary, baseAmount, unitRate)
+    if (distanceMeters == null) return baseSummary
+    val distanceNumber = formatDistanceAwayNumber(city.distanceUnit, distanceMeters, locale)
     val distanceText = when (city.distanceUnit) {
-        DistanceUnit.MILE -> String.format(Locale.US, "%.1f mi away", UnitConversions.metersToMiles(distanceMeters))
-        DistanceUnit.KM -> String.format(Locale.US, "%.1f km away", distanceMeters / 1000.0)
+        DistanceUnit.MILE -> stringResource(R.string.city_picker_distance_miles_away, distanceNumber)
+        DistanceUnit.KM -> stringResource(R.string.city_picker_distance_km_away, distanceNumber)
     }
-    return "$base - $distanceText"
+    return stringResource(R.string.city_picker_rate_summary_with_distance, baseSummary, distanceText)
 }
 
-private fun formatMoney(currency: String, amount: Double): String {
-    val formatted = if (currency == "¥") {
-        String.format(Locale.US, "%.0f", amount)
-    } else {
-        String.format(Locale.US, "%.2f", amount)
+internal fun formatDistanceAwayNumber(
+    distanceUnit: DistanceUnit,
+    distanceMeters: Double,
+    locale: Locale = Locale.getDefault()
+): String {
+    val value = when (distanceUnit) {
+        DistanceUnit.MILE -> UnitConversions.metersToMiles(distanceMeters)
+        DistanceUnit.KM -> distanceMeters / 1000.0
     }
-    return "$currency$formatted"
+    val formatter = NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits = 1
+        maximumFractionDigits = 1
+    }
+    return formatter.format(value)
+}
+
+internal fun formatRateSummary(
+    city: CityRate,
+    distanceMeters: Double?,
+    locale: Locale = Locale.getDefault()
+): String {
+    val unitRate = when (city.distanceUnit) {
+        DistanceUnit.MILE -> "${TripSummaryFormatter.formatCurrencyAmount(city.perMileRate, city.currency, locale)}/mi"
+        DistanceUnit.KM -> "${TripSummaryFormatter.formatCurrencyAmount(city.perKmRate, city.currency, locale)}/km"
+    }
+    val base = "${TripSummaryFormatter.formatCurrencyAmount(city.baseFare, city.currency, locale)} base + $unitRate"
+    if (distanceMeters == null) return base
+    val distanceNumber = formatDistanceAwayNumber(city.distanceUnit, distanceMeters, locale)
+    val distanceText = when (city.distanceUnit) {
+        DistanceUnit.MILE -> "$distanceNumber mi away"
+        DistanceUnit.KM -> "$distanceNumber km away"
+    }
+    return "$base - $distanceText"
 }

@@ -235,4 +235,3 @@ internal fun speedUnitLabel(distanceUnit: DistanceUnit): String = when (distance
     DistanceUnit.MILE -> "mph"
     DistanceUnit.KM -> "km/h"
 }
-

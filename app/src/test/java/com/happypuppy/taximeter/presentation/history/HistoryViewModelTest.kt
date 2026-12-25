@@ -1,5 +1,7 @@
 package com.happypuppy.taximeter.presentation.history
 
+import com.happypuppy.taximeter.R
+import com.happypuppy.taximeter.data.repository.TripRepository
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TripRecord
@@ -7,6 +9,8 @@ import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeTripRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -97,6 +101,32 @@ class HistoryViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.trips.isEmpty())
         assertEquals(0, vm.uiState.value.totals.tripCount)
+    }
+
+    @Test
+    fun loadTripsFailure_setsSafeLocalizedErrorRes() = runTest {
+        val failingTripRepo = object : TripRepository by tripRepo {
+            override fun getAllTrips(): Flow<List<TripRecord>> = flow {
+                throw RuntimeException("SQLITE_CORRUPT: internal detail")
+            }
+        }
+
+        val vm = HistoryViewModel(failingTripRepo, cityRepo)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals(R.string.history_error_load_failed, state.errorMessageRes)
+    }
+
+    @Test
+    fun missingCity_leavesCityNameBlankForLocalizedUiFallback() = runTest {
+        tripRepo.trips.value = listOf(sampleTrip(id = 3, cityId = 999, fare = 11.0, duration = 200))
+
+        val vm = HistoryViewModel(tripRepo, cityRepo)
+        advanceUntilIdle()
+
+        assertEquals("", vm.uiState.value.trips.single().cityName)
     }
 
     private fun sampleCity(id: Int, name: String, currency: String) = CityRate(

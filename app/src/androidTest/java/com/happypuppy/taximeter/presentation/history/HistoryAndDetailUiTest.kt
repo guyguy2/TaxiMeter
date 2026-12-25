@@ -2,17 +2,24 @@ package com.happypuppy.taximeter.presentation.history
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TripRecord
 import com.happypuppy.taximeter.presentation.about.AboutScreen
 import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -151,6 +158,209 @@ class HistoryAndDetailUiTest {
         composeRule.onNodeWithText("Open-source licenses").performScrollTo().performClick()
         composeRule.onNodeWithText("Close").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Happy Puppy Apps").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun historyCard_mergesVisibleTextsWithoutContentDescriptionShadowing() {
+        val paidItem = TripHistoryItemUiModel(
+            id = 1,
+            cityName = "New York City",
+            dateTimeText = "Dec 19, 2026, 4:00 PM",
+            distanceText = "2.00 mi",
+            durationText = "12:00",
+            estimatedFareText = "$14.50",
+            actualPaidText = "$17.00",
+            currency = "$",
+            record = sampleRecord(id = 1)
+        )
+        val estimateOnlyItem = TripHistoryItemUiModel(
+            id = 2,
+            cityName = "Chicago",
+            dateTimeText = "Dec 18, 2026, 9:15 AM",
+            distanceText = "3.10 mi",
+            durationText = "15:00",
+            estimatedFareText = "$18.75",
+            actualPaidText = null,
+            currency = "$",
+            record = sampleRecord(id = 2).copy(actualPaidAmount = null)
+        )
+
+        composeRule.setContent {
+            TaxiMeterTheme {
+                HistoryContent(
+                    state = HistoryUiState(
+                        isLoading = false,
+                        trips = listOf(paidItem, estimateOnlyItem),
+                        totals = HistoryTotalsUiModel(
+                            tripCount = 2,
+                            totalFareSummary = "$33.25",
+                            totalDurationText = "27:00"
+                        )
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onBack = {},
+                    onTripClick = {},
+                    onDeleteTrip = {},
+                    onDeleteAllTrips = {},
+                    onDismissError = {}
+                )
+            }
+        }
+
+        val paidNode = composeRule.onNodeWithText("New York City").fetchSemanticsNode()
+        assertFalse(
+            "TripHistoryCard must not set ContentDescription that shadows visible text",
+            SemanticsProperties.ContentDescription in paidNode.config
+        )
+        val paidTexts = paidNode.config[SemanticsProperties.Text].map { it.text }
+        assertEquals("Merged card texts must not contain duplicates: $paidTexts", paidTexts.size, paidTexts.distinct().size)
+        assertTrue(paidTexts.contains("New York City"))
+        assertTrue(paidTexts.contains("Dec 19, 2026, 4:00 PM"))
+        assertTrue(paidTexts.any { it.contains("2.00 mi") && it.contains("12:00") })
+        assertTrue(paidTexts.contains("$14.50"))
+        assertTrue(paidTexts.contains("Paid $17.00"))
+
+        val estimateNode = composeRule.onNodeWithText("Chicago").fetchSemanticsNode()
+        assertFalse(
+            "Estimate-only TripHistoryCard must not set ContentDescription",
+            SemanticsProperties.ContentDescription in estimateNode.config
+        )
+        val estimateTexts = estimateNode.config[SemanticsProperties.Text].map { it.text }
+        assertEquals("Merged estimate card texts must not contain duplicates: $estimateTexts", estimateTexts.size, estimateTexts.distinct().size)
+        assertTrue(estimateTexts.contains("Chicago"))
+        assertTrue(estimateTexts.contains("Dec 18, 2026, 9:15 AM"))
+        assertTrue(estimateTexts.any { it.contains("3.10 mi") && it.contains("15:00") })
+        assertTrue(estimateTexts.contains("$18.75"))
+        assertTrue(estimateTexts.contains("ESTIMATE"))
+    }
+
+    @Test
+    fun historyEmptyStateWithError_displaysPoliteLiveRegionBanner() {
+        composeRule.setContent {
+            TaxiMeterTheme {
+                HistoryContent(
+                    state = HistoryUiState(
+                        isLoading = false,
+                        trips = emptyList(),
+                        errorMessageRes = R.string.history_error_load_failed
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onBack = {},
+                    onTripClick = {},
+                    onDeleteTrip = {},
+                    onDeleteAllTrips = {},
+                    onDismissError = {}
+                )
+            }
+        }
+
+        composeRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
+                hasAnyDescendant(hasText("Unable to load trip history."))
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("No trips yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun historyErrorBannerAndTotalsHeader_exposeLiveRegionAndHeadingSemantics() {
+        val item = TripHistoryItemUiModel(
+            id = 1,
+            cityName = "New York City",
+            dateTimeText = "Dec 19, 2026, 4:00 PM",
+            distanceText = "2.00 mi",
+            durationText = "12:00",
+            estimatedFareText = "$14.50",
+            actualPaidText = null,
+            currency = "$",
+            record = sampleRecord(id = 1)
+        )
+
+        composeRule.setContent {
+            TaxiMeterTheme {
+                HistoryContent(
+                    state = HistoryUiState(
+                        isLoading = false,
+                        trips = listOf(item),
+                        totals = HistoryTotalsUiModel(
+                            tripCount = 1,
+                            totalFareSummary = "$14.50",
+                            totalDurationText = "12:00"
+                        ),
+                        errorMessageRes = R.string.history_error_delete_failed
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onBack = {},
+                    onTripClick = {},
+                    onDeleteTrip = {},
+                    onDeleteAllTrips = {},
+                    onDismissError = {}
+                )
+            }
+        }
+
+        composeRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
+                hasAnyDescendant(hasText("Unable to delete trip."))
+        ).assertIsDisplayed()
+        composeRule.onNode(
+            hasText("ESTIMATED TOTALS") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun tripDetail_exposesPoliteLiveRegionsAndSectionHeadings() {
+        composeRule.setContent {
+            TaxiMeterTheme {
+                TripDetailContent(
+                    state = TripDetailUiState(
+                        isLoading = false,
+                        trip = sampleRecord(id = 1),
+                        cityName = "New York City",
+                        currency = "$",
+                        distanceUnit = DistanceUnit.MILE,
+                        dateTimeText = "Dec 19, 2026, 4:00 PM",
+                        distanceText = "2.00 mi",
+                        durationText = "12:00",
+                        baseFareText = "$3.00",
+                        distanceFareText = "$7.00",
+                        waitingFareText = "$2.00",
+                        surchargesFareText = "$2.50",
+                        surchargesDetailLines = listOf("Congestion: +$2.50"),
+                        estimatedTotalText = "$14.50",
+                        actualPaidInput = "17.00",
+                        differenceText = "+$2.50",
+                        differenceStatus = DifferenceStatus.ABOVE,
+                        savedBannerVisible = true,
+                        errorMessageRes = R.string.trip_detail_error_save_paid_failed
+                    ),
+                    onBack = {},
+                    onShare = {},
+                    onActualPaidChange = {},
+                    onSaveActualPaid = {},
+                    onClearActualPaid = {},
+                    onDeleteTrip = {},
+                    onDismissError = {}
+                )
+            }
+        }
+
+        composeRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
+                hasAnyDescendant(hasText("Unable to save actual amount paid."))
+        ).assertIsDisplayed()
+
+        composeRule.onNode(
+            hasText("Fare Breakdown") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        ).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNode(
+            hasText("What I Actually Paid") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        ).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNode(
+            hasText("Saved actual amount paid.") and
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        ).performScrollTo().assertIsDisplayed()
     }
 
     private fun sampleRecord(id: Int) = TripRecord(

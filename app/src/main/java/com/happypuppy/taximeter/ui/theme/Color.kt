@@ -23,6 +23,7 @@ val MeterBezelOuter = Color(0xFF282828)      // Top machined casing highlight
 val MeterBezelInner = Color(0xFF121212)      // Lower shaded faceplate tone
 val MeterGlassBackground = Color(0xFF050505) // Recessed smoked-glass LED cavity
 val MeterGlassBorderLight = Color(0xFF3C3C3C)// Metallic inset rim catchlight
+val MeterControlBorder = Color(0xFF757575)   // Interactive border (>= 3.0:1 on #1A1A1A and #050505)
 val MeterScrewMetal = Color(0xFF4C4C4C)      // Corner faceplate screw metal
 val MeterScrewSlot = Color(0xFF121212)       // Corner screw slot recess
 val MeterPlaqueText = Color(0xFFC8C8C8)      // Silkscreened faceplate label

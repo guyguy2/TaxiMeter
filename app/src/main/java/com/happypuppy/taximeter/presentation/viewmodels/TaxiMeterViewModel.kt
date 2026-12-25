@@ -1,7 +1,10 @@
 package com.happypuppy.taximeter.presentation.viewmodels
 
 import androidx.lifecycle.ViewModel
+import com.happypuppy.taximeter.BuildConfig
 import com.happypuppy.taximeter.domain.models.DebugTripState
+import com.happypuppy.taximeter.domain.models.LocationPermissionAction
+import com.happypuppy.taximeter.domain.models.LocationPermissionLevel
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.services.STALE_SPEED_TIMEOUT_MS
 import com.happypuppy.taximeter.services.TripSessionManager
@@ -31,6 +34,11 @@ class TaxiMeterViewModel @Inject constructor(
 
     fun finishRecoveredTrip() = sessionManager.finishRecoveredTrip()
 
+    fun onLocationPermissionResult(
+        level: LocationPermissionLevel,
+        action: LocationPermissionAction = LocationPermissionAction.REQUEST_PERMISSION
+    ) = sessionManager.onLocationPermissionResult(level, action)
+
     fun onLocationPermissionResult(granted: Boolean) =
         sessionManager.onLocationPermissionResult(granted)
 
@@ -44,15 +52,25 @@ class TaxiMeterViewModel @Inject constructor(
 
     fun clearError() = sessionManager.clearError()
 
-    fun toggleDebugOverride(enabled: Boolean) = sessionManager.toggleDebugOverride(enabled)
+    fun toggleDebugOverride(enabled: Boolean) {
+        if (BuildConfig.DEBUG) sessionManager.toggleDebugOverride(enabled)
+    }
 
-    fun setDebugCity(cityId: Int) = sessionManager.setDebugCity(cityId)
+    fun setDebugCity(cityId: Int) {
+        if (BuildConfig.DEBUG) sessionManager.setDebugCity(cityId)
+    }
 
-    fun setDebugTripState(debugState: DebugTripState) = sessionManager.setDebugTripState(debugState)
+    fun setDebugTripState(debugState: DebugTripState) {
+        if (BuildConfig.DEBUG) sessionManager.setDebugTripState(debugState)
+    }
 
-    fun setDebugSpeed(speed: Float) = sessionManager.setDebugSpeed(speed)
+    fun setDebugSpeed(speed: Float) {
+        if (BuildConfig.DEBUG) sessionManager.setDebugSpeed(speed)
+    }
 
-    fun addDebugDistance(distance: Double) = sessionManager.addDebugDistance(distance)
+    fun addDebugDistance(distance: Double) {
+        if (BuildConfig.DEBUG) sessionManager.addDebugDistance(distance)
+    }
 
     companion object {
         const val STALE_SPEED_TIMEOUT = STALE_SPEED_TIMEOUT_MS

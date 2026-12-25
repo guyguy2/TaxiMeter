@@ -15,7 +15,8 @@ import java.time.ZoneOffset
 class FakeAppPreferences(
     override var appliedRatesDataVersion: Int = 0,
     override var hasSelectedInitialCity: Boolean = false,
-    override var hasAcknowledgedDisclaimer: Boolean = true
+    override var hasAcknowledgedDisclaimer: Boolean = true,
+    override var hasRequestedLocationPermission: Boolean = false
 ) : AppPreferences
 
 class FakeBundledRatesSource(

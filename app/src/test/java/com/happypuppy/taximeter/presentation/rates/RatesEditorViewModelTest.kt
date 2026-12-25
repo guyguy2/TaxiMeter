@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.presentation.rates
 
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.data.rates.BundledCityRate
 import com.happypuppy.taximeter.data.rates.BundledRatesDataset
 import com.happypuppy.taximeter.data.rates.BundledSurcharge
@@ -13,6 +14,7 @@ import com.happypuppy.taximeter.fakes.FakeBundledRatesSource
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
 import com.happypuppy.taximeter.utils.RateField
+import com.happypuppy.taximeter.utils.RateValidationError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -179,7 +181,7 @@ class RatesEditorViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.savedSuccessfully)
-        assertNull(state.errorMessage)
+        assertNull(state.errorMessageRes)
 
         val savedCity = cityRepository.getCityById(nycCity.id).getOrThrow()
         assertNotNull(savedCity)
@@ -229,7 +231,10 @@ class RatesEditorViewModelTest {
 
         viewModel.onBaseFareChange("-2.00")
         assertFalse(viewModel.uiState.value.validation.isValid)
-        assertTrue(viewModel.uiState.value.validation.fieldErrors.containsKey(RateField.BASE_FARE))
+        assertEquals(
+            RateValidationError.NegativeNumber,
+            viewModel.uiState.value.validation.fieldErrors[RateField.BASE_FARE]
+        )
 
         viewModel.saveChanges()
 
@@ -291,6 +296,58 @@ class RatesEditorViewModelTest {
         viewModel.clearTransientFlags()
         assertFalse(viewModel.uiState.value.resetSuccessfully)
         assertFalse(viewModel.uiState.value.savedSuccessfully)
-        assertNull(viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.errorMessageRes)
+    }
+
+    @Test
+    fun `loadCity called twice for same cityId preserves in-progress edits across rotation`() {
+        val viewModel = createViewModel()
+        viewModel.loadCity(nycCity.id)
+
+        viewModel.onBaseFareChange("9.99")
+        viewModel.onAddSurcharge(
+            name = "Bridge Toll",
+            type = SurchargeType.FIXED,
+            value = "6.50"
+        )
+
+        // Simulate activity recreation / LaunchedEffect(cityId) re-running after rotation.
+        viewModel.loadCity(nycCity.id)
+
+        val state = viewModel.uiState.value
+        assertEquals("9.99", state.draft.baseFare)
+        assertTrue(state.surcharges.any { it.name == "Bridge Toll" && it.value == "6.50" })
+    }
+
+    @Test
+    fun `loadCity failure sets safe localized error resource and allows retry`() {
+        val viewModel = createViewModel()
+        cityRepository.nextFailure = RuntimeException("SQLITE_CORRUPT: internal detail")
+
+        viewModel.loadCity(nycCity.id)
+
+        assertEquals(R.string.rates_error_load_failed, viewModel.uiState.value.errorMessageRes)
+        assertNull(viewModel.uiState.value.city)
+
+        // Retry after failure must not be blocked by loadedCityId.
+        viewModel.loadCity(nycCity.id)
+
+        assertNull(viewModel.uiState.value.errorMessageRes)
+        assertEquals(nycCity, viewModel.uiState.value.city)
+    }
+
+    @Test
+    fun `saveChanges failure sets safe localized error resource without leaking exception detail`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.loadCity(nycCity.id)
+        viewModel.onBaseFareChange("4.25")
+        cityRepository.nextFailure = RuntimeException("SQLITE_CORRUPT: internal detail")
+
+        viewModel.saveChanges()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.savedSuccessfully)
+        assertFalse(state.isSaving)
+        assertEquals(R.string.rates_error_save_failed, state.errorMessageRes)
     }
 }

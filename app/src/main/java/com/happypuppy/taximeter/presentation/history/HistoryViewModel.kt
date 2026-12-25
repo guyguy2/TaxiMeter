@@ -1,8 +1,11 @@
 package com.happypuppy.taximeter.presentation.history
 
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.data.repository.CityRepository
 import com.happypuppy.taximeter.data.repository.TripRepository
 import com.happypuppy.taximeter.domain.models.DistanceUnit
@@ -45,7 +48,7 @@ data class HistoryUiState(
     val totals: HistoryTotalsUiModel = HistoryTotalsUiModel(),
     val lastDeletedTrip: TripRecord? = null,
     val undoEventId: Int = 0,
-    val errorMessage: String? = null
+    @get:StringRes val errorMessageRes: Int? = null
 )
 
 @HiltViewModel
@@ -72,7 +75,7 @@ class HistoryViewModel @Inject constructor(
                 val cityById = cities.associateBy { it.id }
                 val items = trips.map { trip ->
                     val city = cityById[trip.cityId]
-                    val cityName = city?.cityName ?: "Unknown City"
+                    val cityName = city?.cityName.orEmpty()
                     val currency = city?.currency ?: "$"
                     val unit = city?.distanceUnit ?: DistanceUnit.KM
                     TripHistoryItemUiModel(
@@ -106,10 +109,11 @@ class HistoryViewModel @Inject constructor(
                 )
             }
                 .catch { e ->
+                    Log.w(TAG, "Failed to load trip history", e)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = e.message ?: "Unable to load trip history."
+                            errorMessageRes = R.string.history_error_load_failed
                         )
                     }
                 }
@@ -137,8 +141,9 @@ class HistoryViewModel @Inject constructor(
                         )
                     }
                 }
-                .onFailure {
-                    _uiState.update { it.copy(errorMessage = "Unable to delete trip.") }
+                .onFailure { error ->
+                    Log.w(TAG, "Failed to delete trip id=${trip.id}", error)
+                    _uiState.update { it.copy(errorMessageRes = R.string.history_error_delete_failed) }
                 }
         }
     }
@@ -148,8 +153,9 @@ class HistoryViewModel @Inject constructor(
         _uiState.update { it.copy(lastDeletedTrip = null) }
         viewModelScope.launch {
             tripRepository.saveTrip(deleted)
-                .onFailure {
-                    _uiState.update { it.copy(errorMessage = "Unable to restore trip.") }
+                .onFailure { error ->
+                    Log.w(TAG, "Failed to restore trip id=${deleted.id}", error)
+                    _uiState.update { it.copy(errorMessageRes = R.string.history_error_restore_failed) }
                 }
         }
     }
@@ -162,11 +168,18 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             tripRepository.deleteAllTrips()
                 .onSuccess { _uiState.update { it.copy(lastDeletedTrip = null) } }
-                .onFailure { _uiState.update { it.copy(errorMessage = "Unable to clear trip history.") } }
+                .onFailure { error ->
+                    Log.w(TAG, "Failed to clear trip history", error)
+                    _uiState.update { it.copy(errorMessageRes = R.string.history_error_clear_all_failed) }
+                }
         }
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(errorMessageRes = null) }
+    }
+
+    private companion object {
+        const val TAG = "HistoryViewModel"
     }
 }

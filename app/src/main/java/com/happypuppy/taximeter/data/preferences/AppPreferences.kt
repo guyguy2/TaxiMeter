@@ -12,6 +12,7 @@ interface AppPreferences {
     var appliedRatesDataVersion: Int
     var hasSelectedInitialCity: Boolean
     var hasAcknowledgedDisclaimer: Boolean
+    var hasRequestedLocationPermission: Boolean
 }
 
 @Singleton
@@ -40,10 +41,17 @@ class SharedPrefsAppPreferences @Inject constructor(
             prefs.edit { putBoolean(KEY_DISCLAIMER_ACK, value) }
         }
 
+    override var hasRequestedLocationPermission: Boolean
+        get() = prefs.getBoolean(KEY_HAS_REQUESTED_LOCATION_PERMISSION, false)
+        set(value) {
+            prefs.edit { putBoolean(KEY_HAS_REQUESTED_LOCATION_PERMISSION, value) }
+        }
+
     private companion object {
         const val PREFS_NAME = "taximeter_prefs"
         const val KEY_RATES_DATA_VERSION = "applied_rates_data_version"
         const val KEY_INITIAL_CITY_SELECTED = "has_selected_initial_city"
         const val KEY_DISCLAIMER_ACK = "has_acknowledged_disclaimer"
+        const val KEY_HAS_REQUESTED_LOCATION_PERMISSION = "has_requested_location_permission"
     }
 }

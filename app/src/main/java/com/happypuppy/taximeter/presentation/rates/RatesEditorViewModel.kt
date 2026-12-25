@@ -1,7 +1,10 @@
 package com.happypuppy.taximeter.presentation.rates
 
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.data.rates.RatesDatasetSynchronizer
 import com.happypuppy.taximeter.data.repository.CityRepository
 import com.happypuppy.taximeter.data.repository.SurchargeRepository
@@ -33,7 +36,7 @@ data class RatesEditorUiState(
     val validation: RateValidationResult = RateValidationResult(),
     val hasBundledDefault: Boolean = false,
     val isSaving: Boolean = false,
-    val errorMessage: String? = null,
+    @get:StringRes val errorMessageRes: Int? = null,
     val savedSuccessfully: Boolean = false,
     val resetSuccessfully: Boolean = false
 )
@@ -50,25 +53,31 @@ class RatesEditorViewModel @Inject constructor(
     val uiState: StateFlow<RatesEditorUiState> = _uiState.asStateFlow()
 
     private var nextLocalSurchargeId = 1
+    private var loadedCityId: Int? = null
 
     fun loadCity(cityId: Int) {
+        if (loadedCityId == cityId && _uiState.value.city != null) return
+        loadedCityId = cityId
         viewModelScope.launch {
             val cityResult = cityRepository.getCityById(cityId)
             val city = cityResult.getOrElse { error ->
+                loadedCityId = null
+                Log.w(TAG, "Failed to load city rates for cityId=$cityId", error)
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = error.message ?: "Failed to load city rates"
+                        errorMessageRes = R.string.rates_error_load_failed
                     )
                 }
                 return@launch
             }
             if (city == null) {
+                loadedCityId = null
                 _uiState.update {
                     it.copy(
                         city = null,
                         isSaving = false,
-                        errorMessage = "City not found"
+                        errorMessageRes = R.string.rates_error_city_not_found
                     )
                 }
                 return@launch
@@ -89,7 +98,7 @@ class RatesEditorViewModel @Inject constructor(
                 validation = validation,
                 hasBundledDefault = ratesSynchronizer.hasBundledDefault(city),
                 isSaving = false,
-                errorMessage = null,
+                errorMessageRes = null,
                 savedSuccessfully = false,
                 resetSuccessfully = false
             )
@@ -141,7 +150,7 @@ class RatesEditorViewModel @Inject constructor(
             state.copy(
                 draft = nextDraft,
                 validation = RateValidator.validate(nextDraft, state.surcharges),
-                errorMessage = null
+                errorMessageRes = null
             )
         }
     }
@@ -255,15 +264,15 @@ class RatesEditorViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null, savedSuccessfully = false) }
+            _uiState.update { it.copy(isSaving = true, errorMessageRes = null, savedSuccessfully = false) }
 
             val cityUpdateResult = cityRepository.updateCity(updatedCity)
             if (cityUpdateResult.isFailure) {
+                Log.w(TAG, "Failed to save city rates for cityId=${city.id}", cityUpdateResult.exceptionOrNull())
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = cityUpdateResult.exceptionOrNull()?.message
-                            ?: "Failed to save city rates"
+                        errorMessageRes = R.string.rates_error_save_failed
                     )
                 }
                 return@launch
@@ -274,11 +283,11 @@ class RatesEditorViewModel @Inject constructor(
                 surcharges = updatedSurcharges
             )
             if (surchargesResult.isFailure) {
+                Log.w(TAG, "Failed to save surcharges for cityId=${city.id}", surchargesResult.exceptionOrNull())
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = surchargesResult.exceptionOrNull()?.message
-                            ?: "Failed to save surcharges"
+                        errorMessageRes = R.string.rates_error_save_surcharges_failed
                     )
                 }
                 return@launch
@@ -289,7 +298,7 @@ class RatesEditorViewModel @Inject constructor(
                     city = updatedCity,
                     validation = validation,
                     isSaving = false,
-                    errorMessage = null,
+                    errorMessageRes = null,
                     savedSuccessfully = true
                 )
             }
@@ -302,14 +311,15 @@ class RatesEditorViewModel @Inject constructor(
         if (current.isSaving) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, errorMessage = null, resetSuccessfully = false) }
+            _uiState.update { it.copy(isSaving = true, errorMessageRes = null, resetSuccessfully = false) }
 
             val resetResult = ratesSynchronizer.resetCityToDefault(city.id)
             val restoredCity = resetResult.getOrElse { error ->
+                Log.w(TAG, "Failed to reset city rates for cityId=${city.id}", error)
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = error.message ?: "Failed to reset city rates"
+                        errorMessageRes = R.string.rates_error_reset_failed
                     )
                 }
                 return@launch
@@ -330,7 +340,7 @@ class RatesEditorViewModel @Inject constructor(
                 validation = validation,
                 hasBundledDefault = ratesSynchronizer.hasBundledDefault(restoredCity),
                 isSaving = false,
-                errorMessage = null,
+                errorMessageRes = null,
                 savedSuccessfully = false,
                 resetSuccessfully = true
             )
@@ -342,7 +352,7 @@ class RatesEditorViewModel @Inject constructor(
             it.copy(
                 savedSuccessfully = false,
                 resetSuccessfully = false,
-                errorMessage = null
+                errorMessageRes = null
             )
         }
     }
@@ -353,7 +363,7 @@ class RatesEditorViewModel @Inject constructor(
             state.copy(
                 draft = nextDraft,
                 validation = RateValidator.validate(nextDraft, state.surcharges),
-                errorMessage = null
+                errorMessageRes = null
             )
         }
     }
@@ -364,7 +374,7 @@ class RatesEditorViewModel @Inject constructor(
             state.copy(
                 surcharges = nextSurcharges,
                 validation = RateValidator.validate(state.draft, nextSurcharges),
-                errorMessage = null
+                errorMessageRes = null
             )
         }
     }
@@ -379,4 +389,8 @@ class RatesEditorViewModel @Inject constructor(
     }
 
     private fun roundToTwoDecimals(value: Double): Double = round(value * 100.0) / 100.0
+
+    private companion object {
+        const val TAG = "RatesEditorViewModel"
+    }
 }

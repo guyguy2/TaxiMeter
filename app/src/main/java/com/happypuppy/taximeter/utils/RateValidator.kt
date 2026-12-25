@@ -72,10 +72,23 @@ data class SurchargeDraft(
     }
 }
 
+/** Typed validation errors for city fare and surcharge form fields. */
+sealed interface RateValidationError {
+    data class FieldRequired(val field: RateField) : RateValidationError
+    data object SurchargeNameRequired : RateValidationError
+    data class SurchargeValueRequired(val type: SurchargeType) : RateValidationError
+    data object InvalidNumber : RateValidationError
+    data object NegativeNumber : RateValidationError
+    data class ExceedsMaximum(val maxFormatted: String) : RateValidationError
+    data object IncompleteTimeWindow : RateValidationError
+    data object InvalidTimeWindowFormat : RateValidationError
+    data object InvalidDaysOfWeek : RateValidationError
+}
+
 /** Aggregated validation errors for the rate editor form and its surcharge list. */
 data class RateValidationResult(
-    val fieldErrors: Map<RateField, String> = emptyMap(),
-    val surchargeErrors: Map<Int, String> = emptyMap()
+    val fieldErrors: Map<RateField, RateValidationError> = emptyMap(),
+    val surchargeErrors: Map<Int, RateValidationError> = emptyMap()
 ) {
     val isValid: Boolean
         get() = fieldErrors.isEmpty() && surchargeErrors.isEmpty()
@@ -95,25 +108,40 @@ object RateValidator {
         draft: RateDraft,
         surcharges: List<SurchargeDraft>
     ): RateValidationResult {
-        val fieldErrors = mutableMapOf<RateField, String>()
+        val fieldErrors = mutableMapOf<RateField, RateValidationError>()
 
-        validateNumber(draft.baseFare, MAX_CURRENCY_AMOUNT, "Base fare")
-            ?.let { fieldErrors[RateField.BASE_FARE] = it }
-        validateNumber(draft.perDistanceRate, MAX_CURRENCY_AMOUNT, "Distance rate")
-            ?.let { fieldErrors[RateField.PER_DISTANCE_RATE] = it }
-        validateNumber(draft.perMinuteWait, MAX_CURRENCY_AMOUNT, "Wait rate")
-            ?.let { fieldErrors[RateField.PER_MINUTE_WAIT] = it }
-        validateNumber(draft.speedThreshold, MAX_SPEED_THRESHOLD, "Speed threshold")
-            ?.let { fieldErrors[RateField.SPEED_THRESHOLD] = it }
-        validateNumber(draft.minimumFare, MAX_CURRENCY_AMOUNT, "Minimum fare")
-            ?.let { fieldErrors[RateField.MINIMUM_FARE] = it }
         validateNumber(
-            draft.includedInitialDistanceMeters,
-            MAX_INCLUDED_DISTANCE_METERS,
-            "Included distance"
+            raw = draft.baseFare,
+            max = MAX_CURRENCY_AMOUNT,
+            requiredError = RateValidationError.FieldRequired(RateField.BASE_FARE)
+        )?.let { fieldErrors[RateField.BASE_FARE] = it }
+        validateNumber(
+            raw = draft.perDistanceRate,
+            max = MAX_CURRENCY_AMOUNT,
+            requiredError = RateValidationError.FieldRequired(RateField.PER_DISTANCE_RATE)
+        )?.let { fieldErrors[RateField.PER_DISTANCE_RATE] = it }
+        validateNumber(
+            raw = draft.perMinuteWait,
+            max = MAX_CURRENCY_AMOUNT,
+            requiredError = RateValidationError.FieldRequired(RateField.PER_MINUTE_WAIT)
+        )?.let { fieldErrors[RateField.PER_MINUTE_WAIT] = it }
+        validateNumber(
+            raw = draft.speedThreshold,
+            max = MAX_SPEED_THRESHOLD,
+            requiredError = RateValidationError.FieldRequired(RateField.SPEED_THRESHOLD)
+        )?.let { fieldErrors[RateField.SPEED_THRESHOLD] = it }
+        validateNumber(
+            raw = draft.minimumFare,
+            max = MAX_CURRENCY_AMOUNT,
+            requiredError = RateValidationError.FieldRequired(RateField.MINIMUM_FARE)
+        )?.let { fieldErrors[RateField.MINIMUM_FARE] = it }
+        validateNumber(
+            raw = draft.includedInitialDistanceMeters,
+            max = MAX_INCLUDED_DISTANCE_METERS,
+            requiredError = RateValidationError.FieldRequired(RateField.INCLUDED_INITIAL_DISTANCE)
         )?.let { fieldErrors[RateField.INCLUDED_INITIAL_DISTANCE] = it }
 
-        val surchargeErrors = mutableMapOf<Int, String>()
+        val surchargeErrors = mutableMapOf<Int, RateValidationError>()
         surcharges.forEach { surcharge ->
             validateSurcharge(surcharge)?.let { error ->
                 surchargeErrors[surcharge.localId] = error
@@ -126,54 +154,58 @@ object RateValidator {
         )
     }
 
-    fun validateSurcharge(surcharge: SurchargeDraft): String? {
+    fun validateSurcharge(surcharge: SurchargeDraft): RateValidationError? {
         if (surcharge.name.isBlank()) {
-            return "Surcharge name is required"
+            return RateValidationError.SurchargeNameRequired
         }
 
         val maxAllowed = when (surcharge.type) {
             SurchargeType.FIXED -> MAX_CURRENCY_AMOUNT
             SurchargeType.PERCENTAGE -> MAX_PERCENTAGE_SURCHARGE
         }
-        val valueLabel = when (surcharge.type) {
-            SurchargeType.FIXED -> "Surcharge amount"
-            SurchargeType.PERCENTAGE -> "Surcharge percentage"
-        }
-        validateNumber(surcharge.value, maxAllowed, valueLabel)?.let { return it }
+        validateNumber(
+            raw = surcharge.value,
+            max = maxAllowed,
+            requiredError = RateValidationError.SurchargeValueRequired(surcharge.type)
+        )?.let { return it }
 
         val start = surcharge.startTime.trim()
         val end = surcharge.endTime.trim()
         if (start.isNotEmpty() || end.isNotEmpty()) {
             if (start.isEmpty() || end.isEmpty()) {
-                return "Both start and end times are required (HH:mm)"
+                return RateValidationError.IncompleteTimeWindow
             }
             if (!isValidTime(start) || !isValidTime(end)) {
-                return "Time window must use HH:mm format (00:00 to 23:59)"
+                return RateValidationError.InvalidTimeWindowFormat
             }
         }
 
         val days = surcharge.daysOfWeek.trim()
         if (days.isNotEmpty() && !isValidDaysOfWeek(days)) {
-            return "Days of week must be comma-separated numbers 1-7"
+            return RateValidationError.InvalidDaysOfWeek
         }
 
         return null
     }
 
-    private fun validateNumber(raw: String, max: Double, label: String): String? {
+    private fun validateNumber(
+        raw: String,
+        max: Double,
+        requiredError: RateValidationError
+    ): RateValidationError? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) {
-            return "$label is required"
+            return requiredError
         }
         val parsed = trimmed.toDoubleOrNull()
         if (parsed == null || !parsed.isFinite()) {
-            return "Enter a valid number"
+            return RateValidationError.InvalidNumber
         }
         if (parsed < 0.0) {
-            return "Must be 0 or greater"
+            return RateValidationError.NegativeNumber
         }
         if (parsed > max) {
-            return "Must be at most ${formatRateNumber(max)}"
+            return RateValidationError.ExceedsMaximum(formatRateNumber(max))
         }
         return null
     }

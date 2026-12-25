@@ -1,5 +1,8 @@
 package com.happypuppy.taximeter.presentation.components
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -50,6 +53,9 @@ class CityPickerUiTest {
             )
         }
 
+        composeTestRule.onNodeWithText("Choose City Rates")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeTestRule.onNodeWithText("NEAREST").assertIsDisplayed()
         composeTestRule.onNodeWithText("EDITED").assertIsDisplayed()
         composeTestRule.onNodeWithText("Tokyo (JP)").assertIsDisplayed()

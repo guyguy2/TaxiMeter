@@ -13,6 +13,8 @@ import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.GpsFix
+import com.happypuppy.taximeter.domain.models.LocationPermissionAction
+import com.happypuppy.taximeter.domain.models.LocationPermissionLevel
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripRecord
 import com.happypuppy.taximeter.domain.models.TripStatus
@@ -39,6 +41,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -104,6 +108,8 @@ class TripSessionManager @Inject constructor(
     private var fareState = FareState()
     private var tripJob: Job? = null
     private var ticksSinceSnapshot = 0
+    private val persistenceMutex = Mutex()
+    private var sessionGeneration = 0L
 
     /** City whose surcharges are currently collected; switching it cancels the previous collector. */
     private val surchargeCityId = MutableStateFlow<Int?>(null)
@@ -403,7 +409,22 @@ class TripSessionManager @Inject constructor(
         }
     }
 
+    private fun enqueuePersistence(
+        expectedGeneration: Long? = null,
+        block: suspend () -> Unit
+    ) {
+        scope.launch(exceptionHandler) {
+            persistenceMutex.withLock {
+                if (expectedGeneration != null && expectedGeneration != sessionGeneration) {
+                    return@withLock
+                }
+                block()
+            }
+        }
+    }
+
     fun startTrip() {
+        sessionGeneration++
         tripJob?.cancel()
         recoveredSnapshot = null
         if (!_uiState.value.debugConfig.isDebugOverrideEnabled) {
@@ -455,6 +476,7 @@ class TripSessionManager @Inject constructor(
     fun resumeRecoveredTrip() {
         if (_uiState.value.tripStatus != TripStatus.RECOVERED) return
         val snapshot = recoveredSnapshot ?: return
+        sessionGeneration++
         recoveredSnapshot = null
         tripJob?.cancel()
         if (!_uiState.value.debugConfig.isDebugOverrideEnabled) {
@@ -492,6 +514,8 @@ class TripSessionManager @Inject constructor(
     fun finishRecoveredTrip() {
         if (_uiState.value.tripStatus != TripStatus.RECOVERED) return
         val snapshot = recoveredSnapshot ?: return
+        sessionGeneration++
+        val gen = sessionGeneration
         recoveredSnapshot = null
 
         val state = _uiState.value
@@ -504,7 +528,7 @@ class TripSessionManager @Inject constructor(
             )
         }
 
-        scope.launch(exceptionHandler) {
+        enqueuePersistence {
             state.activePricing?.let { pricing ->
                 val breakdown = state.fareBreakdown ?: fareCalculator.breakdown(savedFareState, pricing)
                 val subtotal = breakdown.baseFare + breakdown.distanceFare + breakdown.timeFare
@@ -532,8 +556,10 @@ class TripSessionManager @Inject constructor(
                     )
                 ).onFailure { e -> recordError("Unable to save recovered trip.", e) }
             }
-            tripRepository.clearActiveTripSnapshot()
-                .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
+            if (sessionGeneration == gen) {
+                tripRepository.clearActiveTripSnapshot()
+                    .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
+            }
         }
     }
 
@@ -557,6 +583,7 @@ class TripSessionManager @Inject constructor(
         val state = _uiState.value
         val pricing = state.activePricing ?: return
         val anchor = locationFilter.anchorFix
+        val gen = sessionGeneration
         val snapshot = ActiveTripState(
             cityId = pricing.id,
             startTimeMs = originalTripStartTimeMs,
@@ -573,7 +600,7 @@ class TripSessionManager @Inject constructor(
             lastLatitude = anchor?.latitude ?: recoveredEndCoords?.first,
             lastLongitude = anchor?.longitude ?: recoveredEndCoords?.second
         )
-        scope.launch(exceptionHandler) {
+        enqueuePersistence(expectedGeneration = gen) {
             tripRepository.saveActiveTripSnapshot(snapshot)
                 .onFailure { e -> recordError("Unable to save trip checkpoint.", e) }
         }
@@ -589,28 +616,54 @@ class TripSessionManager @Inject constructor(
     }
 
     /**
-     * Called with the outcome of the runtime permission request. A grant during a trip starts the
-     * updates that [startTrip] could not, so the trip begins measuring distance without a restart.
-     * When idle, also triggers initial nearest-city resolution (never changing cities mid-trip).
+     * Called with the granular runtime permission level reported by the host Activity.
+     * Both [LocationPermissionLevel.FINE] and [LocationPermissionLevel.COARSE_ONLY] allow location
+     * updates and nearest-city resolution; [LocationPermissionLevel.COARSE_ONLY] surfaces the
+     * approximate-location banner via [TaxiMeterUiState.isApproximateLocationOnly].
      */
-    fun onLocationPermissionResult(granted: Boolean) {
-        lastReportedLocationPermission = granted
-        if (granted && _uiState.value.isRunning && _uiState.value.locationUnavailable) {
+    fun onLocationPermissionResult(
+        level: LocationPermissionLevel,
+        action: LocationPermissionAction = LocationPermissionAction.REQUEST_PERMISSION
+    ) {
+        val hasAnyLocation = level != LocationPermissionLevel.NONE
+        val effectiveAction = if (level == LocationPermissionLevel.FINE) {
+            LocationPermissionAction.REQUEST_PERMISSION
+        } else {
+            action
+        }
+        lastReportedLocationPermission = hasAnyLocation
+        _uiState.update {
+            it.copy(
+                locationPermissionLevel = level,
+                locationPermissionAction = effectiveAction
+            )
+        }
+        if (hasAnyLocation && _uiState.value.isRunning && _uiState.value.locationUnavailable) {
             startLocationUpdates()
             tripServiceController.startTracking()
         } else {
-            _uiState.update { it.copy(locationUnavailable = !granted) }
+            _uiState.update { it.copy(locationUnavailable = !hasAnyLocation) }
         }
         val status = _uiState.value.tripStatus
         if (status == TripStatus.IDLE) {
             scope.launch(exceptionHandler) {
-                resolveNearestCityIfIdle(permissionOutcome = granted)
+                resolveNearestCityIfIdle(permissionOutcome = hasAnyLocation)
             }
         }
     }
 
+    /**
+     * Convenience overload kept for callers and tests reporting a binary location grant.
+     */
+    fun onLocationPermissionResult(granted: Boolean) {
+        onLocationPermissionResult(
+            level = if (granted) LocationPermissionLevel.FINE else LocationPermissionLevel.NONE
+        )
+    }
+
     fun stopTrip() {
         if (_uiState.value.tripStatus != TripStatus.IN_PROGRESS) return
+        sessionGeneration++
         tripJob?.cancel()
         locationProvider.stopLocationUpdates()
         tripServiceController.stopTracking()
@@ -632,6 +685,8 @@ class TripSessionManager @Inject constructor(
     }
 
     fun resetTrip() {
+        sessionGeneration++
+        val gen = sessionGeneration
         tripJob?.cancel()
         locationProvider.stopLocationUpdates()
         tripServiceController.stopTracking()
@@ -668,7 +723,7 @@ class TripSessionManager @Inject constructor(
         }
         restoredCity?.let { surchargeCityId.value = it.id }
 
-        scope.launch(exceptionHandler) {
+        enqueuePersistence(expectedGeneration = gen) {
             tripRepository.clearActiveTripSnapshot()
                 .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
         }
@@ -688,8 +743,9 @@ class TripSessionManager @Inject constructor(
         val startLat = tripStartFix?.latitude ?: 0.0
         val startLon = tripStartFix?.longitude ?: 0.0
         val savedFareState = fareState
+        val gen = sessionGeneration
 
-        scope.launch(exceptionHandler) {
+        enqueuePersistence {
             state.activePricing?.let { pricing ->
                 val breakdown = state.fareBreakdown ?: fareCalculator.breakdown(savedFareState, pricing)
                 val subtotal = breakdown.baseFare + breakdown.distanceFare + breakdown.timeFare
@@ -718,8 +774,10 @@ class TripSessionManager @Inject constructor(
                     )
                 ).onFailure { e -> recordError("Unable to save trip history.", e) }
             }
-            tripRepository.clearActiveTripSnapshot()
-                .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
+            if (sessionGeneration == gen) {
+                tripRepository.clearActiveTripSnapshot()
+                    .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
+            }
         }
     }
 
@@ -796,6 +854,7 @@ class TripSessionManager @Inject constructor(
     }
 
     private fun initializeDebugMode() {
+        if (!BuildConfig.DEBUG) return
         _uiState.update { state ->
             state.copy(
                 debugConfig = state.debugConfig.copy(isDebugMode = BuildConfig.DEBUG)
@@ -805,6 +864,7 @@ class TripSessionManager @Inject constructor(
 
     // Debug mode methods
     fun toggleDebugOverride(enabled: Boolean) {
+        if (!BuildConfig.DEBUG) return
         _uiState.update { state ->
             state.copy(
                 debugConfig = state.debugConfig.copy(isDebugOverrideEnabled = enabled)
@@ -828,6 +888,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun setDebugCity(cityId: Int) {
+        if (!BuildConfig.DEBUG) return
         val status = _uiState.value.tripStatus
         if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) return
         val city = _uiState.value.availableCities.find { it.id == cityId }
@@ -842,6 +903,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun setDebugTripState(debugState: DebugTripState) {
+        if (!BuildConfig.DEBUG) return
         _uiState.update { state ->
             state.copy(
                 debugConfig = state.debugConfig.copy(manualState = debugState)
@@ -871,6 +933,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun setDebugSpeed(speed: Float) {
+        if (!BuildConfig.DEBUG) return
         _uiState.update { state ->
             state.copy(
                 debugConfig = state.debugConfig.copy(manualSpeed = speed)
@@ -916,6 +979,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun addDebugDistance(distance: Double) {
+        if (!BuildConfig.DEBUG) return
         if (!_uiState.value.debugConfig.isDebugOverrideEnabled) return
         debugTotalDistance += distance
         setDebugLocationData(_uiState.value.debugConfig.manualSpeed, debugTotalDistance)
