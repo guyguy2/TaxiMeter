@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
@@ -27,10 +29,12 @@ import com.happypuppy.taximeter.ui.theme.MeterDigitDim
 import com.happypuppy.taximeter.ui.theme.MeterDigitDimRed
 import com.happypuppy.taximeter.ui.theme.MeterDigitRed
 import com.happypuppy.taximeter.ui.theme.MeterPlaqueText
+import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 
 /**
  * A composable that displays a hardware meter row with a silkscreened faceplate label on the left
  * and a recessed seven-segment LED window on the right. Used for FARE, EXTRAS, and TOTAL displays.
+ * Stacks label above the LED window at large font scales so neither clips horizontally.
  */
 @Composable
 fun MeterRow(
@@ -40,7 +44,7 @@ fun MeterRow(
     labelColor: Color = MeterPlaqueText,
     digitColor: Color = MeterDigitAmber,
     dimColor: Color = MeterDigitDim,
-    labelFontSize: TextUnit = 18.sp,
+    labelStyle: TextStyle = MaterialTheme.typography.titleMedium,
     digitFontSize: TextUnit = 42.sp,
     digitCount: Int = 4,
     decimalPlaces: Int = 2
@@ -51,31 +55,60 @@ fun MeterRow(
         String.format(Locale.getDefault(), "%.0f", value)
     }
     val rowContentDescription = stringResource(R.string.meter_row_cd, label, spokenValue)
+    val isLargeFont = isLargeFontScale()
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = rowContentDescription }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            color = labelColor,
-            fontSize = labelFontSize,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.4.sp
-        )
+    if (isLargeFont) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { contentDescription = rowContentDescription }
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                color = labelColor,
+                style = labelStyle,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.4.sp
+            )
 
-        DigitalDisplay(
-            value = value,
-            digitCount = digitCount,
-            decimalPlaces = decimalPlaces,
-            fontSize = digitFontSize,
-            digitColor = digitColor,
-            dimColor = dimColor
-        )
+            DigitalDisplay(
+                value = value,
+                digitCount = digitCount,
+                decimalPlaces = decimalPlaces,
+                fontSize = digitFontSize,
+                digitColor = digitColor,
+                dimColor = dimColor,
+                modifier = Modifier.align(Alignment.End)
+            )
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { contentDescription = rowContentDescription }
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = labelColor,
+                style = labelStyle,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.4.sp
+            )
+
+            DigitalDisplay(
+                value = value,
+                digitCount = digitCount,
+                decimalPlaces = decimalPlaces,
+                fontSize = digitFontSize,
+                digitColor = digitColor,
+                dimColor = dimColor
+            )
+        }
     }
 }
 

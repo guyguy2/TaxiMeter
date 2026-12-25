@@ -66,6 +66,7 @@ import com.happypuppy.taximeter.ui.theme.MeterLabelGray
 import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
 import com.happypuppy.taximeter.ui.theme.MeterPanelBackground
 import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
+import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 import com.happypuppy.taximeter.ui.theme.tabular
 
 @Composable
@@ -114,6 +115,7 @@ fun TripDetailContent(
     modifier: Modifier = Modifier
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val isLargeFont = isLargeFontScale()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -237,38 +239,74 @@ fun TripDetailContent(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MeterLabelGray
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Column {
-                                Text(
-                                    text = state.distanceText,
-                                    style = MaterialTheme.typography.titleMedium.tabular(),
-                                    color = MeterDigitGreen,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = state.durationText,
-                                    style = MaterialTheme.typography.bodyMedium.tabular(),
-                                    color = MeterDigitGreen
-                                )
+                        if (isLargeFont) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column {
+                                    Text(
+                                        text = state.distanceText,
+                                        style = MaterialTheme.typography.titleMedium.tabular(),
+                                        color = MeterDigitGreen,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = state.durationText,
+                                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                                        color = MeterDigitGreen
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.trip_detail_estimated_total_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeterLabelGray
+                                    )
+                                    Text(
+                                        text = state.estimatedTotalText,
+                                        style = MaterialTheme.typography.headlineMedium.tabular(),
+                                        color = MeterDigitAmber,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = stringResource(R.string.trip_detail_estimated_total_label),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MeterLabelGray
-                                )
-                                Text(
-                                    text = state.estimatedTotalText,
-                                    style = MaterialTheme.typography.headlineMedium.tabular(),
-                                    color = MeterDigitAmber,
-                                    fontWeight = FontWeight.Bold
-                                )
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Column {
+                                    Text(
+                                        text = state.distanceText,
+                                        style = MaterialTheme.typography.titleMedium.tabular(),
+                                        color = MeterDigitGreen,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = state.durationText,
+                                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                                        color = MeterDigitGreen
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = stringResource(R.string.trip_detail_estimated_total_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeterLabelGray
+                                    )
+                                    Text(
+                                        text = state.estimatedTotalText,
+                                        style = MaterialTheme.typography.headlineMedium.tabular(),
+                                        color = MeterDigitAmber,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
@@ -331,50 +369,104 @@ fun TripDetailContent(
                             color = MeterButtonTeal,
                             fontWeight = FontWeight.Bold
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = state.actualPaidInput,
-                                onValueChange = onActualPaidChange,
-                                label = { Text(stringResource(R.string.trip_detail_actual_paid_label, state.currency)) },
-                                singleLine = true,
-                                isError = state.actualPaidError != null,
-                                supportingText = state.actualPaidError?.let { err -> { Text(err) } },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = MeterLabelWhite,
-                                    unfocusedTextColor = MeterLabelWhite,
-                                    focusedBorderColor = MeterButtonTeal,
-                                    unfocusedBorderColor = MeterGlassBorderLight,
-                                    focusedLabelColor = MeterButtonTeal,
-                                    unfocusedLabelColor = MeterLabelGray
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = onSaveActualPaid,
-                                enabled = state.actualPaidError == null,
-                                modifier = Modifier.size(48.dp)
+                        if (isLargeFont) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_check),
-                                    contentDescription = stringResource(R.string.trip_detail_save_paid_cd),
-                                    tint = if (state.actualPaidError == null) MeterHiredGreen else MeterLabelGray
+                                OutlinedTextField(
+                                    value = state.actualPaidInput,
+                                    onValueChange = onActualPaidChange,
+                                    label = { Text(stringResource(R.string.trip_detail_actual_paid_label, state.currency)) },
+                                    singleLine = true,
+                                    isError = state.actualPaidError != null,
+                                    supportingText = state.actualPaidError?.let { err -> { Text(err) } },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = MeterLabelWhite,
+                                        unfocusedTextColor = MeterLabelWhite,
+                                        focusedBorderColor = MeterButtonTeal,
+                                        unfocusedBorderColor = MeterGlassBorderLight,
+                                        focusedLabelColor = MeterButtonTeal,
+                                        unfocusedLabelColor = MeterLabelGray
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    IconButton(
+                                        onClick = onSaveActualPaid,
+                                        enabled = state.actualPaidError == null,
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_check),
+                                            contentDescription = stringResource(R.string.trip_detail_save_paid_cd),
+                                            tint = if (state.actualPaidError == null) MeterHiredGreen else MeterLabelGray
+                                        )
+                                    }
+                                    if (state.actualPaidInput.isNotEmpty() || state.trip.actualPaidAmount != null) {
+                                        IconButton(
+                                            onClick = onClearActualPaid,
+                                            modifier = Modifier.size(48.dp)
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_close),
+                                                contentDescription = stringResource(R.string.trip_detail_clear_paid_cd),
+                                                tint = MeterLabelGray
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            if (state.actualPaidInput.isNotEmpty() || state.trip.actualPaidAmount != null) {
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = state.actualPaidInput,
+                                    onValueChange = onActualPaidChange,
+                                    label = { Text(stringResource(R.string.trip_detail_actual_paid_label, state.currency)) },
+                                    singleLine = true,
+                                    isError = state.actualPaidError != null,
+                                    supportingText = state.actualPaidError?.let { err -> { Text(err) } },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = MeterLabelWhite,
+                                        unfocusedTextColor = MeterLabelWhite,
+                                        focusedBorderColor = MeterButtonTeal,
+                                        unfocusedBorderColor = MeterGlassBorderLight,
+                                        focusedLabelColor = MeterButtonTeal,
+                                        unfocusedLabelColor = MeterLabelGray
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
                                 IconButton(
-                                    onClick = onClearActualPaid,
+                                    onClick = onSaveActualPaid,
+                                    enabled = state.actualPaidError == null,
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.ic_close),
-                                        contentDescription = stringResource(R.string.trip_detail_clear_paid_cd),
-                                        tint = MeterLabelGray
+                                        painter = painterResource(R.drawable.ic_check),
+                                        contentDescription = stringResource(R.string.trip_detail_save_paid_cd),
+                                        tint = if (state.actualPaidError == null) MeterHiredGreen else MeterLabelGray
                                     )
+                                }
+                                if (state.actualPaidInput.isNotEmpty() || state.trip.actualPaidAmount != null) {
+                                    IconButton(
+                                        onClick = onClearActualPaid,
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_close),
+                                            contentDescription = stringResource(R.string.trip_detail_clear_paid_cd),
+                                            tint = MeterLabelGray
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -461,23 +553,46 @@ private fun BreakdownRow(
     value: String,
     emphasize: Boolean = false
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-            color = if (emphasize) MeterLabelWhite else MeterLabelGray,
-            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal
-        )
-        Text(
-            text = value,
-            style = (if (emphasize) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge).tabular(),
-            color = if (emphasize) MeterDigitAmber else MeterLabelWhite,
-            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium
-        )
+    val isLargeFont = isLargeFontScale()
+
+    if (isLargeFont) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                color = if (emphasize) MeterLabelWhite else MeterLabelGray,
+                fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal
+            )
+            Text(
+                text = value,
+                style = (if (emphasize) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge).tabular(),
+                color = if (emphasize) MeterDigitAmber else MeterLabelWhite,
+                fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                color = if (emphasize) MeterLabelWhite else MeterLabelGray,
+                fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = value,
+                style = (if (emphasize) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge).tabular(),
+                color = if (emphasize) MeterDigitAmber else MeterLabelWhite,
+                fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium
+            )
+        }
     }
 }
 

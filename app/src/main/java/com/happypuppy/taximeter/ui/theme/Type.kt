@@ -1,6 +1,8 @@
 package com.happypuppy.taximeter.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -145,11 +147,18 @@ val Typography = Typography(
     labelSmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.4.sp,
     ),
 )
+
+/** Threshold at which compact horizontal rows stack vertically for large accessibility font scales. */
+internal const val LARGE_FONT_SCALE_THRESHOLD = 1.5f
+
+@Composable
+internal fun isLargeFontScale(): Boolean =
+    LocalDensity.current.fontScale >= LARGE_FONT_SCALE_THRESHOLD
 
 /** Adds tabular numeral figures (`tnum`) so distance, duration, and tariff readouts never jitter. */
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")

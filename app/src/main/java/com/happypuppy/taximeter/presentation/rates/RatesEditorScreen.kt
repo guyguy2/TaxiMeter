@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,17 +50,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.SurchargeType
@@ -72,6 +80,7 @@ import com.happypuppy.taximeter.ui.theme.MeterLabelGray
 import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
 import com.happypuppy.taximeter.ui.theme.MeterPanelBackground
 import com.happypuppy.taximeter.ui.theme.MeterPlaqueText
+import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 import com.happypuppy.taximeter.ui.theme.tabular
 import com.happypuppy.taximeter.utils.RateField
 import com.happypuppy.taximeter.utils.RateValidator
@@ -313,10 +322,12 @@ fun RatesEditorContent(
                 )
             },
             text = {
-                Text(
-                    text = "This will replace your custom tariff and surcharges for ${city.cityName} with the bundled defaults.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "This will replace your custom tariff and surcharges for ${city.cityName} with the bundled defaults.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -361,68 +372,35 @@ private fun RatesEditorTopBar(
     onBack: () -> Unit,
     onSave: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MeterPanelBackground)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        TextButton(
-            onClick = onBack,
-            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-            colors = ButtonDefaults.textButtonColors(contentColor = MeterButtonTeal),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    val isLargeFont = isLargeFontScale()
+
+    @Composable
+    fun EditedBadge() {
+        Box(
+            modifier = Modifier
+                .background(
+                    color = MeterDigitAmber.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                .border(
+                    width = 1.dp,
+                    color = MeterDigitAmber,
+                    shape = RoundedCornerShape(4.dp)
+                )
+                .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
             Text(
-                text = "Back",
-                style = MaterialTheme.typography.labelLarge
+                text = stringResource(R.string.city_picker_edited_badge),
+                style = MaterialTheme.typography.labelSmall,
+                color = MeterDigitAmber,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
             )
         }
+    }
 
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = cityName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MeterLabelWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (isUserEdited) {
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = MeterDigitAmber.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = MeterDigitAmber,
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "EDITED",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MeterDigitAmber,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
-                        )
-                    }
-                }
-            }
-        }
-
+    @Composable
+    fun SaveButton() {
         Button(
             onClick = onSave,
             enabled = canSave,
@@ -442,6 +420,88 @@ private fun RatesEditorTopBar(
             )
         }
     }
+
+    if (isLargeFont) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MeterPanelBackground)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.nav_back_content_description),
+                        tint = MeterLabelWhite
+                    )
+                }
+                Text(
+                    text = cityName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MeterLabelWhite,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isUserEdited) {
+                    EditedBadge()
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                SaveButton()
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MeterPanelBackground)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = stringResource(R.string.nav_back_content_description),
+                    tint = MeterLabelWhite
+                )
+            }
+
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = cityName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MeterLabelWhite,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (isUserEdited) {
+                    EditedBadge()
+                }
+            }
+
+            SaveButton()
+        }
+    }
 }
 
 @Composable
@@ -450,38 +510,68 @@ private fun StatusBanner(
     accentColor: Color,
     onDismiss: (() -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = accentColor.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(8.dp)
-            )
-            .border(
-                width = 1.dp,
-                color = accentColor,
-                shape = RoundedCornerShape(8.dp)
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MeterLabelWhite,
-            modifier = Modifier.weight(1f)
+    val isLargeFont = isLargeFontScale()
+    val bannerModifier = Modifier
+        .fillMaxWidth()
+        .background(
+            color = accentColor.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(8.dp)
         )
-        if (onDismiss != null) {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = accentColor)
-            ) {
-                Text(
-                    text = "Dismiss",
-                    style = MaterialTheme.typography.labelMedium
-                )
+        .border(
+            width = 1.dp,
+            color = accentColor,
+            shape = RoundedCornerShape(8.dp)
+        )
+        .padding(horizontal = 12.dp, vertical = 10.dp)
+
+    if (isLargeFont) {
+        Column(
+            modifier = bannerModifier,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MeterLabelWhite
+            )
+            if (onDismiss != null) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = accentColor)
+                ) {
+                    Text(
+                        text = "Dismiss",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = bannerModifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MeterLabelWhite,
+                modifier = Modifier.weight(1f)
+            )
+            if (onDismiss != null) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = accentColor)
+                ) {
+                    Text(
+                        text = "Dismiss",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
     }
@@ -515,25 +605,15 @@ private fun FareTariffCard(
             color = MeterPlaqueText
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            UnitToggleButton(
-                label = "MILE (mi / mph)",
-                selected = draft.distanceUnit == DistanceUnit.MILE,
-                enabled = isEditable,
-                onClick = { actions.onDistanceUnitChange(DistanceUnit.MILE) },
-                modifier = Modifier.weight(1f)
-            )
-            UnitToggleButton(
-                label = "KM (km / km/h)",
-                selected = draft.distanceUnit == DistanceUnit.KM,
-                enabled = isEditable,
-                onClick = { actions.onDistanceUnitChange(DistanceUnit.KM) },
-                modifier = Modifier.weight(1f)
-            )
-        }
+        UnitTogglePair(
+            firstLabel = "MILE (mi / mph)",
+            firstSelected = draft.distanceUnit == DistanceUnit.MILE,
+            onFirstClick = { actions.onDistanceUnitChange(DistanceUnit.MILE) },
+            secondLabel = "KM (km / km/h)",
+            secondSelected = draft.distanceUnit == DistanceUnit.KM,
+            onSecondClick = { actions.onDistanceUnitChange(DistanceUnit.KM) },
+            enabled = isEditable
+        )
 
         RateNumberField(
             label = "Base Fare / Flag Drop (${city.currency})",
@@ -586,6 +666,59 @@ private fun FareTariffCard(
 }
 
 @Composable
+private fun UnitTogglePair(
+    firstLabel: String,
+    firstSelected: Boolean,
+    onFirstClick: () -> Unit,
+    secondLabel: String,
+    secondSelected: Boolean,
+    onSecondClick: () -> Unit,
+    enabled: Boolean
+) {
+    if (isLargeFontScale()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            UnitToggleButton(
+                label = firstLabel,
+                selected = firstSelected,
+                enabled = enabled,
+                onClick = onFirstClick,
+                modifier = Modifier.fillMaxWidth()
+            )
+            UnitToggleButton(
+                label = secondLabel,
+                selected = secondSelected,
+                enabled = enabled,
+                onClick = onSecondClick,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            UnitToggleButton(
+                label = firstLabel,
+                selected = firstSelected,
+                enabled = enabled,
+                onClick = onFirstClick,
+                modifier = Modifier.weight(1f)
+            )
+            UnitToggleButton(
+                label = secondLabel,
+                selected = secondSelected,
+                enabled = enabled,
+                onClick = onSecondClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun UnitToggleButton(
     label: String,
     selected: Boolean,
@@ -617,7 +750,8 @@ private fun UnitToggleButton(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -738,66 +872,123 @@ private fun SurchargeRow(
         }
     }
 
+    val isLargeFont = isLargeFontScale()
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+        if (isLargeFont) {
+            Text(
+                text = surcharge.name.ifBlank { "Unnamed surcharge" },
+                style = MaterialTheme.typography.titleSmall,
+                color = if (surcharge.isActive) MeterLabelWhite else MeterLabelGray
+            )
+            Text(
+                text = summaryParts.joinToString(" | "),
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = MeterPlaqueText
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
             ) {
-                Text(
-                    text = surcharge.name.ifBlank { "Unnamed surcharge" },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (surcharge.isActive) MeterLabelWhite else MeterLabelGray
-                )
-                Text(
-                    text = summaryParts.joinToString(" | "),
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = MeterPlaqueText
-                )
-            }
-
-            Box(
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Switch(
-                    checked = surcharge.isActive,
-                    onCheckedChange = onToggleActive,
-                    enabled = isEditable,
-                    modifier = Modifier.semantics {
-                        contentDescription = "Toggle ${surcharge.name}"
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MeterBackground,
-                        checkedTrackColor = MeterButtonTeal,
-                        uncheckedThumbColor = MeterLabelGray,
-                        uncheckedTrackColor = MeterGlassBackground,
-                        uncheckedBorderColor = MeterGlassBorderLight
+                Box(
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Switch(
+                        checked = surcharge.isActive,
+                        onCheckedChange = onToggleActive,
+                        enabled = isEditable,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Toggle ${surcharge.name}"
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MeterBackground,
+                            checkedTrackColor = MeterButtonTeal,
+                            uncheckedThumbColor = MeterLabelGray,
+                            uncheckedTrackColor = MeterGlassBackground,
+                            uncheckedBorderColor = MeterGlassBorderLight
+                        )
                     )
-                )
-            }
+                }
 
-            TextButton(
-                onClick = onDelete,
-                enabled = isEditable,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MeterForHireRed,
-                    disabledContentColor = MeterLabelGray
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                TextButton(
+                    onClick = onDelete,
+                    enabled = isEditable,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MeterForHireRed,
+                        disabledContentColor = MeterLabelGray
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "Remove",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Remove",
-                    style = MaterialTheme.typography.labelMedium
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = surcharge.name.ifBlank { "Unnamed surcharge" },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (surcharge.isActive) MeterLabelWhite else MeterLabelGray
+                    )
+                    Text(
+                        text = summaryParts.joinToString(" | "),
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = MeterPlaqueText
+                    )
+                }
+
+                Box(
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Switch(
+                        checked = surcharge.isActive,
+                        onCheckedChange = onToggleActive,
+                        enabled = isEditable,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Toggle ${surcharge.name}"
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MeterBackground,
+                            checkedTrackColor = MeterButtonTeal,
+                            uncheckedThumbColor = MeterLabelGray,
+                            uncheckedTrackColor = MeterGlassBackground,
+                            uncheckedBorderColor = MeterGlassBorderLight
+                        )
+                    )
+                }
+
+                TextButton(
+                    onClick = onDelete,
+                    enabled = isEditable,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MeterForHireRed,
+                        disabledContentColor = MeterLabelGray
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "Remove",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
 
@@ -862,26 +1053,50 @@ private fun EditorSectionCard(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MeterDigitAmber,
-                letterSpacing = 1.2.sp,
-                fontWeight = FontWeight.Bold
-            )
-            if (trailingContent != null) {
-                trailingContent()
-            } else if (trailingText != null) {
+        if (isLargeFontScale()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
-                    text = trailingText,
+                    text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MeterLabelGray
+                    color = MeterDigitAmber,
+                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.Bold
                 )
+                if (trailingContent != null) {
+                    trailingContent()
+                } else if (trailingText != null) {
+                    Text(
+                        text = trailingText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MeterLabelGray
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MeterDigitAmber,
+                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (trailingContent != null) {
+                    trailingContent()
+                } else if (trailingText != null) {
+                    Text(
+                        text = trailingText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MeterLabelGray
+                    )
+                }
             }
         }
         content()
@@ -948,25 +1163,15 @@ private fun AddSurchargeDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    UnitToggleButton(
-                        label = "Fixed ($currency)",
-                        selected = type == SurchargeType.FIXED,
-                        enabled = true,
-                        onClick = { type = SurchargeType.FIXED },
-                        modifier = Modifier.weight(1f)
-                    )
-                    UnitToggleButton(
-                        label = "Percent (%)",
-                        selected = type == SurchargeType.PERCENTAGE,
-                        enabled = true,
-                        onClick = { type = SurchargeType.PERCENTAGE },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                UnitTogglePair(
+                    firstLabel = "Fixed ($currency)",
+                    firstSelected = type == SurchargeType.FIXED,
+                    onFirstClick = { type = SurchargeType.FIXED },
+                    secondLabel = "Percent (%)",
+                    secondSelected = type == SurchargeType.PERCENTAGE,
+                    onSecondClick = { type = SurchargeType.PERCENTAGE },
+                    enabled = true
+                )
 
                 OutlinedTextField(
                     value = value,

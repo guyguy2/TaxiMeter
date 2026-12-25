@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +66,7 @@ import com.happypuppy.taximeter.ui.theme.MeterLabelGray
 import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
 import com.happypuppy.taximeter.ui.theme.MeterPanelBackground
 import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
+import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 import com.happypuppy.taximeter.ui.theme.tabular
 
 @Composable
@@ -283,6 +285,8 @@ fun HistoryContent(
 
 @Composable
 private fun HistoryTotalsCard(totals: HistoryTotalsUiModel) {
+    val isLargeFont = isLargeFontScale()
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -297,12 +301,8 @@ private fun HistoryTotalsCard(totals: HistoryTotalsUiModel) {
             color = MeterLabelGray,
             fontWeight = FontWeight.SemiBold
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Column {
+        if (isLargeFont) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = pluralStringResource(R.plurals.history_total_trips, totals.tripCount, totals.tripCount),
                     style = MaterialTheme.typography.titleMedium.tabular(),
@@ -314,16 +314,42 @@ private fun HistoryTotalsCard(totals: HistoryTotalsUiModel) {
                     style = MaterialTheme.typography.bodySmall.tabular(),
                     color = MeterDigitGreen
                 )
+                Text(
+                    text = totals.totalFareSummary,
+                    style = MaterialTheme.typography.titleLarge.tabular(),
+                    color = MeterDigitAmber,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Text(
-                text = totals.totalFareSummary,
-                style = MaterialTheme.typography.titleLarge.tabular(),
-                color = MeterDigitAmber,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End
-            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    Text(
+                        text = pluralStringResource(R.plurals.history_total_trips, totals.tripCount, totals.tripCount),
+                        style = MaterialTheme.typography.titleMedium.tabular(),
+                        color = MeterLabelWhite,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.history_total_time_format, totals.totalDurationText),
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = MeterDigitGreen
+                    )
+                }
+                Text(
+                    text = totals.totalFareSummary,
+                    style = MaterialTheme.typography.titleLarge.tabular(),
+                    color = MeterDigitAmber,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End
+                )
+            }
         }
     }
 }
@@ -341,74 +367,146 @@ private fun TripHistoryCard(
         item.distanceText,
         item.durationText
     )
+    val isLargeFont = isLargeFontScale()
+    val cardBaseModifier = Modifier
+        .fillMaxWidth()
+        .background(MeterPanelBackground, RoundedCornerShape(10.dp))
+        .border(1.dp, MeterGlassBorderLight, RoundedCornerShape(10.dp))
+        .clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = cardDescription }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MeterPanelBackground, RoundedCornerShape(10.dp))
-            .border(1.dp, MeterGlassBorderLight, RoundedCornerShape(10.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = cardDescription }
-            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    if (isLargeFont) {
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = cardBaseModifier.padding(start = 14.dp, top = 10.dp, bottom = 12.dp, end = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = item.cityName,
-                style = MaterialTheme.typography.titleMedium,
-                color = MeterLabelWhite,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = item.cityName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MeterLabelWhite,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 4.dp)
+                )
+                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(R.string.history_delete_trip_content_description),
+                        tint = MeterLabelGray
+                    )
+                }
+            }
             Text(
                 text = item.dateTimeText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MeterLabelGray,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "${item.distanceText}  |  ${item.durationText}",
                 style = MaterialTheme.typography.labelMedium.tabular(),
                 color = MeterDigitGreen,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = item.estimatedFareText,
-                style = MaterialTheme.typography.titleLarge.tabular(),
-                color = MeterDigitAmber,
-                fontWeight = FontWeight.Bold
-            )
-            if (item.actualPaidText != null) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = stringResource(R.string.history_paid_badge_format, item.actualPaidText),
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = MeterButtonTeal
+                    text = item.estimatedFareText,
+                    style = MaterialTheme.typography.titleLarge.tabular(),
+                    color = MeterDigitAmber,
+                    fontWeight = FontWeight.Bold
                 )
-            } else {
-                Text(
-                    text = stringResource(R.string.history_estimate_tag),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MeterLabelGray
-                )
+                if (item.actualPaidText != null) {
+                    Text(
+                        text = stringResource(R.string.history_paid_badge_format, item.actualPaidText),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MeterButtonTeal
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.history_estimate_tag),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MeterLabelGray
+                    )
+                }
             }
         }
+    } else {
+        Row(
+            modifier = cardBaseModifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = item.cityName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MeterLabelWhite,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = item.dateTimeText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MeterLabelGray,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${item.distanceText}  |  ${item.durationText}",
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = MeterDigitGreen,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-        IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-            Icon(
-                painter = painterResource(R.drawable.ic_delete),
-                contentDescription = stringResource(R.string.history_delete_trip_content_description),
-                tint = MeterLabelGray
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = item.estimatedFareText,
+                    style = MaterialTheme.typography.titleLarge.tabular(),
+                    color = MeterDigitAmber,
+                    fontWeight = FontWeight.Bold
+                )
+                if (item.actualPaidText != null) {
+                    Text(
+                        text = stringResource(R.string.history_paid_badge_format, item.actualPaidText),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MeterButtonTeal
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.history_estimate_tag),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MeterLabelGray
+                    )
+                }
+            }
+
+            IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_delete),
+                    contentDescription = stringResource(R.string.history_delete_trip_content_description),
+                    tint = MeterLabelGray
+                )
+            }
         }
     }
 }

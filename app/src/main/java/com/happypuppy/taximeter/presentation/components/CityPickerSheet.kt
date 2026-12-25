@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
@@ -51,6 +51,7 @@ import com.happypuppy.taximeter.ui.theme.MeterHiredGreen
 import com.happypuppy.taximeter.ui.theme.MeterLabelGray
 import com.happypuppy.taximeter.ui.theme.MeterLabelWhite
 import com.happypuppy.taximeter.ui.theme.MeterPanelBackground
+import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 import com.happypuppy.taximeter.utils.NearestCitySelector
 import com.happypuppy.taximeter.utils.UnitConversions
 import java.util.Locale
@@ -217,65 +218,124 @@ private fun CityPickerRow(
 ) {
     val borderColor = if (isSelected) MeterButtonTeal else MeterGlassBorderLight
     val backgroundColor = if (isSelected) MeterButtonTeal.copy(alpha = 0.14f) else MeterGlassBackground
+    val isLargeFont = isLargeFontScale()
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .background(backgroundColor, RoundedCornerShape(8.dp))
+        .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+        .clickable(enabled = !isTripLocked, role = Role.Button, onClick = onSelect)
+        .padding(horizontal = 12.dp, vertical = 10.dp)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(backgroundColor, RoundedCornerShape(8.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
-            .clickable(enabled = !isTripLocked, role = Role.Button, onClick = onSelect)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    if (isLargeFont) {
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            modifier = rowModifier,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${city.cityName} (${city.countryCode})",
-                    color = MeterLabelWhite,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (isNearest) {
-                    CityStatusChip(
-                        label = stringResource(R.string.city_picker_nearest_badge),
-                        color = MeterHiredGreen
-                    )
-                }
-                if (city.isUserEdited) {
-                    CityStatusChip(
-                        label = stringResource(R.string.city_picker_edited_badge),
-                        color = MeterDigitAmber
-                    )
+            Text(
+                text = "${city.cityName} (${city.countryCode})",
+                color = MeterLabelWhite,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (isNearest || city.isUserEdited) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isNearest) {
+                        CityStatusChip(
+                            label = stringResource(R.string.city_picker_nearest_badge),
+                            color = MeterHiredGreen
+                        )
+                    }
+                    if (city.isUserEdited) {
+                        CityStatusChip(
+                            label = stringResource(R.string.city_picker_edited_badge),
+                            color = MeterDigitAmber
+                        )
+                    }
                 }
             }
             Text(
                 text = formatRateSummary(city, distanceMeters),
                 color = MeterLabelGray,
                 style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = onEdit,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.city_picker_edit_rates_action),
+                        color = MeterButtonTeal,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         }
-
-        TextButton(
-            onClick = onEdit,
-            modifier = Modifier.heightIn(min = 48.dp)
+    } else {
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = stringResource(R.string.city_picker_edit_rates_action),
-                color = MeterButtonTeal,
-                fontWeight = FontWeight.SemiBold
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${city.cityName} (${city.countryCode})",
+                        color = MeterLabelWhite,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isNearest) {
+                        CityStatusChip(
+                            label = stringResource(R.string.city_picker_nearest_badge),
+                            color = MeterHiredGreen
+                        )
+                    }
+                    if (city.isUserEdited) {
+                        CityStatusChip(
+                            label = stringResource(R.string.city_picker_edited_badge),
+                            color = MeterDigitAmber
+                        )
+                    }
+                }
+                Text(
+                    text = formatRateSummary(city, distanceMeters),
+                    color = MeterLabelGray,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            TextButton(
+                onClick = onEdit,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.city_picker_edit_rates_action),
+                    color = MeterButtonTeal,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
     HorizontalDivider(color = Color.Transparent, thickness = 0.dp)
@@ -289,13 +349,12 @@ internal fun CityStatusChip(
     Text(
         text = label,
         color = color,
-        fontSize = 10.sp,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 0.6.sp,
         modifier = Modifier
             .background(color.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
             .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
 

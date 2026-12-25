@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -183,7 +184,7 @@ fun AboutScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(16.dp),
                     color = MeterButtonTeal.copy(alpha = 0.16f),
                     border = BorderStroke(1.dp, MeterButtonTeal.copy(alpha = 0.35f))
                 ) {
@@ -321,14 +322,19 @@ fun AboutScreen(
                 )
             },
             text = {
-                Text(
-                    text = stringResource(R.string.about_privacy_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MeterLabelWhite
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = stringResource(R.string.about_privacy_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MeterLabelWhite
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) {
+                TextButton(
+                    onClick = { showPrivacyDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(
                         text = stringResource(R.string.about_dialog_close),
                         color = MeterButtonTeal
@@ -350,14 +356,19 @@ fun AboutScreen(
                 )
             },
             text = {
-                Text(
-                    text = stringResource(R.string.about_licenses_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MeterLabelWhite
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = stringResource(R.string.about_licenses_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MeterLabelWhite
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = { showLicensesDialog = false }) {
+                TextButton(
+                    onClick = { showLicensesDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(
                         text = stringResource(R.string.about_dialog_close),
                         color = MeterButtonTeal

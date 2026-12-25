@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -154,246 +156,226 @@ fun TaxiMeterContent(
         }
     }
 
-    Column(
+    val isLargeFont = isLargeFontScale()
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(MeterBackground)
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        state.errorMessage?.let { message ->
-            ErrorBanner(message = message, onDismiss = actions.onDismissError)
+        val useScrollableLayout = isLargeFont ||
+            maxHeight < 600.dp ||
+            state.debugConfig.isDebugOverrideEnabled
+
+        val rootColumnModifier = if (useScrollableLayout) {
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp)
+        } else {
+            Modifier
+                .fillMaxSize()
+                .padding(12.dp)
         }
 
-        if (state.tripStatus == TripStatus.RECOVERED) {
-            RecoveredTripBanner(
-                onResume = actions.onResumeRecoveredTrip,
-                onFinish = actions.onFinishRecoveredTrip
-            )
-        }
-
-        if (state.locationUnavailable) {
-            LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
-        }
-
-        // City Selector + Edit Rates + History + Keep-screen-on toggle + About button header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = rootColumnModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CitySelectorButton(
+            state.errorMessage?.let { message ->
+                ErrorBanner(message = message, onDismiss = actions.onDismissError)
+            }
+
+            if (state.tripStatus == TripStatus.RECOVERED) {
+                RecoveredTripBanner(
+                    onResume = actions.onResumeRecoveredTrip,
+                    onFinish = actions.onFinishRecoveredTrip
+                )
+            }
+
+            if (state.locationUnavailable) {
+                LocationUnavailableBanner(onGrantPermission = actions.onGrantLocationPermission)
+            }
+
+            MeterTopHeader(
                 activeCity = activeCityUi,
-                onClick = { showCityPicker = true },
-                modifier = Modifier.weight(1f)
+                keepScreenOn = state.keepScreenOn,
+                onOpenCityPicker = { showCityPicker = true },
+                onOpenRatesEditor = { activeCityUi?.id?.let(actions.onOpenRatesEditor) },
+                onOpenHistory = actions.onOpenHistory,
+                onToggleKeepScreenOn = actions.onToggleKeepScreenOn,
+                onOpenAbout = actions.onOpenAbout
             )
-            IconButton(
-                onClick = { activeCityUi?.id?.let(actions.onOpenRatesEditor) },
-                enabled = activeCityUi != null,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_tune),
-                    contentDescription = stringResource(R.string.edit_rates_content_description),
-                    tint = if (activeCityUi != null) MeterLabelWhite else MeterLabelGray
-                )
+
+            // Main Hardware Digital Meter Chassis
+            val chassisBaseModifier = if (useScrollableLayout) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
             }
-            IconButton(
-                onClick = actions.onOpenHistory,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_history),
-                    contentDescription = stringResource(R.string.history_content_description),
-                    tint = MeterLabelWhite
-                )
-            }
-            IconToggleButton(
-                checked = state.keepScreenOn,
-                onCheckedChange = actions.onToggleKeepScreenOn,
-                modifier = Modifier
-                    .size(48.dp)
+
+            Box(
+                modifier = chassisBaseModifier
+                    .shadow(10.dp, RoundedCornerShape(10.dp))
                     .background(
-                        color = if (state.keepScreenOn) MeterButtonTeal.copy(alpha = 0.2f) else Color.Transparent,
-                        shape = RoundedCornerShape(8.dp)
+                        brush = Brush.verticalGradient(
+                            colors = listOf(MeterBezelOuter, MeterPanelBackground, MeterBezelInner)
+                        ),
+                        shape = RoundedCornerShape(10.dp)
                     )
                     .border(
-                        width = if (state.keepScreenOn) 1.dp else 0.dp,
-                        color = if (state.keepScreenOn) MeterButtonTeal else Color.Transparent,
-                        shape = RoundedCornerShape(8.dp)
+                        width = 2.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(MeterGlassBorderLight, Color(0xFF222222))
+                        ),
+                        shape = RoundedCornerShape(10.dp)
                     )
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_screen_on),
-                    contentDescription = stringResource(
-                        if (state.keepScreenOn) R.string.keep_screen_on_disable
-                        else R.string.keep_screen_on_enable
-                    ),
-                    tint = if (state.keepScreenOn) MeterButtonTeal else MeterLabelGray
-                )
-            }
-            IconButton(
-                onClick = actions.onOpenAbout,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_info_outline),
-                    contentDescription = stringResource(R.string.about_content_description),
-                    tint = MeterLabelWhite
-                )
-            }
-        }
-
-        // Main Hardware Digital Meter Chassis
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .shadow(10.dp, RoundedCornerShape(10.dp))
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(MeterBezelOuter, MeterPanelBackground, MeterBezelInner)
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                )
-                .border(
-                    width = 2.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(MeterGlassBorderLight, Color(0xFF222222))
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                )
-                .drawBehind {
-                    // Four recessed Phillips-head hardware screws in the faceplate corners.
-                    val inset = 12.dp.toPx()
-                    val screwRadius = 4.dp.toPx()
-                    val slotHalf = 2.5.dp.toPx()
-                    val corners = listOf(
-                        Offset(inset, inset),
-                        Offset(size.width - inset, inset),
-                        Offset(inset, size.height - inset),
-                        Offset(size.width - inset, size.height - inset)
-                    )
-                    corners.forEach { center ->
-                        drawCircle(color = Color.Black, radius = screwRadius + 1.dp.toPx(), center = center)
-                        drawCircle(color = MeterScrewMetal, radius = screwRadius, center = center)
-                        drawCircle(
-                            color = MeterGlassBorderLight,
-                            radius = screwRadius,
-                            center = center,
-                            style = Stroke(width = 0.75.dp.toPx())
+                    .drawBehind {
+                        // Four recessed Phillips-head hardware screws in the faceplate corners.
+                        val inset = 12.dp.toPx()
+                        val screwRadius = 4.dp.toPx()
+                        val slotHalf = 2.5.dp.toPx()
+                        val corners = listOf(
+                            Offset(inset, inset),
+                            Offset(size.width - inset, inset),
+                            Offset(inset, size.height - inset),
+                            Offset(size.width - inset, size.height - inset)
                         )
-                        drawLine(
-                            color = MeterScrewSlot,
-                            start = Offset(center.x - slotHalf, center.y - slotHalf * 0.5f),
-                            end = Offset(center.x + slotHalf, center.y + slotHalf * 0.5f),
-                            strokeWidth = 1.25.dp.toPx()
+                        corners.forEach { center ->
+                            drawCircle(color = Color.Black, radius = screwRadius + 1.dp.toPx(), center = center)
+                            drawCircle(color = MeterScrewMetal, radius = screwRadius, center = center)
+                            drawCircle(
+                                color = MeterGlassBorderLight,
+                                radius = screwRadius,
+                                center = center,
+                                style = Stroke(width = 0.75.dp.toPx())
+                            )
+                            drawLine(
+                                color = MeterScrewSlot,
+                                start = Offset(center.x - slotHalf, center.y - slotHalf * 0.5f),
+                                end = Offset(center.x + slotHalf, center.y + slotHalf * 0.5f),
+                                strokeWidth = 1.25.dp.toPx()
+                            )
+                        }
+                    }
+            ) {
+                val chassisContentModifier = if (useScrollableLayout) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 14.dp)
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                }
+
+                Column(
+                    modifier = chassisContentModifier,
+                    verticalArrangement = if (useScrollableLayout) {
+                        Arrangement.spacedBy(12.dp)
+                    } else {
+                        Arrangement.SpaceBetween
+                    }
+                ) {
+                    // Engraved faceplate legend + pilot-lamp status indicators
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.meter_faceplate_legend),
+                            color = MeterLabelGray,
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 1.6.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        StatusIndicatorRow(
+                            isHired = state.isHired,
+                            rateNumber = state.currentRateNumber
                         )
                     }
-                }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Engraved faceplate legend + pilot-lamp status indicators
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.meter_faceplate_legend),
-                        color = MeterLabelGray,
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.6.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    StatusIndicatorRow(
-                        isHired = state.isHired,
-                        rateNumber = state.currentRateNumber
-                    )
-                }
 
-                // Recessed seven-segment LED display rows
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    // FARE row (amber LED)
-                    MeterRow(
-                        label = stringResource(R.string.meter_fare_label_format, state.currency),
-                        value = state.displayFare,
-                        digitFontSize = 36.sp,
-                        labelFontSize = 16.sp,
-                        digitColor = MeterDigitAmber,
-                        dimColor = MeterDigitDim
-                    )
+                    // Recessed seven-segment LED display rows
+                    Column(
+                        modifier = if (useScrollableLayout) Modifier.fillMaxWidth() else Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        // FARE row (amber LED)
+                        MeterRow(
+                            label = stringResource(R.string.meter_fare_label_format, state.currency),
+                            value = state.displayFare,
+                            digitFontSize = 36.sp,
+                            labelStyle = MaterialTheme.typography.titleMedium,
+                            digitColor = MeterDigitAmber,
+                            dimColor = MeterDigitDim
+                        )
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                    // EXTRAS row (amber LED)
-                    MeterRow(
-                        label = stringResource(R.string.meter_extras_label_format, state.currency),
-                        value = state.displayExtras,
-                        digitFontSize = 36.sp,
-                        labelFontSize = 16.sp,
-                        digitColor = MeterDigitAmber,
-                        dimColor = MeterDigitDim
-                    )
+                        // EXTRAS row (amber LED)
+                        MeterRow(
+                            label = stringResource(R.string.meter_extras_label_format, state.currency),
+                            value = state.displayExtras,
+                            digitFontSize = 36.sp,
+                            labelStyle = MaterialTheme.typography.titleMedium,
+                            digitColor = MeterDigitAmber,
+                            dimColor = MeterDigitDim
+                        )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                    // Engraved metallic rail divider
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        thickness = 1.5.dp,
-                        color = MeterGlassBorderLight.copy(alpha = 0.65f)
-                    )
+                        // Engraved metallic rail divider
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            thickness = 1.5.dp,
+                            color = MeterGlassBorderLight.copy(alpha = 0.65f)
+                        )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                    // TOTAL row (larger red LED)
-                    MeterRow(
-                        label = stringResource(R.string.meter_total_label_format, state.currency),
-                        value = state.displayTotal,
-                        digitFontSize = 46.sp,
-                        labelFontSize = 19.sp,
-                        labelColor = MeterLabelWhite,
-                        digitColor = MeterDigitRed,
-                        dimColor = MeterDigitDimRed
+                        // TOTAL row (larger red LED)
+                        MeterRow(
+                            label = stringResource(R.string.meter_total_label_format, state.currency),
+                            value = state.displayTotal,
+                            digitFontSize = 46.sp,
+                            labelStyle = MaterialTheme.typography.titleLarge,
+                            labelColor = MeterLabelWhite,
+                            digitColor = MeterDigitRed,
+                            dimColor = MeterDigitDimRed
+                        )
+                    }
+
+                    // Secondary green seven-segment telemetry strip (distance / duration)
+                    TripInfoRow(
+                        distance = state.distance,
+                        duration = state.duration,
+                        distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM
                     )
                 }
-
-                // Secondary green seven-segment telemetry strip (distance / duration)
-                TripInfoRow(
-                    distance = state.distance,
-                    duration = state.duration,
-                    distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM
-                )
             }
+
+            // Control Button
+            MeterControlButton(
+                tripStatus = state.tripStatus,
+                onStart = actions.onStartTrip,
+                onStop = actions.onStopTrip,
+                onReset = actions.onResetTrip,
+                onResume = actions.onResumeRecoveredTrip
+            )
+
+            // Debug Panel (only visible in debug builds)
+            DebugPanel(
+                debugConfig = state.debugConfig,
+                availableCities = state.availableCities,
+                distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM,
+                onToggleDebugMode = actions.onToggleDebugMode,
+                onCitySelected = actions.onDebugCitySelected,
+                onStateChanged = actions.onDebugStateChanged,
+                onSpeedChanged = actions.onDebugSpeedChanged,
+                onAddDistance = actions.onDebugAddDistance
+            )
         }
-
-        // Control Button
-        MeterControlButton(
-            tripStatus = state.tripStatus,
-            onStart = actions.onStartTrip,
-            onStop = actions.onStopTrip,
-            onReset = actions.onResetTrip,
-            onResume = actions.onResumeRecoveredTrip
-        )
-
-        // Debug Panel (only visible in debug builds)
-        DebugPanel(
-            debugConfig = state.debugConfig,
-            availableCities = state.availableCities,
-            distanceUnit = state.activePricing?.distanceUnit ?: DistanceUnit.KM,
-            onToggleDebugMode = actions.onToggleDebugMode,
-            onCitySelected = actions.onDebugCitySelected,
-            onStateChanged = actions.onDebugStateChanged,
-            onSpeedChanged = actions.onDebugSpeedChanged,
-            onAddDistance = actions.onDebugAddDistance
-        )
     }
 
     if (showCityPicker || state.showInitialCityPicker) {
@@ -429,6 +411,111 @@ fun TaxiMeterContent(
 }
 
 @Composable
+private fun MeterTopHeader(
+    activeCity: CityUiModel?,
+    keepScreenOn: Boolean,
+    onOpenCityPicker: () -> Unit,
+    onOpenRatesEditor: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onToggleKeepScreenOn: (Boolean) -> Unit,
+    onOpenAbout: () -> Unit
+) {
+    val isLargeFont = isLargeFontScale()
+
+    @Composable
+    fun HeaderActionIcons() {
+        IconButton(
+            onClick = onOpenRatesEditor,
+            enabled = activeCity != null,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_tune),
+                contentDescription = stringResource(R.string.edit_rates_content_description),
+                tint = if (activeCity != null) MeterLabelWhite else MeterLabelGray
+            )
+        }
+        IconButton(
+            onClick = onOpenHistory,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_history),
+                contentDescription = stringResource(R.string.history_content_description),
+                tint = MeterLabelWhite
+            )
+        }
+        IconToggleButton(
+            checked = keepScreenOn,
+            onCheckedChange = onToggleKeepScreenOn,
+            modifier = Modifier
+                .size(48.dp)
+                .background(
+                    color = if (keepScreenOn) MeterButtonTeal.copy(alpha = 0.2f) else Color.Transparent,
+                    shape = RoundedCornerShape(8.dp)
+                )
+                .border(
+                    width = if (keepScreenOn) 1.dp else 0.dp,
+                    color = if (keepScreenOn) MeterButtonTeal else Color.Transparent,
+                    shape = RoundedCornerShape(8.dp)
+                )
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_screen_on),
+                contentDescription = stringResource(
+                    if (keepScreenOn) R.string.keep_screen_on_disable
+                    else R.string.keep_screen_on_enable
+                ),
+                tint = if (keepScreenOn) MeterButtonTeal else MeterLabelGray
+            )
+        }
+        IconButton(
+            onClick = onOpenAbout,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_info_outline),
+                contentDescription = stringResource(R.string.about_content_description),
+                tint = MeterLabelWhite
+            )
+        }
+    }
+
+    if (isLargeFont) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CitySelectorButton(
+                activeCity = activeCity,
+                onClick = onOpenCityPicker,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HeaderActionIcons()
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CitySelectorButton(
+                activeCity = activeCity,
+                onClick = onOpenCityPicker,
+                modifier = Modifier.weight(1f)
+            )
+            HeaderActionIcons()
+        }
+    }
+}
+
+@Composable
 fun EstimatorDisclaimerDialog(
     onAccept: () -> Unit
 ) {
@@ -440,15 +527,18 @@ fun EstimatorDisclaimerDialog(
         title = {
             Text(
                 text = stringResource(R.string.disclaimer_title),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
-            Text(
-                text = stringResource(R.string.disclaimer_body),
-                color = MeterLabelWhite,
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.disclaimer_body),
+                    color = MeterLabelWhite,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         },
         confirmButton = {
             Button(
@@ -472,30 +562,58 @@ private fun ErrorBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MeterForHireRed.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-            .border(1.dp, MeterForHireRed, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = message,
-            color = MeterLabelWhite,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(
-            onClick = onDismiss,
-            modifier = Modifier.heightIn(min = 48.dp)
+    val isLargeFont = isLargeFontScale()
+    val bannerModifier = modifier
+        .fillMaxWidth()
+        .background(MeterForHireRed.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+        .border(1.dp, MeterForHireRed, RoundedCornerShape(8.dp))
+        .padding(horizontal = 12.dp, vertical = 8.dp)
+
+    if (isLargeFont) {
+        Column(
+            modifier = bannerModifier,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = stringResource(R.string.error_dismiss_action),
+                text = message,
                 color = MeterLabelWhite,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.bodyMedium
             )
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.error_dismiss_action),
+                    color = MeterLabelWhite,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = bannerModifier,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message,
+                color = MeterLabelWhite,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.error_dismiss_action),
+                    color = MeterLabelWhite,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -510,6 +628,8 @@ fun RecoveredTripBanner(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isLargeFont = isLargeFontScale()
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -523,37 +643,73 @@ fun RecoveredTripBanner(
             color = MeterLabelWhite,
             style = MaterialTheme.typography.bodyMedium
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = onResume,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MeterButtonTeal),
-                shape = RoundedCornerShape(8.dp)
+        if (isLargeFont) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.recovered_trip_resume_action),
-                    color = Color.Black,
-                    fontWeight = FontWeight.Bold
-                )
+                Button(
+                    onClick = onResume,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MeterButtonTeal),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.recovered_trip_resume_action),
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                OutlinedButton(
+                    onClick = onFinish,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MeterLabelWhite),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.recovered_trip_finish_action),
+                        color = MeterLabelWhite,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
-            OutlinedButton(
-                onClick = onFinish,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MeterLabelWhite),
-                shape = RoundedCornerShape(8.dp)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.recovered_trip_finish_action),
-                    color = MeterLabelWhite,
-                    fontWeight = FontWeight.Bold
-                )
+                Button(
+                    onClick = onResume,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MeterButtonTeal),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.recovered_trip_resume_action),
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                OutlinedButton(
+                    onClick = onFinish,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MeterLabelWhite),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.recovered_trip_finish_action),
+                        color = MeterLabelWhite,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -568,31 +724,62 @@ fun LocationUnavailableBanner(
     onGrantPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MeterDigitAmber.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-            .border(1.dp, MeterDigitAmber, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.location_unavailable_message),
-            color = MeterLabelWhite,
-            fontSize = 14.sp,
-            modifier = Modifier.weight(1f)
-        )
-        Button(
-            onClick = onGrantPermission,
-            colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
-            shape = RoundedCornerShape(8.dp)
+    val isLargeFont = isLargeFontScale()
+    val bannerModifier = modifier
+        .fillMaxWidth()
+        .background(MeterDigitAmber.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+        .border(1.dp, MeterDigitAmber, RoundedCornerShape(8.dp))
+        .padding(horizontal = 12.dp, vertical = 8.dp)
+
+    if (isLargeFont) {
+        Column(
+            modifier = bannerModifier,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = stringResource(R.string.location_unavailable_grant_action),
-                color = Color.Black,
-                fontWeight = FontWeight.Bold
+                text = stringResource(R.string.location_unavailable_message),
+                color = MeterLabelWhite,
+                style = MaterialTheme.typography.bodyMedium
             )
+            Button(
+                onClick = onGrantPermission,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.location_unavailable_grant_action),
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = bannerModifier,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.location_unavailable_message),
+                color = MeterLabelWhite,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = onGrantPermission,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MeterDigitAmber),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.location_unavailable_grant_action),
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -616,29 +803,53 @@ private fun CitySelectorButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .background(MeterPanelBackground, RoundedCornerShape(8.dp))
-            .border(1.dp, MeterLabelGray, RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = activeCity?.cityName ?: stringResource(R.string.city_select_placeholder),
-            color = MeterLabelWhite,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        if (activeCity?.isUserEdited == true) {
-            CityStatusChip(
-                label = stringResource(R.string.city_picker_edited_badge),
-                color = MeterDigitAmber
+    val isLargeFont = isLargeFontScale()
+    val buttonModifier = modifier
+        .heightIn(min = 48.dp)
+        .background(MeterPanelBackground, RoundedCornerShape(8.dp))
+        .border(1.dp, MeterLabelGray, RoundedCornerShape(8.dp))
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 10.dp)
+
+    if (isLargeFont) {
+        Column(
+            modifier = buttonModifier,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = activeCity?.cityName ?: stringResource(R.string.city_select_placeholder),
+                color = MeterLabelWhite,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
+            if (activeCity?.isUserEdited == true) {
+                CityStatusChip(
+                    label = stringResource(R.string.city_picker_edited_badge),
+                    color = MeterDigitAmber
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = buttonModifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = activeCity?.cityName ?: stringResource(R.string.city_select_placeholder),
+                color = MeterLabelWhite,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (activeCity?.isUserEdited == true) {
+                CityStatusChip(
+                    label = stringResource(R.string.city_picker_edited_badge),
+                    color = MeterDigitAmber
+                )
+            }
         }
     }
 }
@@ -654,16 +865,10 @@ private fun StatusIndicatorRow(
     )
     val rateText = stringResource(R.string.meter_rate_format, rateNumber)
     val statusCd = stringResource(R.string.meter_status_cd, statusText, rateNumber)
+    val isLargeFont = isLargeFontScale()
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = statusCd }
-            .padding(horizontal = 12.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Recessed HIRED / FOR HIRE hardware pilot lamp
+    @Composable
+    fun PilotLampBadge() {
         Row(
             modifier = Modifier
                 .background(MeterGlassBackground, RoundedCornerShape(6.dp))
@@ -688,13 +893,15 @@ private fun StatusIndicatorRow(
             Text(
                 text = statusText,
                 color = lampColor,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp
             )
         }
+    }
 
-        // Recessed Rate indicator badge with amber LED lamp
+    @Composable
+    fun RateIndicatorBadge() {
         Row(
             modifier = Modifier
                 .background(MeterGlassBackground, RoundedCornerShape(6.dp))
@@ -725,6 +932,32 @@ private fun StatusIndicatorRow(
             )
         }
     }
+
+    if (isLargeFont) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { contentDescription = statusCd }
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            PilotLampBadge()
+            RateIndicatorBadge()
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { contentDescription = statusCd }
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PilotLampBadge()
+            RateIndicatorBadge()
+        }
+    }
 }
 
 @Composable
@@ -750,15 +983,10 @@ private fun TripInfoRow(
     }
     val distanceCd = stringResource(R.string.meter_distance_cd, formattedDistanceText, unitSuffix)
     val durationCd = stringResource(R.string.meter_duration_cd, formattedDuration)
+    val isLargeFont = isLargeFontScale()
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Distance in green seven-segment LED window
+    @Composable
+    fun DistanceReadout() {
         Column(
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = distanceCd },
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -780,8 +1008,10 @@ private fun TripInfoRow(
                 dimColor = MeterDigitDimGreen
             )
         }
+    }
 
-        // Duration in green seven-segment LED window
+    @Composable
+    fun DurationReadout() {
         Column(
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = durationCd },
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -801,6 +1031,30 @@ private fun TripInfoRow(
                 digitColor = MeterDigitGreen,
                 dimColor = MeterDigitDimGreen
             )
+        }
+    }
+
+    if (isLargeFont) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            DistanceReadout()
+            DurationReadout()
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DistanceReadout()
+            DurationReadout()
         }
     }
 }
@@ -835,11 +1089,12 @@ private fun MeterControlButton(
             colors = ButtonDefaults.buttonColors(
                 containerColor = buttonColor
             ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             shape = RoundedCornerShape(7.dp)
         ) {
             Text(
                 text = stringResource(buttonTextRes),
-                fontSize = 19.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.6.sp,
                 color = Color.Black,
