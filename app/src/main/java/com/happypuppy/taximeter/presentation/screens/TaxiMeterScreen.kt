@@ -579,16 +579,16 @@ private fun ErrorBanner(
                 color = MeterLabelWhite,
                 style = MaterialTheme.typography.bodyMedium
             )
-            TextButton(
+            IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
                     .align(Alignment.End)
-                    .heightIn(min = 48.dp)
+                    .size(48.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.error_dismiss_action),
-                    color = MeterLabelWhite,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.error_dismiss_action),
+                    tint = MeterLabelWhite
                 )
             }
         }
@@ -604,14 +604,14 @@ private fun ErrorBanner(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(
+            IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.size(48.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.error_dismiss_action),
-                    color = MeterLabelWhite,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.error_dismiss_action),
+                    tint = MeterLabelWhite
                 )
             }
         }

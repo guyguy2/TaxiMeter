@@ -213,8 +213,15 @@ fun TripDetailContent(
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = onDismissError, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.error_dismiss_action), color = MeterLabelWhite)
+                            IconButton(
+                                onClick = onDismissError,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_close),
+                                    contentDescription = stringResource(R.string.error_dismiss_action),
+                                    tint = MeterLabelWhite
+                                )
                             }
                         }
                     }

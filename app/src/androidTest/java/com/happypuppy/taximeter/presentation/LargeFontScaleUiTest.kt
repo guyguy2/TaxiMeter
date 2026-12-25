@@ -145,7 +145,7 @@ class LargeFontScaleUiTest {
             .onNodeWithText("New York City (US)", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val editBounds = composeRule
-            .onNodeWithText("Edit", useUnmergedTree = true)
+            .onNodeWithContentDescription("Edit rates for New York City")
             .getUnclippedBoundsInRoot()
         assertTrue(
             "Edit action ($editBounds) should stack below city name ($cityBounds) at 2.0x font scale",
@@ -154,7 +154,7 @@ class LargeFontScaleUiTest {
 
         composeRule.onNodeWithText("NEAREST").assertIsDisplayed()
         composeRule.onNodeWithText("EDITED").assertIsDisplayed()
-        composeRule.onNodeWithText("Edit").performClick()
+        composeRule.onNodeWithContentDescription("Edit rates for New York City").performClick()
         assertEquals(nyc.id, editedId)
     }
 

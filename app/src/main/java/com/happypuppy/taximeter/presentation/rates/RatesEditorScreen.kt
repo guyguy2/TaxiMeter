@@ -414,8 +414,18 @@ private fun RatesEditorTopBar(
             shape = RoundedCornerShape(8.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            if (!isSaving) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+            }
             Text(
-                text = if (isSaving) "Saving..." else "Save",
+                text = stringResource(
+                    if (isSaving) R.string.rates_saving_action else R.string.rates_save_action
+                ),
                 style = MaterialTheme.typography.labelLarge
             )
         }
@@ -535,16 +545,16 @@ private fun StatusBanner(
                 color = MeterLabelWhite
             )
             if (onDismiss != null) {
-                TextButton(
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
                         .align(Alignment.End)
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = accentColor)
+                        .size(48.dp)
                 ) {
-                    Text(
-                        text = "Dismiss",
-                        style = MaterialTheme.typography.labelMedium
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.error_dismiss_action),
+                        tint = accentColor
                     )
                 }
             }
@@ -562,14 +572,14 @@ private fun StatusBanner(
                 modifier = Modifier.weight(1f)
             )
             if (onDismiss != null) {
-                TextButton(
+                IconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = accentColor)
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Text(
-                        text = "Dismiss",
-                        style = MaterialTheme.typography.labelMedium
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.error_dismiss_action),
+                        tint = accentColor
                     )
                 }
             }
@@ -818,8 +828,14 @@ private fun SurchargesCard(
                 shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_add),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
                 Text(
-                    text = "+ Add",
+                    text = stringResource(R.string.rates_add_surcharge_action),
                     style = MaterialTheme.typography.labelMedium
                 )
             }
@@ -915,19 +931,19 @@ private fun SurchargeRow(
                     )
                 }
 
-                TextButton(
+                val removeLabel = surcharge.name.ifBlank { "surcharge" }
+                IconButton(
                     onClick = onDelete,
                     enabled = isEditable,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MeterForHireRed,
-                        disabledContentColor = MeterLabelGray
-                    ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Text(
-                        text = "Remove",
-                        style = MaterialTheme.typography.labelMedium
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(
+                            R.string.rates_remove_surcharge_cd,
+                            removeLabel
+                        ),
+                        tint = if (isEditable) MeterForHireRed else MeterLabelGray
                     )
                 }
             }
@@ -974,19 +990,19 @@ private fun SurchargeRow(
                     )
                 }
 
-                TextButton(
+                val removeLabel = surcharge.name.ifBlank { "surcharge" }
+                IconButton(
                     onClick = onDelete,
                     enabled = isEditable,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MeterForHireRed,
-                        disabledContentColor = MeterLabelGray
-                    ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Text(
-                        text = "Remove",
-                        style = MaterialTheme.typography.labelMedium
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(
+                            R.string.rates_remove_surcharge_cd,
+                            removeLabel
+                        ),
+                        tint = if (isEditable) MeterForHireRed else MeterLabelGray
                     )
                 }
             }

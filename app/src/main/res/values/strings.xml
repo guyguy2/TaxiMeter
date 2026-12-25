@@ -27,7 +27,11 @@
     <string name="city_picker_edited_badge">EDITED</string>
     <string name="city_picker_empty_results">No matching cities</string>
     <string name="city_picker_locked_notice">End the active trip before changing cities.</string>
-    <string name="city_picker_edit_rates_action">Edit</string>
+    <string name="city_picker_edit_rates_cd">Edit rates for %1$s</string>
+    <string name="rates_add_surcharge_action">Add</string>
+    <string name="rates_remove_surcharge_cd">Remove %1$s</string>
+    <string name="rates_save_action">Save</string>
+    <string name="rates_saving_action">Saving&#8230;</string>
     <string name="edit_rates_content_description">Edit city rates</string>
     <string name="trip_notification_channel_name">Active trip</string>
     <string name="trip_notification_channel_description">Shows your running fare estimate while a trip is in progress.</string>
