@@ -396,7 +396,7 @@ private fun TaxiMeterAppIcon(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxSize()
         )
         Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
+            painter = painterResource(R.mipmap.ic_launcher_foreground),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

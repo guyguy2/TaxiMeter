@@ -4,9 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Monochrome silhouette for Android 13+ themed icons -->
+    <!-- Taxi roof-light / fare meter silhouette inside 60dp safe circle (evenOdd transparent cutouts) -->
     <path
-        android:fillColor="#FFFFFFFF"
+        android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M31,28h46c4.42,0 8,3.58 8,8v36c0,4.42 -3.58,8 -8,8H31c-4.42,0 -8,-3.58 -8,-8V36c0,-4.42 3.58,-8 8,-8zM32,36h44c1.66,0 3,1.34 3,3v16c0,1.66 -1.34,3 -3,3H32c-1.66,0 -3,-1.34 -3,-3V39c0,-1.66 1.34,-3 3,-3zM34,60.5m-2.5,0a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0M42,60.5h33c1.1,0 2,0.9 2,2v0c0,1.1 -0.9,2 -2,2H42c-1.1,0 -2,-0.9 -2,-2v0c0,-1.1 0.9,-2 2,-2zM31,68h6v4h-6zM43,68h6v4h-6zM55,68h6v4h-6zM67,68h6v4h-6z" />
+        android:pathData="M39,37 H69 C73.5,37 76.5,40.2 77.5,45 L80,66 C80.4,69.2 78,72 74.8,72 H33.2 C30,72 27.6,69.2 28,66 L30.5,45 C31.5,40.2 34.5,37 39,37 Z M33,47.5 H38 V52 H33 Z M43,47.5 H48 V52 H43 Z M53,47.5 H58 V52 H53 Z M63,47.5 H68 V52 H63 Z M71,47.5 H75 V52 H71 Z M37,56 H71 C72.8,56 74,57.2 74,59 V66 C74,67.8 72.8,69 71,69 H37 C35.2,69 34,67.8 34,66 V59 C34,57.2 35.2,56 37,56 Z" />
+    <!-- Glowing fare arc + active indicator dot inside meter cutout -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M41,65 Q54,58.5 67,65" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M61,60.3 a2.2,2.2 0 1 0 0.01,0 Z" />
 </vector>

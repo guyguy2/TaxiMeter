@@ -47,7 +47,7 @@ class SplashThemeGuardTest {
         assertTrue("Theme.TaxiMeter.Starting missing in values/themes.xml", "Theme.TaxiMeter.Starting" in themes)
         assertTrue("parent Theme.SplashScreen missing", "Theme.SplashScreen" in themes)
         assertTrue("windowSplashScreenBackground missing", "windowSplashScreenBackground" in themes)
-        assertTrue("windowSplashScreenAnimatedIcon missing", "@drawable/ic_launcher_foreground" in themes)
+        assertTrue("windowSplashScreenAnimatedIcon missing", "@drawable/ic_splash" in themes)
         assertTrue("windowSplashScreenBrandingImage missing", "android:windowSplashScreenBrandingImage" in themes)
         assertTrue("Branding image drawable reference missing", "@drawable/splash_branding_happy_puppy" in themes)
         assertTrue("postSplashScreenTheme missing", "@style/Theme.TaxiMeter" in themes)
