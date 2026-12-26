@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 8.13.1" type="baseline" client="gradle" dependencies="true" name="AGP (8.13.1)" variant="all" version="8.13.1">
+<issues format="6" by="lint 8.13.2" type="baseline" client="gradle" dependencies="true" name="AGP (8.13.2)" variant="all" version="8.13.2">
 
     <issue
         id="OldTargetApi"
@@ -8,7 +8,7 @@
         errorLine2="        ~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="28"
+            line="37"
             column="9"/>
     </issue>
 
@@ -25,8 +25,8 @@
 
     <issue
         id="AndroidGradlePluginVersion"
-        message="A newer version of com.android.application than 8.13.1 is available: 9.5.3. (There is also a newer version of 8.13.𝑥 available, if upgrading to 9.5.3 is difficult: 8.13.2)"
-        errorLine1="agp = &quot;8.13.1&quot;"
+        message="A newer version of com.android.application than 8.13.2 is available: 9.5.3"
+        errorLine1="agp = &quot;8.13.2&quot;"
         errorLine2="      ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
@@ -58,68 +58,13 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.activity:activity-compose than 1.13.0 is available: 1.13.1"
-        errorLine1="activityCompose = &quot;1.13.0&quot;"
-        errorLine2="                  ~~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="10"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.compose:compose-bom than 2025.12.00 is available: 2026.12.00"
-        errorLine1="composeBom = &quot;2025.12.00&quot;"
+        message="A newer version of androidx.compose:compose-bom than 2026.06.01 is available: 2026.12.00"
+        errorLine1="composeBom = &quot;2026.06.01&quot;"
         errorLine2="             ~~~~~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
             line="11"
             column="14"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.room:room-compiler than 2.8.4 is available: 2.8.5"
-        errorLine1="room = &quot;2.8.4&quot;"
-        errorLine2="       ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="14"
-            column="8"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.room:room-ktx than 2.8.4 is available: 2.8.5"
-        errorLine1="room = &quot;2.8.4&quot;"
-        errorLine2="       ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="14"
-            column="8"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.room:room-runtime than 2.8.4 is available: 2.8.5"
-        errorLine1="room = &quot;2.8.4&quot;"
-        errorLine2="       ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="14"
-            column="8"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.room:room-testing than 2.8.4 is available: 2.8.5"
-        errorLine1="room = &quot;2.8.4&quot;"
-        errorLine2="       ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="14"
-            column="8"/>
     </issue>
 
     <issue
@@ -156,17 +101,6 @@
     </issue>
 
     <issue
-        id="GradleDependency"
-        message="A newer version of com.google.devtools.ksp than 2.3.3 is available: 2.3.14"
-        errorLine1="ksp = &quot;2.3.3&quot;"
-        errorLine2="      ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="21"
-            column="7"/>
-    </issue>
-
-    <issue
         id="NewerVersionAvailable"
         message="A newer version of org.jetbrains.kotlin.android than 2.2.21 is available: 2.5.0"
         errorLine1="kotlin = &quot;2.2.21&quot;"
@@ -190,9 +124,9 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of com.google.dagger.hilt.android than 2.57.2 is available: 2.61"
-        errorLine1="hilt = &quot;2.57.2&quot;"
-        errorLine2="       ~~~~~~~~">
+        message="A newer version of com.google.dagger.hilt.android than 2.58 is available: 2.61"
+        errorLine1="hilt = &quot;2.58&quot;"
+        errorLine2="       ~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
             line="15"
@@ -201,9 +135,9 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of com.google.dagger:hilt-android than 2.57.2 is available: 2.61"
-        errorLine1="hilt = &quot;2.57.2&quot;"
-        errorLine2="       ~~~~~~~~">
+        message="A newer version of com.google.dagger:hilt-android than 2.58 is available: 2.61"
+        errorLine1="hilt = &quot;2.58&quot;"
+        errorLine2="       ~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
             line="15"
@@ -212,9 +146,9 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of com.google.dagger:hilt-android-compiler than 2.57.2 is available: 2.61"
-        errorLine1="hilt = &quot;2.57.2&quot;"
-        errorLine2="       ~~~~~~~~">
+        message="A newer version of com.google.dagger:hilt-android-compiler than 2.58 is available: 2.61"
+        errorLine1="hilt = &quot;2.58&quot;"
+        errorLine2="       ~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
             line="15"
@@ -223,9 +157,9 @@
 
     <issue
         id="NewerVersionAvailable"
-        message="A newer version of com.google.dagger:hilt-android-testing than 2.57.2 is available: 2.61"
-        errorLine1="hilt = &quot;2.57.2&quot;"
-        errorLine2="       ~~~~~~~~">
+        message="A newer version of com.google.dagger:hilt-android-testing than 2.58 is available: 2.61"
+        errorLine1="hilt = &quot;2.58&quot;"
+        errorLine2="       ~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
             line="15"
@@ -241,40 +175,6 @@
             file="../gradle/libs.versions.toml"
             line="20"
             column="24"/>
-    </issue>
-
-    <issue
-        id="IconXmlAndPng"
-        message="The following images appear both as density independent `.xml` files and as bitmap files: src/main/res/mipmap-anydpi/ic_launcher.xml, src/main/res/mipmap-hdpi/ic_launcher.webp">
-        <location
-            file="src/main/res/mipmap-xxxhdpi/ic_launcher.webp"/>
-        <location
-            file="src/main/res/mipmap-xxhdpi/ic_launcher.webp"/>
-        <location
-            file="src/main/res/mipmap-xhdpi/ic_launcher.webp"/>
-        <location
-            file="src/main/res/mipmap-mdpi/ic_launcher.webp"/>
-        <location
-            file="src/main/res/mipmap-hdpi/ic_launcher.webp"/>
-        <location
-            file="src/main/res/mipmap-anydpi/ic_launcher.xml"/>
-    </issue>
-
-    <issue
-        id="IconXmlAndPng"
-        message="The following images appear both as density independent `.xml` files and as bitmap files: src/main/res/mipmap-anydpi/ic_launcher_round.xml, src/main/res/mipmap-hdpi/ic_launcher_round.webp">
-        <location
-            file="src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp"/>
-        <location
-            file="src/main/res/mipmap-xxhdpi/ic_launcher_round.webp"/>
-        <location
-            file="src/main/res/mipmap-xhdpi/ic_launcher_round.webp"/>
-        <location
-            file="src/main/res/mipmap-mdpi/ic_launcher_round.webp"/>
-        <location
-            file="src/main/res/mipmap-hdpi/ic_launcher_round.webp"/>
-        <location
-            file="src/main/res/mipmap-anydpi/ic_launcher_round.xml"/>
     </issue>
 
 </issues>

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -381,7 +382,7 @@ private fun rememberLocalizedRateSummary(
     city: CityRate,
     distanceMeters: Double?
 ): String {
-    val locale = Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     val baseAmount = TripSummaryFormatter.formatCurrencyAmount(city.baseFare, city.currency, locale)
     val unitRate = when (city.distanceUnit) {
         DistanceUnit.MILE -> stringResource(

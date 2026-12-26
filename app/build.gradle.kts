@@ -128,7 +128,7 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
-    // Align with room-migration:2.8.4 (1.8.1) so androidTest does not skew against navigation-compose's 1.7.3
+    // Align with room-migration:2.8.5 (1.8.1) so androidTest does not skew against navigation-compose's 1.7.3
     implementation(libs.kotlinx.serialization.core)
     
     // Testing dependencies

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -23,7 +24,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.happypuppy.taximeter.R
-import java.util.Locale
 import com.happypuppy.taximeter.ui.theme.MeterBackground
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
 import com.happypuppy.taximeter.ui.theme.MeterDigitDim
@@ -50,10 +50,11 @@ fun MeterRow(
     digitCount: Int = 4,
     decimalPlaces: Int = 2
 ) {
+    val locale = LocalLocale.current.platformLocale
     val spokenValue = if (decimalPlaces > 0) {
-        String.format(Locale.getDefault(), "%.${decimalPlaces}f", value)
+        String.format(locale, "%.${decimalPlaces}f", value)
     } else {
-        String.format(Locale.getDefault(), "%.0f", value)
+        String.format(locale, "%.0f", value)
     }
     val rowContentDescription = stringResource(R.string.meter_row_cd, label, spokenValue)
     val isLargeFont = isLargeFontScale()
