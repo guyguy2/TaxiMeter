@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy - Taxi Meter</title>
+  <meta name="description" content="Privacy Policy for the Taxi Meter passenger-side fare estimator Android app by HappyPuppyApps.">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --text: #161a1d;
+      --muted: #4a5560;
+      --border: #d8e0e6;
+      --accent: #00796b;
+      --badge-bg: #d9f2ee;
+      --badge-text: #003d36;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0a0c0e;
+        --card: #14181c;
+        --text: #e6ecf0;
+        --muted: #aeb8c2;
+        --border: #2a3138;
+        --accent: #4dd0c4;
+        --badge-bg: #0f3632;
+        --badge-text: #a7f3eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.9rem;
+      line-height: 1.25;
+    }
+    .meta {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    h2 {
+      margin: 28px 0 8px;
+      font-size: 1.2rem;
+      line-height: 1.35;
+    }
+    p, li {
+      font-size: 1rem;
+    }
+    ul {
+      padding-left: 22px;
+    }
+    a {
+      color: var(--accent);
+      word-break: break-word;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92em;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 24px 0;
+    }
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="badge">HappyPuppyApps &middot; 100% Offline &amp; Ad-Free Android App</div>
+    <h1>Taxi Meter - Privacy Policy</h1>
+    <p class="meta">
+      <strong>Package:</strong> <code>com.happypuppy.taximeter</code><br>
+      <strong>Effective date:</strong> 2026-12-26 &middot; <strong>Last updated:</strong> 2026-12-26
+    </p>
+
+    <hr>
+
+    <h2>Summary</h2>
+    <p>
+      <strong>Taxi Meter does not collect, transmit, or share any personal or location data.</strong>
+      All GPS readings, fare calculations, city rate edits, and trip history are processed and
+      stored strictly on your device. The app declares <strong>no <code>INTERNET</code> permission</strong>,
+      contains zero advertisements, zero accounts, and zero analytics or telemetry SDKs.
+    </p>
+
+    <h2>How Location Data Is Used (On-Device Only)</h2>
+    <p>
+      Taxi Meter is a passenger-side fare estimator. With your permission, the app reads device
+      location strictly on your device for two purposes:
+    </p>
+    <ul>
+      <li>
+        <strong>Active trip fare estimation:</strong> While you have explicitly started a trip,
+        on-device GPS fixes measure distance traveled and speed to calculate the running distance
+        and waiting-time fare estimate. A foreground location service keeps measuring if your
+        screen turns off or you switch apps during the ride, accompanied by a visible ongoing
+        notification with a Stop button.
+      </li>
+      <li>
+        <strong>Nearest bundled city suggestion:</strong> On first launch, a one-shot check of
+        your last known location helps suggest the nearest covered city from the offline bundled
+        rate dataset.
+      </li>
+    </ul>
+    <p>
+      Location fixes are never uploaded, never shared with third parties, and never saved as a
+      GPS route trail or polyline. When you tap Stop, location tracking ends immediately.
+    </p>
+
+    <h2>Data We Collect or Share</h2>
+    <p><strong>None.</strong> Taxi Meter has no network permission and does not collect or share:</p>
+    <ul>
+      <li>Personal information (name, email, phone number, or account credentials)</li>
+      <li>Device or advertising identifiers (Advertising ID, IMEI, MAC address, or IP address)</li>
+      <li>Location history, GPS trails, trip history, or fare estimates</li>
+      <li>Analytics, usage telemetry, crash reports, or diagnostics</li>
+    </ul>
+    <p>
+      If you explicitly tap the Share button on a trip detail screen, Android opens the system
+      share sheet with a plain-text trip summary that you choose whether and where to send.
+    </p>
+
+    <h2>Data Stored Locally on Your Device</h2>
+    <p>All app data remains in private app storage on your device:</p>
+    <ul>
+      <li>
+        <strong>Local Room database (excluded from Auto Backup):</strong> stores bundled and
+        user-edited city tariff rates and surcharges, completed trip summaries (date, city,
+        distance, duration, fare breakdown, optional &ldquo;what I actually paid&rdquo; entry,
+        and start/end coordinates without any route polyline), and a temporary in-progress trip
+        checkpoint used only to recover an active trip if the app process is killed. Both
+        <code>backup_rules.xml</code> and <code>data_extraction_rules.xml</code> explicitly
+        exclude the Room <code>database</code> domain from Android Auto Backup and
+        device-to-device transfer so trip history and coordinates never leave your device.
+      </li>
+      <li>
+        <strong>Lightweight UI preferences (<code>sharedpref</code>):</strong> stores only
+        non-sensitive flags (the applied bundled rates dataset version, whether initial city
+        selection was completed, whether the fare estimator disclaimer was acknowledged, and
+        whether the runtime location permission prompt was previously requested). Only this
+        <code>sharedpref</code> domain is allow-listed for Android Auto Backup and device transfer.
+      </li>
+    </ul>
+    <p>
+      You can delete individual trips, clear all trip history inside the app, reset edited city
+      rates to bundled defaults, clear app storage in Android Settings, or uninstall the app at
+      any time to remove all local data.
+    </p>
+
+    <h2>Permissions</h2>
+    <p>Taxi Meter requests only the minimum Android permissions needed for fare estimation:</p>
+    <ul>
+      <li>
+        <code>ACCESS_FINE_LOCATION</code> and <code>ACCESS_COARSE_LOCATION</code>: used on-device
+        to measure trip distance/speed and suggest the nearest bundled city.
+      </li>
+      <li>
+        <code>FOREGROUND_SERVICE</code> and <code>FOREGROUND_SERVICE_LOCATION</code>: used only
+        while a user-started trip is running so estimation continues with the screen off or the app
+        backgrounded, always with a visible ongoing notification. The app does <strong>not</strong>
+        request <code>ACCESS_BACKGROUND_LOCATION</code>.
+      </li>
+      <li>
+        <code>POST_NOTIFICATIONS</code> (optional on Android 13+): displays the ongoing running
+        estimate and quick Stop action while a trip is active. Denying notifications does not block
+        the app from running.
+      </li>
+    </ul>
+    <p>
+      Taxi Meter does <strong>not</strong> declare <code>INTERNET</code>,
+      <code>ACCESS_NETWORK_STATE</code>, or <code>ACCESS_BACKGROUND_LOCATION</code>.
+    </p>
+
+    <h2>Third-Party Libraries</h2>
+    <p>
+      Taxi Meter is built with standard Android Jetpack libraries (Compose, Material 3, Room,
+      Navigation Compose, Core SplashScreen, Hilt, Kotlin Coroutines) and Google Play Services
+      Location (<code>FusedLocationProviderClient</code>) for on-device GPS readings. Because the
+      app declares no internet permission, no library inside the app can make network requests.
+    </p>
+
+    <h2>Changes to This Policy</h2>
+    <p>
+      If a future version of Taxi Meter changes how location or app data is handled (for example,
+      if optional online rate updates are ever added), we will update this Privacy Policy before
+      releasing that version and update the effective date at the top of this page.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Questions about this Privacy Policy? Please open an issue on GitHub at
+      <a href="https://github.com/guyguy2/TaxiMeter/issues">https://github.com/guyguy2/TaxiMeter/issues</a>
+      or reach out via the developer contact listed on the Google Play Store page for Taxi Meter.
+    </p>
+
+    <footer>
+      Published by <strong>HappyPuppyApps</strong> &middot;
+      <a href="https://github.com/guyguy2/TaxiMeter">Source code on GitHub</a>
+    </footer>
+  </main>
+</body>
+</html>

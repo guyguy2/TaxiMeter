@@ -186,10 +186,10 @@ Exit criteria: signed AAB builds from a clean checkout; smoke-test checklist rec
 
 **Goal:** an approved listing and a staged rollout.
 
-- [ ] **W8.1 Privacy policy** at a public URL: what location data is used, that it is processed on the device, and that nothing is transmitted (true while there is no `INTERNET` permission). Keep it accurate if that changes.
-- [ ] **W8.2 Data safety form**, declared accordingly. Verify current form wording in Play Console.
-- [ ] **W8.3 Foreground service declaration** for the `location` type, with the justification and the demo video Play asks for (screen-off tracking of a trip).
-- [ ] **W8.4 Store listing:** title and descriptions that say "estimate" and "fare estimator", an explicit not-a-certified-meter disclaimer, and mention **offline and ad-free** (bundled rates, zero ads, no `INTERNET` permission in v1), plus screenshots, feature graphic, category.
+- [ ] **W8.1 Privacy policy** at a public URL: what location data is used, that it is processed on the device, and that nothing is transmitted (true while there is no `INTERNET` permission). Keep it accurate if that changes. *(Local draft ready at `docs/privacy.html`; host at a public HTTPS URL before closing.)*
+- [ ] **W8.2 Data safety form**, declared accordingly. Verify current form wording in Play Console. *(Draft answers ready in `docs/play-release-prep.md`.)*
+- [ ] **W8.3 Foreground service declaration** for the `location` type, with the justification and the demo video Play asks for (screen-off tracking of a trip). *(Justification and shot-list drafted in `docs/play-release-prep.md`; record video and submit in Play Console.)*
+- [ ] **W8.4 Store listing:** title and descriptions that say "estimate" and "fare estimator", an explicit not-a-certified-meter disclaimer, and mention **offline and ad-free** (bundled rates, zero ads, no `INTERNET` permission in v1), plus screenshots, feature graphic, category. *(Listing copy drafted in `docs/play-release-prep.md`; capture screenshots and upload in Play Console.)*
 - [ ] **W8.5 Content rating** questionnaire and target audience.
 - [ ] **W8.6 Testing track:** internal testing first, review the pre-launch report (crashes, accessibility, device coverage), then production with a staged rollout.
 - [ ] **W8.7 Post-launch:** monitor crashes and ANRs in Play Console vitals; plan rate-data update releases.
@@ -419,3 +419,11 @@ State saved mid-wave. Streams A to D are merged into `plan-w2` and gated; the re
   - **W7.7:** Upgraded safe AGP 8.x / Kotlin 2.2.21 / compileSdk 36 dependencies (`agp` `8.13.1 -> 8.13.2`, `activity-compose` `1.13.0 -> 1.13.1`, `compose-bom` `2025.12.00 -> 2026.06.01`, `room` `2.8.4 -> 2.8.5`, `hilt` `2.57.2 -> 2.58`, `ksp` `2.3.3 -> 2.3.16`). Fixed 3 `NonObservableLocale` lint checks surfaced by Compose 1.11 (`LocalLocale.current.platformLocale` in `CityPickerSheet` and `MeterRow`). Refreshed `app/lint-baseline.xml` (shrunk from 24 to 16 entries; 0 code issues, 0 stale entries).
 - Deferred post-release: AGP 9.x, Gradle 8.14+, Kotlin 2.3+, `compileSdk`/`targetSdk` 37, `core-ktx` 1.19+, `lifecycle` 2.11+, `androidx-hilt` 1.4+, `navigation-compose` 2.10+, `compose-bom` 2026.08+, Hilt 2.59+ (requires AGP 9.0+), and `kotlinx-serialization-core` 1.9+ (kept at `1.8.1` to match `room-migration:2.8.5`).
 - Resume: Complete Wave 8 local launch prep (`docs/privacy.html` and `docs/play-release-prep.md`), then owner physical-device W7.10 check and Play Console submission.
+
+### 2026-12-26 - W8.1 & W8.4 Local Play Launch Prep
+
+- Status: `testDebugUnitTest` and `lintDebug` verified green; `emulator-5570` shut down cleanly.
+- Done:
+  - Drafted `docs/privacy.html` (HappyPuppyApps style, accurate on-device-only GPS disclosure, zero `INTERNET`, zero ads/analytics/telemetry, Room DB excluded from Auto Backup, `sharedpref` UI flags only).
+  - Drafted `docs/play-release-prep.md` (Play Store listing title/short/full copy framed as an offline ad-free passenger-side fare estimator, Data Safety form answers, and `FOREGROUND_SERVICE_LOCATION` justification + 45-60s demo video shot-list).
+- Remaining owner/Play Console actions: publish `docs/privacy.html` to a public HTTPS URL (W8.1), capture phone screenshots and FGS demo video (W8.3/W8.4), complete W7.10 physical-device real-ride/battery/TalkBack check, and submit via Play Console (W8.2-W8.7).
