@@ -38,7 +38,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.happypuppy.taximeter.HiltTestRunner"
     }
 
     val releaseKeystorePath = signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
@@ -139,6 +139,8 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.android.compiler)
     
     // Debug dependencies
     debugImplementation(libs.androidx.ui.tooling)

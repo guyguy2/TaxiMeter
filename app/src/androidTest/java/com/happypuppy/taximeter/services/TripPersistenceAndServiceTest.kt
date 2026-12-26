@@ -3,18 +3,23 @@ package com.happypuppy.taximeter.services
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.happypuppy.taximeter.data.database.TaxiMeterDatabase
 import com.happypuppy.taximeter.data.database.entities.ActiveTripSnapshot
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -22,14 +27,19 @@ import org.junit.runner.RunWith
  * Instrumented verification for Wave 3 Room snapshot persistence and [TripTrackingService]
  * manifest/service lifecycle integration on an Android device or emulator.
  */
+@HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class TripPersistenceAndServiceTest {
+
+    @get:Rule
+    val hiltRule = HiltAndroidRule(this)
 
     private lateinit var context: Context
     private lateinit var database: TaxiMeterDatabase
 
     @Before
     fun setUp() {
+        hiltRule.inject()
         context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, TaxiMeterDatabase::class.java)
             .allowMainThreadQueries()
@@ -111,7 +121,12 @@ class TripPersistenceAndServiceTest {
 
         val controller = AndroidTripServiceController(context)
         controller.startTracking()
+        // Allow ActivityManager IPC to deliver handleCreateService while the Hilt test component is still active.
+        SystemClock.sleep(300)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         controller.stopTracking()
+        SystemClock.sleep(200)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
         if (hasLocation) {
             val manager = context.getSystemService(NotificationManager::class.java)

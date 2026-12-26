@@ -223,6 +223,17 @@
 
     <issue
         id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-android-testing than 2.57.2 is available: 2.61"
+        errorLine1="hilt = &quot;2.57.2&quot;"
+        errorLine2="       ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="15"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
         message="A newer version of org.jetbrains.kotlinx:kotlinx-serialization-core than 1.8.1 is available: 1.13.0"
         errorLine1="kotlinxSerialization = &quot;1.8.1&quot;"
         errorLine2="                       ~~~~~~~">
