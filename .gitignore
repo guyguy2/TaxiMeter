@@ -1,6 +1,45 @@
+# Built application files
+*.apk
+*.apk.idsig
+*.aar
+*.ap_
+*.aab
+app/release/
+
+# Gradle & Kotlin caches / build outputs
 *.iml
-.gradle
-/local.properties
+.gradle/
+.kotlin/
+/build/
+**/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Local config, signing & secrets (never commit)
+local.properties
+keystore.properties
+signing.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pk8
+*.pem
+*.key
+*service-account*.json
+play-key.json
+google-services.json
+.env
+.env.*
+.secure_files/
+
+# Logs & profiling
+*.log
+*.hprof
+hs_err_pid*
+
+# IDE & OS
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -8,12 +47,22 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
-keystore.properties
-*.jks
-*.keystore
-*.p12
+Thumbs.db
+*.swp
+*.swo
+*.orig
+*~
+
+# Play release notes scratch
+app/src/main/play/release-notes/
+
+# Local AI / Beads state
+.agents/
+.beads/
+.beads.gate.lock
+.claude/
+.gemini/
+.cursor/
+.codex/
+.antigravity*
+.aider*
