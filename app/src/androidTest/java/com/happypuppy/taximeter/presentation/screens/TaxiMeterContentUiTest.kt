@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.happypuppy.taximeter.domain.models.CityRate
+import com.happypuppy.taximeter.domain.models.DebugConfig
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TaxiMeterUiState
 import com.happypuppy.taximeter.domain.models.TripStatus
@@ -295,6 +296,40 @@ class TaxiMeterContentUiTest {
         assertTrue(
             "Control button ($buttonBounds) must not overlap TOTAL row ($totalBoundsAtSameScroll)",
             buttonBounds.top >= totalBoundsAtSameScroll.bottom
+        )
+    }
+
+    @Test
+    fun debugPanelIsHidden_whenIsDebugModeIsFalse_evenIfOverrideFlagIsTrue() {
+        val state = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.IDLE,
+            debugConfig = DebugConfig(
+                isDebugMode = false,
+                isDebugOverrideEnabled = true
+            )
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterTheme {
+                TaxiMeterContent(state = state, actions = TaxiMeterActions())
+            }
+        }
+
+        assertEquals(
+            "Debug Mode header must never be shown when isDebugMode is false",
+            0,
+            composeTestRule.onAllNodesWithExactText("Debug Mode").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            "Trip State debug controls must never be shown when isDebugMode is false",
+            0,
+            composeTestRule.onAllNodesWithExactText("Trip State").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            "Distance Controls must never be shown when isDebugMode is false",
+            0,
+            composeTestRule.onAllNodesWithExactText("Distance Controls").fetchSemanticsNodes().size
         )
     }
 }

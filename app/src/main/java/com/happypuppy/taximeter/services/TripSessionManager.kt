@@ -66,7 +66,7 @@ const val SNAPSHOT_INTERVAL_TICKS = 5
  * and save the trip as recorded.
  */
 @Singleton
-class TripSessionManager @Inject constructor(
+class TripSessionManager internal constructor(
     private val cityRepository: CityRepository,
     private val surchargeRepository: SurchargeRepository,
     private val tripRepository: TripRepository,
@@ -77,8 +77,36 @@ class TripSessionManager @Inject constructor(
     private val tripServiceController: TripServiceController,
     private val fareCalculator: FareCalculator,
     private val clock: Clock,
-    @param:ApplicationScope private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val isDebugBuild: Boolean
 ) {
+    @Inject
+    constructor(
+        cityRepository: CityRepository,
+        surchargeRepository: SurchargeRepository,
+        tripRepository: TripRepository,
+        ratesSynchronizer: RatesDatasetSynchronizer,
+        appPreferences: AppPreferences,
+        locationProvider: LocationProvider,
+        debugLocation: DebugLocationController,
+        tripServiceController: TripServiceController,
+        fareCalculator: FareCalculator,
+        clock: Clock,
+        @ApplicationScope scope: CoroutineScope
+    ) : this(
+        cityRepository = cityRepository,
+        surchargeRepository = surchargeRepository,
+        tripRepository = tripRepository,
+        ratesSynchronizer = ratesSynchronizer,
+        appPreferences = appPreferences,
+        locationProvider = locationProvider,
+        debugLocation = debugLocation,
+        tripServiceController = tripServiceController,
+        fareCalculator = fareCalculator,
+        clock = clock,
+        scope = scope,
+        isDebugBuild = BuildConfig.DEBUG
+    )
     private val _uiState = MutableStateFlow(TaxiMeterUiState())
     val uiState: StateFlow<TaxiMeterUiState> = _uiState.asStateFlow()
 
@@ -231,7 +259,7 @@ class TripSessionManager @Inject constructor(
             locationProvider.locationAvailability.collect { available ->
                 val state = _uiState.value
                 if (!state.isRunning) return@collect
-                if (state.debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) {
+                if (BuildConfig.DEBUG && isDebugBuild && state.debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) {
                     return@collect
                 }
                 _uiState.update { it.copy(locationUnavailable = !available) }
@@ -319,9 +347,7 @@ class TripSessionManager @Inject constructor(
     private fun updateTripMetrics(newLocation: GpsFix) {
         if (!_uiState.value.isRunning) return
 
-        val debugConfig = _uiState.value.debugConfig
-
-        if (debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) {
+        if (BuildConfig.DEBUG && isDebugBuild && _uiState.value.debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) {
             val debugData = debugLocation.getCurrentLocationData()
 
             // The debug counter is absolute and can be reset, so fold only its forward movement
@@ -369,8 +395,7 @@ class TripSessionManager @Inject constructor(
 
     /** Treats the speed as zero once real GPS has gone quiet, so waiting time is billed. */
     private fun expireStaleSpeed() {
-        val debugConfig = _uiState.value.debugConfig
-        if (debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) return
+        if (BuildConfig.DEBUG && isDebugBuild && _uiState.value.debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) return
         if (clock.millis() - lastSpeedUpdateMs >= STALE_SPEED_TIMEOUT_MS) {
             _uiState.update { it.copy(currentSpeed = 0f) }
         }
@@ -427,7 +452,7 @@ class TripSessionManager @Inject constructor(
         sessionGeneration++
         tripJob?.cancel()
         recoveredSnapshot = null
-        if (!_uiState.value.debugConfig.isDebugOverrideEnabled) {
+        if (BuildConfig.DEBUG && isDebugBuild && !_uiState.value.debugConfig.isDebugOverrideEnabled) {
             debugAutoIncrementJob?.cancel()
         }
 
@@ -437,7 +462,9 @@ class TripSessionManager @Inject constructor(
         elapsedBaselineMs = 0L
         lastSpeedUpdateMs = now
         totalDistance = 0.0
-        lastDebugDistance = debugTotalDistance
+        if (BuildConfig.DEBUG && isDebugBuild) {
+            lastDebugDistance = debugTotalDistance
+        }
         fareState = FareState()
         locationFilter.reset()
         tripStartFix = null
@@ -479,7 +506,7 @@ class TripSessionManager @Inject constructor(
         sessionGeneration++
         recoveredSnapshot = null
         tripJob?.cancel()
-        if (!_uiState.value.debugConfig.isDebugOverrideEnabled) {
+        if (BuildConfig.DEBUG && isDebugBuild && !_uiState.value.debugConfig.isDebugOverrideEnabled) {
             debugAutoIncrementJob?.cancel()
         }
 
@@ -488,7 +515,9 @@ class TripSessionManager @Inject constructor(
         elapsedBaselineMs = snapshot.elapsedMillis
         segmentStartTimeMs = now
         lastSpeedUpdateMs = now
-        lastDebugDistance = debugTotalDistance
+        if (BuildConfig.DEBUG && isDebugBuild) {
+            lastDebugDistance = debugTotalDistance
+        }
         // Reset filter so the first fix after relaunch re-anchors cleanly without a jump.
         locationFilter.reset()
         ticksSinceSnapshot = 0
@@ -854,17 +883,17 @@ class TripSessionManager @Inject constructor(
     }
 
     private fun initializeDebugMode() {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         _uiState.update { state ->
             state.copy(
-                debugConfig = state.debugConfig.copy(isDebugMode = BuildConfig.DEBUG)
+                debugConfig = state.debugConfig.copy(isDebugMode = true)
             )
         }
     }
 
     // Debug mode methods
     fun toggleDebugOverride(enabled: Boolean) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         _uiState.update { state ->
             state.copy(
                 debugConfig = state.debugConfig.copy(isDebugOverrideEnabled = enabled)
@@ -888,7 +917,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun setDebugCity(cityId: Int) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         val status = _uiState.value.tripStatus
         if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) return
         val city = _uiState.value.availableCities.find { it.id == cityId }
@@ -903,7 +932,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun setDebugTripState(debugState: DebugTripState) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         _uiState.update { state ->
             state.copy(
                 debugConfig = state.debugConfig.copy(manualState = debugState)
@@ -933,7 +962,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun setDebugSpeed(speed: Float) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         _uiState.update { state ->
             state.copy(
                 debugConfig = state.debugConfig.copy(manualSpeed = speed)
@@ -948,6 +977,7 @@ class TripSessionManager @Inject constructor(
     }
 
     private fun setDebugLocationData(speed: Float, distance: Double) {
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         val config = _uiState.value.debugConfig
         if (config.isDebugOverrideEnabled) {
             val speedInMs = when (_uiState.value.activePricing?.distanceUnit ?: DistanceUnit.KM) {
@@ -961,6 +991,7 @@ class TripSessionManager @Inject constructor(
     }
 
     private fun startDebugAutoIncrement() {
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         debugAutoIncrementJob?.cancel()
         if (!_uiState.value.debugConfig.isDebugOverrideEnabled) return
         debugAutoIncrementJob = scope.launch(exceptionHandler) {
@@ -979,7 +1010,7 @@ class TripSessionManager @Inject constructor(
     }
 
     fun addDebugDistance(distance: Double) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !isDebugBuild) return
         if (!_uiState.value.debugConfig.isDebugOverrideEnabled) return
         debugTotalDistance += distance
         setDebugLocationData(_uiState.value.debugConfig.manualSpeed, debugTotalDistance)

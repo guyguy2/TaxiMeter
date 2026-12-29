@@ -82,7 +82,9 @@ data class TaxiMeterActions(
     val onDebugSpeedChanged: (Float) -> Unit = {},
     val onDebugAddDistance: (Double) -> Unit = {},
     val onGrantLocationPermission: () -> Unit = {}
-)
+) {
+    override fun toString(): String = "TaxiMeterActions"
+}
 
 /**
  * Stateful entry point wired up through Hilt. Reads state from the
@@ -103,35 +105,43 @@ fun TaxiMeterScreen(
     val isTripLocked = uiState.tripStatus == TripStatus.IN_PROGRESS ||
         uiState.tripStatus == TripStatus.RECOVERED
 
+    val baseActions = TaxiMeterActions(
+        onCitySelected = viewModel::selectCity,
+        onDismissInitialCityPicker = viewModel::dismissInitialCityPicker,
+        onAcknowledgeDisclaimer = viewModel::acknowledgeDisclaimer,
+        onOpenRatesEditor = { cityId -> onOpenRatesEditor(cityId, isTripLocked) },
+        onOpenHistory = onOpenHistory,
+        onOpenAbout = onOpenAbout,
+        onStartTrip = {
+            onRequestNotificationPermission()
+            viewModel.startTrip()
+        },
+        onStopTrip = viewModel::stopTrip,
+        onResetTrip = viewModel::resetTrip,
+        onResumeRecoveredTrip = {
+            onRequestNotificationPermission()
+            viewModel.resumeRecoveredTrip()
+        },
+        onFinishRecoveredTrip = viewModel::finishRecoveredTrip,
+        onToggleKeepScreenOn = viewModel::setKeepScreenOn,
+        onDismissError = viewModel::clearError,
+        onGrantLocationPermission = onRequestLocationPermission
+    )
+    val actions = if (BuildConfig.DEBUG) {
+        baseActions.copy(
+            onToggleDebugMode = viewModel::toggleDebugOverride,
+            onDebugCitySelected = viewModel::setDebugCity,
+            onDebugStateChanged = viewModel::setDebugTripState,
+            onDebugSpeedChanged = viewModel::setDebugSpeed,
+            onDebugAddDistance = viewModel::addDebugDistance
+        )
+    } else {
+        baseActions
+    }
+
     TaxiMeterContent(
         state = uiState,
-        actions = TaxiMeterActions(
-            onCitySelected = viewModel::selectCity,
-            onDismissInitialCityPicker = viewModel::dismissInitialCityPicker,
-            onAcknowledgeDisclaimer = viewModel::acknowledgeDisclaimer,
-            onOpenRatesEditor = { cityId -> onOpenRatesEditor(cityId, isTripLocked) },
-            onOpenHistory = onOpenHistory,
-            onOpenAbout = onOpenAbout,
-            onStartTrip = {
-                onRequestNotificationPermission()
-                viewModel.startTrip()
-            },
-            onStopTrip = viewModel::stopTrip,
-            onResetTrip = viewModel::resetTrip,
-            onResumeRecoveredTrip = {
-                onRequestNotificationPermission()
-                viewModel.resumeRecoveredTrip()
-            },
-            onFinishRecoveredTrip = viewModel::finishRecoveredTrip,
-            onToggleKeepScreenOn = viewModel::setKeepScreenOn,
-            onDismissError = viewModel::clearError,
-            onToggleDebugMode = if (BuildConfig.DEBUG) viewModel::toggleDebugOverride else { _ -> },
-            onDebugCitySelected = if (BuildConfig.DEBUG) viewModel::setDebugCity else { _ -> },
-            onDebugStateChanged = if (BuildConfig.DEBUG) viewModel::setDebugTripState else { _ -> },
-            onDebugSpeedChanged = if (BuildConfig.DEBUG) viewModel::setDebugSpeed else { _ -> },
-            onDebugAddDistance = if (BuildConfig.DEBUG) viewModel::addDebugDistance else { _ -> },
-            onGrantLocationPermission = onRequestLocationPermission
-        ),
+        actions = actions,
         modifier = modifier
     )
 }

@@ -1,6 +1,7 @@
 package com.happypuppy.taximeter.domain.models
 
 import androidx.compose.runtime.Immutable
+import com.happypuppy.taximeter.BuildConfig
 
 @Immutable
 data class TaxiMeterUiState(
@@ -37,6 +38,14 @@ data class TaxiMeterUiState(
 ) {
     val isApproximateLocationOnly: Boolean
         get() = locationPermissionLevel == LocationPermissionLevel.COARSE_ONLY
+
+    override fun toString(): String = if (BuildConfig.DEBUG) {
+        "TaxiMeterUiState(tripStatus=$tripStatus, isRunning=$isRunning, activePricing=$activePricing, " +
+            "displayTotal=$displayTotal, distance=$distance, duration=$duration, debugConfig=$debugConfig)"
+    } else {
+        "TaxiMeterUiState(tripStatus=$tripStatus, isRunning=$isRunning, displayTotal=$displayTotal, " +
+            "distance=$distance, duration=$duration)"
+    }
 }
 
 enum class TripStatus {
