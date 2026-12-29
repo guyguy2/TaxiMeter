@@ -146,13 +146,18 @@ class HistoryAndDetailUiTest {
     @Test
     fun aboutScreen_displaysOfflinePrivacyAndDisclaimer() {
         var rateClicks = 0
+        var privacyUrlLaunched: String? = null
         composeRule.setContent {
             TaxiMeterTheme {
                 AboutScreen(
                     ratesDataVersion = 1,
                     ratesVerifiedOn = "2026-12-08",
                     onBack = {},
-                    onRateApp = { rateClicks++ }
+                    onRateApp = { rateClicks++ },
+                    onPrivacyPolicyLaunch = { url, onUnavailable ->
+                        privacyUrlLaunched = url
+                        onUnavailable()
+                    }
                 )
             }
         }
@@ -164,6 +169,10 @@ class HistoryAndDetailUiTest {
         composeRule.onNodeWithText("Offline \u00B7 Ad-free \u00B7 No data collected").assertIsDisplayed()
         composeRule.onNodeWithText("Bundled rates v1 (verified 2026-12-08)").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Privacy Policy").performScrollTo().performClick()
+        assertEquals(
+            "https://guyguy2.github.io/TaxiMeter/privacy.html",
+            privacyUrlLaunched
+        )
         composeRule.onNodeWithText("Offline & Privacy").assertIsDisplayed()
         composeRule.onNodeWithText("Close").performClick()
 

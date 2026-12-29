@@ -32,6 +32,60 @@ class AboutBrandingAndStoreLauncherTest {
     }
 
     @Test
+    fun openPrivacyPolicy_launchesTrimmedHttpsUrl() {
+        val launched = mutableListOf<String>()
+        var unavailableCount = 0
+
+        openPrivacyPolicy(
+            url = "  https://guyguy2.github.io/TaxiMeter/privacy.html  ",
+            launchUri = { uri -> launched.add(uri) },
+            onUnavailable = { unavailableCount++ }
+        )
+
+        assertEquals(listOf("https://guyguy2.github.io/TaxiMeter/privacy.html"), launched)
+        assertEquals(0, unavailableCount)
+    }
+
+    @Test
+    fun openPrivacyPolicy_fallsBackWhenNoBrowserAvailable() {
+        val launched = mutableListOf<String>()
+        var unavailableCount = 0
+
+        openPrivacyPolicy(
+            url = "https://guyguy2.github.io/TaxiMeter/privacy.html",
+            launchUri = { uri ->
+                launched.add(uri)
+                throw ActivityNotFoundException()
+            },
+            onUnavailable = { unavailableCount++ }
+        )
+
+        assertEquals(listOf("https://guyguy2.github.io/TaxiMeter/privacy.html"), launched)
+        assertEquals(1, unavailableCount)
+    }
+
+    @Test
+    fun openPrivacyPolicy_fallsBackOnSecurityExceptionOrInvalidScheme() {
+        var securityFallbackCount = 0
+        openPrivacyPolicy(
+            url = "https://guyguy2.github.io/TaxiMeter/privacy.html",
+            launchUri = { throw SecurityException("Blocked") },
+            onUnavailable = { securityFallbackCount++ }
+        )
+        assertEquals(1, securityFallbackCount)
+
+        val launched = mutableListOf<String>()
+        var invalidSchemeFallbackCount = 0
+        openPrivacyPolicy(
+            url = "file:///android_asset/privacy.html",
+            launchUri = { uri -> launched.add(uri) },
+            onUnavailable = { invalidSchemeFallbackCount++ }
+        )
+        assertEquals(emptyList<String>(), launched)
+        assertEquals(1, invalidSchemeFallbackCount)
+    }
+
+    @Test
     fun openPlayStore_launchesMarketUriFirst() {
         val launched = mutableListOf<String>()
         var errorCount = 0
@@ -165,6 +219,14 @@ class AboutBrandingAndStoreLauncherTest {
         assertTrue(
             "AboutScreen must surface dedicated store unavailable snackbar string",
             source.contains("R.string.about_store_unavailable")
+        )
+        assertEquals(
+            "https://guyguy2.github.io/TaxiMeter/privacy.html",
+            readStringResource("about_privacy_policy_url")
+        )
+        assertTrue(
+            "AboutScreen must load live privacy policy URL from strings.xml",
+            source.contains("R.string.about_privacy_policy_url")
         )
         assertTrue(
             "AboutScreen must keep Rate on Google Play action row",

@@ -89,7 +89,8 @@ fun AboutScreen(
     ratesVerifiedOn: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onRateApp: (() -> Unit)? = null
+    onRateApp: (() -> Unit)? = null,
+    onPrivacyPolicyLaunch: ((url: String, onUnavailable: () -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -98,6 +99,7 @@ fun AboutScreen(
     var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
 
     val (versionName, versionCode) = remember(context) { resolveInstalledVersion(context) }
+    val privacyPolicyUrl = stringResource(R.string.about_privacy_policy_url)
     val storeUnavailableMessage = stringResource(R.string.about_store_unavailable)
 
     Scaffold(
@@ -257,7 +259,14 @@ fun AboutScreen(
                         AboutLinkRow(
                             title = stringResource(R.string.about_privacy_policy),
                             iconRes = R.drawable.ic_policy,
-                            onClick = { showPrivacyDialog = true }
+                            onClick = {
+                                val onUnavailable = { showPrivacyDialog = true }
+                                if (onPrivacyPolicyLaunch != null) {
+                                    onPrivacyPolicyLaunch(privacyPolicyUrl, onUnavailable)
+                                } else {
+                                    openPrivacyPolicy(context, privacyPolicyUrl, onUnavailable)
+                                }
+                            }
                         )
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -469,6 +478,43 @@ private fun resolveInstalledVersion(context: Context): Pair<String, Long> {
         name to code
     } catch (_: Exception) {
         BuildConfig.VERSION_NAME to BuildConfig.VERSION_CODE.toLong()
+    }
+}
+
+private fun openPrivacyPolicy(
+    context: Context,
+    url: String,
+    onUnavailable: () -> Unit
+) {
+    openPrivacyPolicy(
+        url = url,
+        launchUri = { uri ->
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, uri.toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        },
+        onUnavailable = onUnavailable
+    )
+}
+
+internal fun openPrivacyPolicy(
+    url: String,
+    launchUri: (String) -> Unit,
+    onUnavailable: () -> Unit
+) {
+    val trimmed = url.trim()
+    if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) {
+        onUnavailable()
+        return
+    }
+    try {
+        launchUri(trimmed)
+    } catch (_: ActivityNotFoundException) {
+        onUnavailable()
+    } catch (_: SecurityException) {
+        onUnavailable()
     }
 }
 
