@@ -2,13 +2,13 @@
 
 A passenger-side Android fare estimator built with Kotlin, Jetpack Compose, and Material 3. Riders in any car can view a live seven-segment taxi meter display showing what a ride would cost under bundled, editable local city rates and surcharges.
 
-> **Status:** Wave 6 complete; Wave 7 release hardening in progress (see [PLAN.md](PLAN.md)). Not a certified taxi meter; all readouts are estimates only.
+> **Status:** Release hardening complete except physical-device verification (W7.10); Wave 8 Play Store submission prep in progress (see [PLAN.md](PLAN.md)). Not a certified taxi meter; all readouts are estimates only.
 
 ## Features
 
 - **Cumulative Fare Estimation:** Monotonic distance and waiting-time fare calculation via GPS (`FusedLocationProviderClient` + `LocationFilter`) with speed-based rate switching and a foreground `TripTrackingService` so trips survive backgrounding and process death.
 - **Seven-Segment Meter Display:** Classic `DSEG7` digital meter UI (`FARE`, `EXTRAS`, `TOTAL`, `HIRED`, distance, duration, and active rate indicators) alongside `Inter` typography and TalkBack-friendly semantics.
-- **Bundled & Editable City Rates:** Versioned `assets/rates/cities.json` (13 verified major cities) with nearest-city auto-selection, searchable city picker, and full `RatesEditorScreen` (reset-to-default, `EDITED` indicator, active-trip lock).
+- **Bundled, Custom & Editable City Rates:** Versioned `assets/rates/cities.json` (13 verified major cities) with nearest-city auto-selection, searchable city picker, custom city creation/deletion with editable currency symbols, and full `RatesEditorScreen` (reset-to-default for bundled cities, `EDITED` indicator, active-trip lock).
 - **Trip History & Detail:** `HistoryScreen` with totals and Undo delete, `TripDetailScreen` with fare breakdown, optional "What I Actually Paid" comparison, and `ACTION_SEND` share summary.
 - **Offline-First & Debug Simulation:** Zero `INTERNET` permission, zero ads, and debug-only location simulation (`DebugLocationProvider`, `DebugPanel`) stripped from release builds.
 
@@ -35,3 +35,7 @@ ANDROID_SERIAL=emulator-NNNN ./gradlew connectedDebugAndroidTest
 - **Minimum Permissions Only:** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, and optional `POST_NOTIFICATIONS`. No `INTERNET`, `ACCESS_NETWORK_STATE`, or `ACCESS_BACKGROUND_LOCATION`.
 - **On-Device Storage:** City rates, surcharges, and trip history stay on-device in Room (no GPS route trails stored; `routePolyline` dropped in Room v6).
 - **Auto Backup:** `backup_rules.xml` and `data_extraction_rules.xml` exclude the Room database domain (`database`) and back up only lightweight `sharedpref` UI flags.
+
+## License
+
+[MIT](LICENSE)
