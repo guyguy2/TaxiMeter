@@ -45,14 +45,31 @@ class LauncherIconAssetTest {
             assertFalse("Unqualified mipmap-anydpi/$fileName should not exist", File(resDir, "mipmap-anydpi/$fileName").exists())
         }
 
-        for (bucket in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")) {
+        val expectedSizes = mapOf(
+            "mdpi" to 108,
+            "hdpi" to 162,
+            "xhdpi" to 216,
+            "xxhdpi" to 324,
+            "xxxhdpi" to 432,
+        )
+        for ((bucket, expectedPx) in expectedSizes) {
             val fgFile = File(resDir, "mipmap-$bucket/ic_launcher_foreground.webp")
             assertTrue("Missing $bucket foreground mipmap: ${fgFile.path}", fgFile.exists())
             assertTrue("Foreground mipmap must be non-empty: ${fgFile.path}", fgFile.length() > 500L)
+            val (width, height) = readWebpDimensions(fgFile)
+            assertEquals("mipmap-$bucket foreground width", expectedPx, width)
+            assertEquals("mipmap-$bucket foreground height", expectedPx, height)
         }
         assertFalse(
             "Shadowed flat drawable/ic_launcher_foreground.xml should be removed",
             File(resDir, "drawable/ic_launcher_foreground.xml").exists(),
+        )
+
+        val splashXml = File(resDir, "drawable/ic_splash.xml")
+        assertTrue("Expected drawable/ic_splash.xml", splashXml.exists())
+        assertTrue(
+            "ic_splash.xml must reference @mipmap/ic_launcher_foreground",
+            splashXml.readText().contains("@mipmap/ic_launcher_foreground"),
         )
 
         // Verify no stale legacy Bugdroid mipmaps remain on minSdk >= 26
@@ -103,6 +120,8 @@ class LauncherIconAssetTest {
             val tokens = PATH_TOKEN_REGEX.findAll(d).map { it.value }.toList()
             var i = 0
             var cmd = ""
+            var curX = 54.0
+            var curY = 54.0
             while (i < tokens.size) {
                 val tok = tokens[i]
                 if (tok.length == 1 && tok[0].isLetter()) {
@@ -112,15 +131,60 @@ class LauncherIconAssetTest {
                 }
                 when (cmd) {
                     "M", "L", "T" -> {
-                        val x = tokens[i].toDouble()
-                        val y = tokens[i + 1].toDouble()
-                        maxRadius = maxOf(maxRadius, hypot(x - 54.0, y - 54.0))
+                        curX = tokens[i].toDouble()
+                        curY = tokens[i + 1].toDouble()
+                        maxRadius = maxOf(maxRadius, hypot(curX - 54.0, curY - 54.0))
                         i += 2
                     }
+                    "H" -> {
+                        curX = tokens[i].toDouble()
+                        maxRadius = maxOf(maxRadius, hypot(curX - 54.0, curY - 54.0))
+                        i += 1
+                    }
+                    "V" -> {
+                        curY = tokens[i].toDouble()
+                        maxRadius = maxOf(maxRadius, hypot(curX - 54.0, curY - 54.0))
+                        i += 1
+                    }
+                    "Q" -> {
+                        val cx = tokens[i].toDouble()
+                        val cy = tokens[i + 1].toDouble()
+                        curX = tokens[i + 2].toDouble()
+                        curY = tokens[i + 3].toDouble()
+                        maxRadius = maxOf(
+                            maxRadius,
+                            hypot(cx - 54.0, cy - 54.0),
+                            hypot(curX - 54.0, curY - 54.0),
+                        )
+                        i += 4
+                    }
+                    "C" -> {
+                        val c1x = tokens[i].toDouble()
+                        val c1y = tokens[i + 1].toDouble()
+                        val c2x = tokens[i + 2].toDouble()
+                        val c2y = tokens[i + 3].toDouble()
+                        curX = tokens[i + 4].toDouble()
+                        curY = tokens[i + 5].toDouble()
+                        maxRadius = maxOf(
+                            maxRadius,
+                            hypot(c1x - 54.0, c1y - 54.0),
+                            hypot(c2x - 54.0, c2y - 54.0),
+                            hypot(curX - 54.0, curY - 54.0),
+                        )
+                        i += 6
+                    }
                     "A" -> {
-                        val x = tokens[i + 5].toDouble()
-                        val y = tokens[i + 6].toDouble()
-                        maxRadius = maxOf(maxRadius, hypot(x - 54.0, y - 54.0))
+                        curX = tokens[i + 5].toDouble()
+                        curY = tokens[i + 6].toDouble()
+                        maxRadius = maxOf(maxRadius, hypot(curX - 54.0, curY - 54.0))
+                        i += 7
+                    }
+                    "a" -> {
+                        val rx = tokens[i].toDouble()
+                        val ry = tokens[i + 1].toDouble()
+                        curX += tokens[i + 5].toDouble()
+                        curY += tokens[i + 6].toDouble()
+                        maxRadius = maxOf(maxRadius, hypot(curX - 54.0, curY - 54.0) + maxOf(rx, ry))
                         i += 7
                     }
                     else -> i++
@@ -133,6 +197,41 @@ class LauncherIconAssetTest {
             "Monochrome geometry exceeds 66dp safe zone (r=${"%.2f".format(maxRadius)} > $safeRadius)",
             maxRadius <= safeRadius,
         )
+    }
+
+    private fun readWebpDimensions(file: File): Pair<Int, Int> {
+        val bytes = file.readBytes()
+        assertTrue("${file.name} must be a valid RIFF WEBP header", bytes.size >= 30)
+        assertEquals("RIFF", String(bytes, 0, 4, Charsets.US_ASCII))
+        assertEquals("WEBP", String(bytes, 8, 4, Charsets.US_ASCII))
+        val chunk = String(bytes, 12, 4, Charsets.US_ASCII)
+        return when (chunk) {
+            "VP8X" -> {
+                val width = (bytes[24].toInt() and 0xFF) or
+                    ((bytes[25].toInt() and 0xFF) shl 8) or
+                    ((bytes[26].toInt() and 0xFF) shl 16)
+                val height = (bytes[27].toInt() and 0xFF) or
+                    ((bytes[28].toInt() and 0xFF) shl 8) or
+                    ((bytes[29].toInt() and 0xFF) shl 16)
+                (width + 1) to (height + 1)
+            }
+            "VP8L" -> {
+                assertEquals(0x2F, bytes[20].toInt() and 0xFF)
+                val b0 = bytes[21].toInt() and 0xFF
+                val b1 = bytes[22].toInt() and 0xFF
+                val b2 = bytes[23].toInt() and 0xFF
+                val b3 = bytes[24].toInt() and 0xFF
+                val width = (b0 or ((b1 and 0x3F) shl 8)) + 1
+                val height = (((b1 and 0xC0) shr 6) or (b2 shl 2) or ((b3 and 0x0F) shl 10)) + 1
+                width to height
+            }
+            "VP8 " -> {
+                val width = ((bytes[26].toInt() and 0xFF) or ((bytes[27].toInt() and 0xFF) shl 8)) and 0x3FFF
+                val height = ((bytes[28].toInt() and 0xFF) or ((bytes[29].toInt() and 0xFF) shl 8)) and 0x3FFF
+                width to height
+            }
+            else -> error("Unsupported WebP chunk type '$chunk' in ${file.name}")
+        }
     }
 
     private fun assertOpaqueRgbPng(file: File, expectedWidth: Int, expectedHeight: Int) {

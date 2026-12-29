@@ -4,19 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Taxi roof-light / fare meter silhouette inside 60dp safe circle (evenOdd transparent cutouts) -->
+    <!-- Symmetric taxi roof-sign silhouette with 2-row checkered band and meter window cutout inside 66dp safe circle -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M39,37 H69 C73.5,37 76.5,40.2 77.5,45 L80,66 C80.4,69.2 78,72 74.8,72 H33.2 C30,72 27.6,69.2 28,66 L30.5,45 C31.5,40.2 34.5,37 39,37 Z M33,47.5 H38 V52 H33 Z M43,47.5 H48 V52 H43 Z M53,47.5 H58 V52 H53 Z M63,47.5 H68 V52 H63 Z M71,47.5 H75 V52 H71 Z M37,56 H71 C72.8,56 74,57.2 74,59 V66 C74,67.8 72.8,69 71,69 H37 C35.2,69 34,67.8 34,66 V59 C34,57.2 35.2,56 37,56 Z" />
+        android:pathData="M39,37 H69 C73.5,37 76.2,39.8 77.2,44.5 L80,66.2 C80.3,68.9 78.2,71 75.5,71 H32.5 C29.8,71 27.7,68.9 28,66.2 L30.8,44.5 C31.8,39.8 34.5,37 39,37 Z M36,44 H40 V47.2 H36 Z M44,44 H48 V47.2 H44 Z M52,44 H56 V47.2 H52 Z M60,44 H64 V47.2 H60 Z M68,44 H72 V47.2 H68 Z M40,47.2 H44 V50.4 H40 Z M48,47.2 H52 V50.4 H48 Z M56,47.2 H60 V50.4 H56 Z M64,47.2 H68 V50.4 H64 Z M38,54.5 H70 C71.7,54.5 73,55.8 73,57.5 V64.5 C73,66.2 71.7,67.5 70,67.5 H38 C36.3,67.5 35,66.2 35,64.5 V57.5 C35,55.8 36.3,54.5 38,54.5 Z" />
     <!-- Glowing fare arc + active indicator dot inside meter cutout -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="2.4"
         android:strokeLineCap="round"
-        android:pathData="M41,65 Q54,58.5 67,65" />
+        android:pathData="M41,63.8 Q54,57.2 67,63.8" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M61,60.3 a2.2,2.2 0 1 0 0.01,0 Z" />
+        android:pathData="M59.7,59.0 a2.1,2.1 0 1 0 0.01,0 Z" />
 </vector>
