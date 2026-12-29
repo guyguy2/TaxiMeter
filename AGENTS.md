@@ -4,8 +4,8 @@
 
 ## Project & Stack
 - **Product Identity:** Passenger-side fare estimator (`com.happypuppy.taximeter`, `:app`). It lets riders estimate local taxi fares during any ride; it is not a driver tool or certified meter, so all UI copy uses "estimate" wording.
-- **SDKs & Versions:** `minSdk = 31`, `targetSdk = 36`, `compileSdk = 36`, Java/Kotlin JVM target 11. See [gradle/libs.versions.toml](gradle/libs.versions.toml) for all AGP, Kotlin, Compose BOM, Room, Hilt, Location, and test dependency versions, and [README.md](README.md) for the user overview.
-- **JDK Daemon Pinning:** The Gradle daemon is pinned to **JDK 21** in `gradle/gradle-daemon-jvm.properties` (Daemon JVM criteria) because Gradle 8.13 and Kotlin 2.2 fail on newer default JDKs (e.g., 25). Run `./gradlew ...` normally without setting `JAVA_HOME` to work around it; use `./gradlew updateDaemonJvm --jvm-version=<n>` if changing the daemon JDK.
+- **SDKs & Versions:** `minSdk = 31`, `targetSdk = 36` (with release Variant API policy gate `>= 36`), `compileSdk = 37.1` (`release(37) { minorApiLevel = 1 }`), Java/Kotlin JVM target 17, Gradle `9.9.3`, AGP `9.5.3` (built-in Kotlin, no `kotlin-android` plugin), Kotlin `2.4.21`. See [gradle/libs.versions.toml](gradle/libs.versions.toml) for all AGP, Kotlin, Compose BOM, Room, Hilt, Location, and test dependency versions, and [README.md](README.md) for the user overview.
+- **JDK Daemon Pinning:** The Gradle daemon is pinned to **JDK 21** in `gradle/gradle-daemon-jvm.properties` (Daemon JVM criteria) for reproducible builds across machines with newer default JDKs (e.g., 25/27). Run `./gradlew ...` normally without setting `JAVA_HOME` to work around it; use `./gradlew updateDaemonJvm --jvm-version=<n>` if changing the daemon JDK.
 - **Planning Source of Truth:** [PLAN.md](PLAN.md) is the single source for release waves, scope decisions, and session logs. Where it conflicts with [taxi-meter-prd.md](taxi-meter-prd.md), `PLAN.md` wins.
 
 ## Commands & Emulator Target

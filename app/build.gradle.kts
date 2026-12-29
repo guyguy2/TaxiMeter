@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.hilt.android)
@@ -11,7 +10,7 @@ plugins {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_11)
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
@@ -29,7 +28,11 @@ fun signingValue(env: String, prop: String): String? =
 
 android {
     namespace = "com.happypuppy.taximeter"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.happypuppy.taximeter"
@@ -70,8 +73,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
         compose = true
@@ -90,7 +93,18 @@ android {
         unitTests.isReturnDefaultValues = true
     }
     sourceSets {
-        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
+    }
+}
+
+// Local / CI policy gate: Google Play requires targetSdk >= 36 for phone/tablet releases.
+val minPlayTargetSdk = 36
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val target = variant.targetSdk.apiLevel
+        check(target >= minPlayTargetSdk) {
+            "targetSdk $target < $minPlayTargetSdk required by Google Play"
+        }
     }
 }
 

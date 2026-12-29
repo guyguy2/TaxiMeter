@@ -14,7 +14,7 @@ A passenger-side Android fare estimator built with Kotlin, Jetpack Compose, and 
 
 ## Tech Stack
 
-- **Language & Build:** Kotlin, Gradle Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`), KSP, R8 minification & resource shrinking for release, JDK 21 Gradle daemon (`gradle/gradle-daemon-jvm.properties`)
+- **Language & Build:** Kotlin 2.4.21, Gradle 9.9.3 Kotlin DSL, AGP 9.5.3 (built-in Kotlin), Version Catalog (`gradle/libs.versions.toml`), KSP, R8 minification & resource shrinking for release, JVM target 17, JDK 21 Gradle daemon (`gradle/gradle-daemon-jvm.properties`)
 - **UI & Navigation:** Jetpack Compose, Material 3, Navigation Compose (`meter`, `history`, `trip_detail/{tripId}`, `rates/{cityId}`, `about`), AndroidX SplashScreen API
 - **Architecture & DI:** Repository layer, process-scoped `TripSessionManager`, MVVM (`StateFlow`), Hilt
 - **Data & Location:** Room v6 (`exportSchema = true`, explicit migrations `3->4->5->6`), Google Play Services Location, Kotlin Coroutines
