@@ -2,7 +2,7 @@
 
 Local draft of store listing copy, Data Safety form answers, and `FOREGROUND_SERVICE_LOCATION` review justification for `com.happypuppy.taximeter` (`versionCode = 1`, `versionName = "1.0.0"`).
 
-> **Status:** Finalized local listing copy (`docs/store-assets/store_listing.md`, `short_desc.txt`, `full_desc.txt`, `release_notes.txt`), icon, feature graphic, and phone screenshots in `docs/store-assets/`. Publish `docs/privacy.html` to a public HTTPS URL (for example GitHub Pages), record the FGS demo video, and verify live Play Console form labels before submitting.
+> **Status:** Local listing copy (`docs/store-assets/store_listing.md`, `short_desc.txt`, `full_desc.txt`, `release_notes.txt`), icon, feature graphic, and phone screenshots are finalized in `docs/store-assets/`; `docs/privacy.html` is live at `https://guyguy2.github.io/TaxiMeter/privacy.html`; and the unlisted `FOREGROUND_SERVICE_LOCATION` demo video is uploaded (`https://youtube.com/shorts/FoBGrtEMYBE`). Verify live Play Console form labels before submitting.
 
 ---
 
@@ -94,7 +94,14 @@ Explicitly **not** declared: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_BACKGRO
 > **Why Alternatives Are Not Suitable:**
 > Deferred/batched APIs (`WorkManager`, `JobScheduler`, or geofencing) cannot provide continuous second-by-second distance integration, speed-threshold switching between distance and waiting tariffs, or live running fare updates while the passenger's screen is off.
 
-### Demo Video Shot-List (45-60 seconds, portrait 1080p, unlisted YouTube link)
+### Demo Video (Recorded & Uploaded - Unlisted YouTube)
+
+- **YouTube URL (Unlisted):** `https://youtube.com/shorts/FoBGrtEMYBE` (standard watch alias: `https://youtu.be/FoBGrtEMYBE`)
+- **Title:** `Taxi Meter - FOREGROUND_SERVICE_LOCATION Demo (Google Play Review)`
+- **Specs:** 53.7s (`0:54`), portrait 1080x2424, H.264 30fps, recorded on `Pixel_10` with signed release APK (including `d03be7d` notification cleanup fix).
+- **Verified sequence:** idle NYC meter -> explicit `PRESS TO START` + notification permission prompt -> live `HIRED` GPS accrual -> ongoing notification (`Est. $5.01`, `00:17`, `0.12 mi`) -> backgrounded Home screen continuity -> updated notification (`Est. $5.90`, `00:34`, `0.35 mi`) -> one-tap `Stop` clearing notification & location indicator immediately -> Trip History & Trip Details breakdown (`$6.36`, `0.48 mi`, `00:38`).
+
+#### Shot-List Reference (45-60 seconds, portrait 1080p, unlisted YouTube link)
 
 Record on a physical Android device or `Pixel_10` emulator with mock route playback (enable Android Developer Options -> Show taps so reviewers see every user gesture clearly):
 
