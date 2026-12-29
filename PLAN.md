@@ -186,7 +186,7 @@ Exit criteria: signed AAB builds from a clean checkout; smoke-test checklist rec
 
 **Goal:** an approved listing and a staged rollout.
 
-- [ ] **W8.1 Privacy policy** at a public URL: what location data is used, that it is processed on the device, and that nothing is transmitted (true while there is no `INTERNET` permission). Keep it accurate if that changes. *(Local draft ready at `docs/privacy.html`; host at a public HTTPS URL before closing.)*
+- [x] **W8.1 Privacy policy** at a public URL: what location data is used, that it is processed on the device, and that nothing is transmitted (true while there is no `INTERNET` permission). Keep it accurate if that changes. *(Live over HTTPS at `https://guyguy2.github.io/TaxiMeter/privacy.html`, matching `docs/privacy.html` byte-for-byte.)*
 - [ ] **W8.2 Data safety form**, declared accordingly. Verify current form wording in Play Console. *(Draft answers ready in `docs/play-release-prep.md`.)*
 - [ ] **W8.3 Foreground service declaration** for the `location` type, with the justification and the demo video Play asks for (screen-off tracking of a trip). *(Justification and shot-list drafted in `docs/play-release-prep.md`; record video and submit in Play Console.)*
 - [ ] **W8.4 Store listing:** title and descriptions that say "estimate" and "fare estimator", an explicit not-a-certified-meter disclaimer, and mention **offline and ad-free** (bundled rates, zero ads, no `INTERNET` permission in v1), plus screenshots, feature graphic, category. *(Listing copy drafted in `docs/play-release-prep.md`; capture screenshots and upload in Play Console.)*
