@@ -1,0 +1,5 @@
+- Initial 1.0.0 release: passenger-side taxi fare estimator (not a certified meter)
+- Classic seven-segment LED display with live distance and wait-time estimates
+- 13 bundled cities with nearest-city selection, custom cities, and rate editor
+- Foreground trip tracking, Trip History, and What I Actually Paid comparison
+- Optional sound effects and Keep Screen On; 100% offline, ad-free, no INTERNET permission

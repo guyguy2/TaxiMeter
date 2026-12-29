@@ -2,11 +2,17 @@
 
 Local draft of store listing copy, Data Safety form answers, and `FOREGROUND_SERVICE_LOCATION` review justification for `com.happypuppy.taximeter` (`versionCode = 1`, `versionName = "1.0.0"`).
 
-> **Status:** Local drafts ready (`docs/privacy.html`, `docs/play-release-prep.md`). Publish `docs/privacy.html` to a public HTTPS URL (for example GitHub Pages), capture phone screenshots + FGS demo video, and verify live Play Console form labels before submitting.
+> **Status:** Finalized local listing copy (`docs/store-assets/store_listing.md`, `short_desc.txt`, `full_desc.txt`, `release_notes.txt`), icon, feature graphic, and phone screenshots in `docs/store-assets/`. Publish `docs/privacy.html` to a public HTTPS URL (for example GitHub Pages), record the FGS demo video, and verify live Play Console form labels before submitting.
 
 ---
 
 ## 1. Play Store Listing Copy (W8.4)
+
+Canonical copy lives in `docs/store-assets/`:
+- [`docs/store-assets/store_listing.md`](store-assets/store_listing.md) - metadata, App Content declarations, permissions audit, and asset checklist
+- [`docs/store-assets/short_desc.txt`](store-assets/short_desc.txt) - short description (`<= 80` chars)
+- [`docs/store-assets/full_desc.txt`](store-assets/full_desc.txt) - full description (`<= 4,000` chars)
+- [`docs/store-assets/release_notes.txt`](store-assets/release_notes.txt) - `1.0.0 (1)` release notes (`<= 500` chars)
 
 ### App Name (27 / 30 characters)
 
@@ -16,36 +22,15 @@ Taxi Meter - Fare Estimator
 
 *(Alternative concise title matching `strings.xml` `app_name`: `Taxi Meter` - 10 characters. Use `Taxi Meter - Fare Estimator` on the store listing so users and reviewers immediately recognize it as a passenger-side estimator.)*
 
-### Short Description (78 / 80 characters)
+### Short Description (71 / 80 characters)
 
 ```text
-Offline, ad-free passenger taxi fare estimator with classic LED meter display.
+Passenger taxi fare estimator with LED display. 100% offline & ad-free.
 ```
 
-### Full Description (2,415 / 4,000 characters)
+### Full Description (2,999 / 4,000 characters)
 
-```text
-See what your ride would cost with a local taxi - right from the passenger seat.
-
-Taxi Meter is a passenger-side taxi fare estimator with a classic seven-segment LED digital meter display. Whether you are riding in a friend's car, comparing a ride-hail quote, or following along in a cab, Taxi Meter estimates your local fare in real time using on-device GPS and bundled city rate schedules.
-
-IMPORTANT DISCLAIMER
-Taxi Meter is a passenger-side fare estimator for reference only. It is NOT a certified taxi meter and is not intended for commercial driver billing. Estimates depend on device GPS accuracy (which can vary inside pockets, tunnels, or dense urban areas) and bundled city tariffs that may be out of date or exclude tolls, tips, airport fees, or special tariff tiers. Always verify or customize your city's rates before relying on an estimate.
-
-OFFLINE, AD-FREE, AND PRIVATE BY DESIGN
-- 100% offline: declares zero INTERNET permission and makes zero network requests.
-- Zero ads, zero subscriptions, zero accounts, and zero analytics or tracking SDKs.
-- All GPS readings stay strictly on your device. No GPS route trails or polylines are saved.
-- Local trip history stays on your device and is excluded from cloud Auto Backup.
-
-KEY FEATURES
-- Classic Seven-Segment Display: High-contrast dark hardware faceplate with FARE, EXTRAS, TOTAL, HIRED / FOR HIRE, active rate indicator, distance, and elapsed duration.
-- Monotonic Cumulative Fare Engine: Tracks distance at or above the city speed threshold and waiting time below it, so estimates never drop mid-trip.
-- Screen-Off Trip Tracking: A user-started location foreground service keeps measuring when your phone locks or you switch apps, with a live ongoing notification and one-tap Stop control.
-- 13 Bundled Major Cities: New York City, San Francisco, Chicago, Los Angeles, Boston, Washington, D.C., Seattle, Las Vegas, Miami, London, Tokyo, Paris, and Toronto - with nearest-city auto-selection and regulator source attribution.
-- Full Rate & Surcharge Editor: Customize base fare, per-mile or per-km rate, waiting rate, speed threshold, minimum fare, included initial distance, and fixed or percentage surcharges, with one-tap reset to bundled defaults.
-- Trip History & Comparison: Review saved fare breakdowns, record "What I Actually Paid" to see the difference versus the estimate, and share a plain-text trip summary via Android's share sheet.
-```
+See [`docs/store-assets/full_desc.txt`](store-assets/full_desc.txt) for the single source of truth.
 
 ### Listing Metadata & Visual Assets Checklist
 
@@ -55,16 +40,16 @@ KEY FEATURES
 - **Content Rating:** Everyone (utility tool, no UGC, no ads, no network sharing)
 - **Target Audience:** General utility (18+ / not directed to children; avoids Kids & Families policy scope because location permissions are required)
 - **Privacy Policy URL (pending public hosting):** `https://guyguy2.github.io/TaxiMeter/privacy.html`
-- **Existing store graphics in repo:**
-  - `docs/store-assets/icon_512.png` (512x512)
-  - `docs/store-assets/feature_graphic_1024x500.png` (1024x500)
-- **Screenshots to capture before submission (phone 16:9 / 9:16, minimum 2, recommended 5-6):**
-  1. Active trip on `TaxiMeterScreen` showing `HIRED`, amber `FARE`/`EXTRAS`, red `TOTAL`, green distance/duration telemetry, and city header.
-  2. Idle `FOR HIRE` meter screen with city picker sheet open (`NEAREST` badge + rate summaries).
-  3. `RatesEditorScreen` showing tariff inputs, surcharges, and official rate source link.
-  4. `HistoryScreen` showing saved trip estimates and totals summary card.
-  5. `TripDetailScreen` showing itemized fare breakdown and "What I Actually Paid" comparison.
-  6. `AboutScreen` showing estimator disclaimer and `Offline · Ad-free · No data collected` badge.
+- **Store graphics in repo:**
+  - `docs/store-assets/icon_512.png` (512x512, finalized from `#328`)
+  - `docs/store-assets/feature_graphic_1024x500.png` (1024x500, refreshed with `#328` icon and Happy Puppy mascot)
+- **Phone screenshots in `docs/store-assets/`:**
+  1. `phone_01_meter_active.png` - Active trip on `TaxiMeterScreen` showing `HIRED`, amber `FARE`/`EXTRAS`, red `TOTAL`, green distance/duration telemetry, and city header.
+  2. `phone_02_city_picker.png` - City picker sheet with `NEAREST` badge and bundled rate summaries.
+  3. `phone_03_rates_editor.png` - `RatesEditorScreen` showing tariff inputs, surcharges, and official rate source link.
+  4. `phone_04_history.png` - `HistoryScreen` showing saved trip estimates and totals summary card.
+  5. `phone_05_trip_detail.png` - `TripDetailScreen` showing itemized fare breakdown and "What I Actually Paid" comparison.
+  6. `phone_06_about.png` - `AboutScreen` showing estimator disclaimer, `Offline · Ad-free · No data collected` trust pill, `Rate on Google Play`, and Happy Puppy Apps logo.
 
 ---
 

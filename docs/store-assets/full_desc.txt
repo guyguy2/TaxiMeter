@@ -1,0 +1,22 @@
+See what your ride would cost with a local taxi, right from the passenger seat.
+
+Taxi Meter is a passenger-side taxi fare estimator featuring a classic seven-segment LED digital meter display. Whether you are riding in a friend's car, comparing a ride-hail quote, or following along in a cab, Taxi Meter estimates your local fare in real time using on-device GPS and bundled city rate schedules.
+
+IMPORTANT DISCLAIMER
+Taxi Meter is a passenger-side fare estimator for reference only. It is NOT a certified taxi meter and is not intended for commercial driver billing. Estimates depend on device GPS accuracy (which can vary inside pockets, tunnels, or dense urban areas) and bundled city tariffs that may be out of date or exclude tolls, tips, airport fees, or special tariff tiers. Always verify or customize your city's rates before relying on an estimate.
+
+KEY FEATURES
+- Classic Seven-Segment Display: High-contrast dark hardware faceplate with FARE, EXTRAS, TOTAL, HIRED / FOR HIRE, active rate indicator, distance, and elapsed duration.
+- Monotonic Cumulative Fare Engine: Tracks distance at or above the city speed threshold and waiting time below it, so estimates never drop mid-trip.
+- Screen-Off Trip Tracking: A user-started location foreground service keeps measuring when your phone locks or you switch apps, with a live ongoing notification and one-tap Stop control. Interrupted trips prompt you to Resume or Finish next time you open the app.
+- 13 Bundled Major Cities: New York City, San Francisco, Chicago, Los Angeles, Boston, Washington, D.C., Seattle, Las Vegas, Miami, London, Tokyo, Paris, and Toronto - with nearest-city auto-selection, searchable city picker, and official regulator source links.
+- Custom Cities & Rate Editor: Customize base fare, per-mile or per-km rate, waiting rate, speed threshold, minimum fare, included initial distance, and fixed or percentage surcharges (with optional time and day windows). Reset bundled cities to defaults anytime, or add custom cities with your own currency symbol.
+- Trip History & Comparison: Review saved trips and estimated totals, inspect itemized fare breakdowns, record "What I Actually Paid" to compare against the estimate, delete with Undo, and share a plain-text trip summary via Android's share sheet.
+- Optional Sound & Display Controls: Toggle subtle generated meter sound cues and Keep Screen On directly from the top bar; both preferences stay saved on your device.
+- Accessible Dark Interface: Designed for quick readability in low-light cabins with tabular numerals, large-font scaling support, and TalkBack labels.
+
+100% OFFLINE & AD-FREE
+Zero ads, zero subscriptions, zero accounts, zero tracking, and zero internet permission required. All GPS readings are processed strictly on your device with no GPS route trails or polylines saved. Local trip history stays on your device and is excluded from cloud Auto Backup and device-to-device transfer.
+
+Source code & feedback:
+https://github.com/guyguy2/TaxiMeter

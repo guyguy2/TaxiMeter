@@ -1,0 +1,1 @@
+Passenger taxi fare estimator with LED display. 100% offline & ad-free.
