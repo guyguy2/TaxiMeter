@@ -440,6 +440,14 @@ class TripSessionManager internal constructor(
             }
         } else {
             // Real GPS: the filter drops bad, jittery and implausible fixes before they add distance.
+            // FusedLocationProviderClient can emit stale locationAvailability=false even while valid
+            // fixes arrive (e.g. offline devices or emulators), so clear the banner on acceptable fixes.
+            if (newLocation.hasAcceptableAccuracy() &&
+                _uiState.value.locationUnavailable &&
+                lastReportedLocationPermission != false
+            ) {
+                updateLocationUnavailable(false)
+            }
             val previousAnchor = locationFilter.anchorFix
             val added = locationFilter.accept(newLocation)
             totalDistance += added

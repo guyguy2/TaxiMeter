@@ -309,6 +309,38 @@ class TripSessionManagerTest {
     }
 
     @Test
+    fun `acceptable GPS fix clears stale locationUnavailable when permission is granted`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        session.onLocationPermissionResult(granted = true)
+        session.startTrip()
+        provider.emitAvailability(false)
+        assertTrue(session.uiState.value.locationUnavailable)
+
+        // Inaccurate fix must not clear the warning.
+        provider.emit(fix(northMeters = 0.0, secondsAfterStart = 1, accuracy = 120f))
+        assertTrue(session.uiState.value.locationUnavailable)
+
+        // Acceptable fix confirms location is actively arriving and clears the warning.
+        provider.emit(fix(northMeters = 10.0, secondsAfterStart = 2, accuracy = 5f))
+        assertFalse(session.uiState.value.locationUnavailable)
+    }
+
+    @Test
+    fun `acceptable GPS fix does not clear locationUnavailable when permission is denied`() {
+        val provider = FakeLocationProvider()
+        val session = createSession(provider)
+
+        session.startTrip()
+        session.onLocationPermissionResult(granted = false)
+        assertTrue(session.uiState.value.locationUnavailable)
+
+        provider.emit(fix(northMeters = 10.0, secondsAfterStart = 2, accuracy = 5f))
+        assertTrue(session.uiState.value.locationUnavailable)
+    }
+
+    @Test
     fun `disabling debug override mid-trip restarts real GPS updates`() {
         val provider = FakeLocationProvider()
         val session = createSession(provider)
