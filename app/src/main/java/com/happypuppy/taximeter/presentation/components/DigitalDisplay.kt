@@ -123,7 +123,7 @@ private fun DigitalSegmentWindow(
     // remains legible without clipping digits off the bezel.
     val fontScale = LocalDensity.current.fontScale
     val effectiveFontSize = remember(fontSize, fontScale) {
-        if (fontScale > 1.25f) fontSize * (1.25f / fontScale) else fontSize
+        effectiveDigitalFontSize(fontSize, fontScale)
     }
 
     Box(
@@ -207,6 +207,13 @@ private fun DigitalSegmentWindow(
         )
     }
 }
+
+/**
+ * Caps font scaling inside the fixed-width seven-segment LED cavity so 2.0x system font scale
+ * remains legible without clipping digits off the bezel.
+ */
+internal fun effectiveDigitalFontSize(fontSize: TextUnit, fontScale: Float): TextUnit =
+    if (fontScale > 1.25f) fontSize * (1.25f / fontScale) else fontSize
 
 /**
  * Formats a numeric value for digital display with leading spaces preserved.

@@ -17,6 +17,7 @@ class FakeAppPreferences(
     override var hasSelectedInitialCity: Boolean = false,
     override var hasAcknowledgedDisclaimer: Boolean = true,
     override var hasRequestedLocationPermission: Boolean = false,
+    override var keepScreenOn: Boolean = false,
     override var soundEffectsEnabled: Boolean = false
 ) : AppPreferences
 

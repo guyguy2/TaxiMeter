@@ -2,28 +2,34 @@ package com.happypuppy.taximeter.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.happypuppy.taximeter.R
+import com.happypuppy.taximeter.ui.theme.Dseg7FontFamily
 import com.happypuppy.taximeter.ui.theme.MeterBackground
 import com.happypuppy.taximeter.ui.theme.MeterDigitAmber
 import com.happypuppy.taximeter.ui.theme.MeterDigitDim
@@ -35,7 +41,9 @@ import com.happypuppy.taximeter.ui.theme.isLargeFontScale
 /**
  * A composable that displays a hardware meter row with a silkscreened faceplate label on the left
  * and a recessed seven-segment LED window on the right. Used for FARE, EXTRAS, and TOTAL displays.
- * Stacks label above the LED window at large font scales so neither clips horizontally.
+ * Stacks label above the LED window at large font scales or whenever the label and LED cavity
+ * would not fit side by side without truncation (for example on 360dp portrait widths or with
+ * multi-character currency symbols like CA$ or HK$).
  */
 @Composable
 fun MeterRow(
@@ -58,61 +66,103 @@ fun MeterRow(
     }
     val rowContentDescription = stringResource(R.string.meter_row_cd, label, spokenValue)
     val isLargeFont = isLargeFontScale()
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val baseTextStyle = LocalTextStyle.current
 
-    if (isLargeFont) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) { contentDescription = rowContentDescription }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = label,
-                color = labelColor,
-                style = labelStyle,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.4.sp
+    val resolvedLabelStyle = remember(baseTextStyle, labelStyle) {
+        baseTextStyle.merge(labelStyle).copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.4.sp
+        )
+    }
+    val effectiveDigitFontSize = remember(digitFontSize, density.fontScale) {
+        effectiveDigitalFontSize(digitFontSize, density.fontScale)
+    }
+    val backgroundPattern = remember(digitCount, decimalPlaces) {
+        buildBackgroundPattern(digitCount, decimalPlaces)
+    }
+    val digitStyle = remember(baseTextStyle, effectiveDigitFontSize) {
+        baseTextStyle.merge(
+            TextStyle(
+                fontFamily = Dseg7FontFamily,
+                fontSize = effectiveDigitFontSize
             )
+        )
+    }
 
-            DigitalDisplay(
-                value = value,
-                digitCount = digitCount,
-                decimalPlaces = decimalPlaces,
-                fontSize = digitFontSize,
-                digitColor = digitColor,
-                dimColor = dimColor,
-                modifier = Modifier.align(Alignment.End)
-            )
-        }
-    } else {
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) { contentDescription = rowContentDescription }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = rowContentDescription }
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        val requiredInlineWidthPx = if (isLargeFont) {
+            Int.MAX_VALUE
+        } else {
+            val labelWidthPx = textMeasurer.measure(
                 text = label,
-                color = labelColor,
-                style = labelStyle,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.4.sp,
+                style = resolvedLabelStyle,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+                softWrap = false
+            ).size.width
+            val digitWidthPx = textMeasurer.measure(
+                text = backgroundPattern,
+                style = digitStyle,
+                maxLines = 1,
+                softWrap = false
+            ).size.width
+            // 20dp DigitalDisplay horizontal padding + 8dp Row spacing + 12dp breathing room.
+            val chromeWidthPx = with(density) { (20.dp + 8.dp + 12.dp).roundToPx() }
+            labelWidthPx + digitWidthPx + chromeWidthPx
+        }
+        val stackVertically = isLargeFont || requiredInlineWidthPx > constraints.maxWidth
 
-            DigitalDisplay(
-                value = value,
-                digitCount = digitCount,
-                decimalPlaces = decimalPlaces,
-                fontSize = digitFontSize,
-                digitColor = digitColor,
-                dimColor = dimColor
-            )
+        if (stackVertically) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = label,
+                    color = labelColor,
+                    style = resolvedLabelStyle
+                )
+
+                DigitalDisplay(
+                    value = value,
+                    digitCount = digitCount,
+                    decimalPlaces = decimalPlaces,
+                    fontSize = digitFontSize,
+                    digitColor = digitColor,
+                    dimColor = dimColor,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    color = labelColor,
+                    style = resolvedLabelStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                DigitalDisplay(
+                    value = value,
+                    digitCount = digitCount,
+                    decimalPlaces = decimalPlaces,
+                    fontSize = digitFontSize,
+                    digitColor = digitColor,
+                    dimColor = dimColor
+                )
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.domain.models
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.happypuppy.taximeter.BuildConfig
 
@@ -28,7 +29,7 @@ data class TaxiMeterUiState(
     val locationPermissionAction: LocationPermissionAction = LocationPermissionAction.REQUEST_PERMISSION,
     val keepScreenOn: Boolean = false,  // Optional screen-awake toggle while viewing the meter
     val soundEffectsEnabled: Boolean = false, // Optional off-by-default sound cues for meter events
-    val errorMessage: String? = null,   // Non-fatal repository or persistence error message
+    @get:StringRes val errorMessageRes: Int? = null, // Non-fatal repository or persistence error message
     // Wave 5: rates discovery & estimator disclaimer
     val nearestCityId: Int? = null,
     val cityDistancesMeters: Map<Int, Double> = emptyMap(),

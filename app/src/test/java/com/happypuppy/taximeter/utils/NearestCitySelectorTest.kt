@@ -42,7 +42,7 @@ class NearestCitySelectorTest {
 
     @Test
     fun `returns null when device is outside maximum radius of all supported cities`() {
-        // Sydney, Australia — thousands of km from any supported city
+        // Sydney, Australia - thousands of km from any supported city
         val match = NearestCitySelector.findNearestCity(-33.8688, 151.2093, listOf(nyc, sf, tokyo))
 
         assertNull(match)

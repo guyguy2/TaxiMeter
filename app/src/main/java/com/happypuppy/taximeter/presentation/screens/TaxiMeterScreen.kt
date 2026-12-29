@@ -180,7 +180,7 @@ fun TaxiMeterContent(
             .fillMaxSize()
             .background(MeterBackground)
     ) {
-        val hasTopBanner = state.errorMessage != null ||
+        val hasTopBanner = state.errorMessageRes != null ||
             state.tripStatus == TripStatus.RECOVERED ||
             state.locationUnavailable ||
             state.isApproximateLocationOnly
@@ -205,8 +205,8 @@ fun TaxiMeterContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            state.errorMessage?.let { message ->
-                ErrorBanner(message = message, onDismiss = actions.onDismissError)
+            state.errorMessageRes?.let { messageRes ->
+                ErrorBanner(message = stringResource(messageRes), onDismiss = actions.onDismissError)
             }
 
             if (state.tripStatus == TripStatus.RECOVERED) {

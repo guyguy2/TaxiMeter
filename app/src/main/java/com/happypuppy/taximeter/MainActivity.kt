@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -86,7 +87,9 @@ class MainActivity : ComponentActivity() {
                         ratesVerifiedOn = mainUiState.ratesVerifiedOn,
                         onRequestLocationPermission = ::handleLocationPermissionCta,
                         onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded,
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding)
                     )
                 }
             }

@@ -1,7 +1,9 @@
 package com.happypuppy.taximeter.services
 
 import android.util.Log
+import androidx.annotation.StringRes
 import com.happypuppy.taximeter.BuildConfig
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.data.preferences.AppPreferences
 import com.happypuppy.taximeter.data.rates.RatesDatasetSynchronizer
 import com.happypuppy.taximeter.data.repository.CityRepository
@@ -118,7 +120,7 @@ class TripSessionManager internal constructor(
     val uiState: StateFlow<TaxiMeterUiState> = _uiState.asStateFlow()
 
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
-        recordError("Unexpected session error", throwable)
+        recordError(R.string.session_error_unexpected, "Unexpected session error", throwable)
     }
 
     /** Wall-clock start of the trip, stored in [TripRecord.startTime]. */
@@ -163,6 +165,7 @@ class TripSessionManager internal constructor(
 
     init {
         initializeDebugMode()
+        initializeKeepScreenOn()
         initializeSoundEffects()
         initializeRatesAndDisclaimerState()
         syncBundledRates()
@@ -172,6 +175,11 @@ class TripSessionManager internal constructor(
         observeLocationAvailability()
         loadAllCities()
         restorePersistedTripIfPresent()
+    }
+
+    private fun initializeKeepScreenOn() {
+        val enabled = appPreferences.keepScreenOn
+        _uiState.update { it.copy(keepScreenOn = enabled) }
     }
 
     private fun initializeSoundEffects() {
@@ -218,7 +226,13 @@ class TripSessionManager internal constructor(
     private fun syncBundledRates() {
         scope.launch(exceptionHandler) {
             ratesSynchronizer.syncIfNeeded()
-                .onFailure { e -> recordError("Unable to load bundled city rates.", e) }
+                .onFailure { e ->
+                    recordError(
+                        R.string.session_error_load_bundled_rates,
+                        "Unable to load bundled city rates.",
+                        e
+                    )
+                }
             val metadata = ratesSynchronizer.datasetMetadata()
             if (metadata != null) {
                 _uiState.update {
@@ -241,19 +255,29 @@ class TripSessionManager internal constructor(
         _uiState.update { it.copy(showInitialCityPicker = false) }
     }
 
-    private fun recordError(userMessage: String, throwable: Throwable) {
-        Log.w(TAG, userMessage, throwable)
-        _uiState.update { it.copy(errorMessage = userMessage) }
+    private fun recordError(
+        @StringRes userMessageRes: Int,
+        logMessage: String,
+        throwable: Throwable
+    ) {
+        Log.w(TAG, logMessage, throwable)
+        _uiState.update { it.copy(errorMessageRes = userMessageRes) }
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(errorMessageRes = null) }
     }
 
     private fun observeActiveCity() {
         scope.launch(exceptionHandler) {
             cityRepository.getActiveCity()
-                .catch { e -> recordError("Unable to load active city rates.", e) }
+                .catch { e ->
+                    recordError(
+                        R.string.session_error_load_active_city,
+                        "Unable to load active city rates.",
+                        e
+                    )
+                }
                 .collect { city ->
                     latestDbActiveCity = city
                     val status = _uiState.value.tripStatus
@@ -279,7 +303,13 @@ class TripSessionManager internal constructor(
                 .flatMapLatest { cityId ->
                     cityId?.let { surchargeRepository.getSurchargesForCity(it) } ?: flowOf(emptyList())
                 }
-                .catch { e -> recordError("Unable to load city surcharges.", e) }
+                .catch { e ->
+                    recordError(
+                        R.string.session_error_load_surcharges,
+                        "Unable to load city surcharges.",
+                        e
+                    )
+                }
                 .collect { surcharges ->
                     _uiState.update { it.copy(surcharges = surcharges) }
                 }
@@ -310,7 +340,13 @@ class TripSessionManager internal constructor(
     private fun restorePersistedTripIfPresent() {
         scope.launch(exceptionHandler) {
             val snapshot = tripRepository.getActiveTripSnapshot()
-                .onFailure { e -> recordError("Unable to restore previous trip.", e) }
+                .onFailure { e ->
+                    recordError(
+                        R.string.session_error_restore_trip,
+                        "Unable to restore previous trip.",
+                        e
+                    )
+                }
                 .getOrNull() ?: return@launch
             if (_uiState.value.tripStatus != TripStatus.IDLE) return@launch
 
@@ -655,11 +691,23 @@ class TripSessionManager internal constructor(
                             currencySymbol = pricing.currency
                         )
                     )
-                ).onFailure { e -> recordError("Unable to save recovered trip.", e) }
+                ).onFailure { e ->
+                    recordError(
+                        R.string.session_error_save_recovered_trip,
+                        "Unable to save recovered trip.",
+                        e
+                    )
+                }
             }
             if (sessionGeneration == gen) {
                 tripRepository.clearActiveTripSnapshot()
-                    .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
+                    .onFailure { e ->
+                        recordError(
+                            R.string.session_error_clear_snapshot,
+                            "Unable to clear active trip snapshot.",
+                            e
+                        )
+                    }
             }
         }
     }
@@ -703,7 +751,13 @@ class TripSessionManager internal constructor(
         )
         enqueuePersistence(expectedGeneration = gen) {
             tripRepository.saveActiveTripSnapshot(snapshot)
-                .onFailure { e -> recordError("Unable to save trip checkpoint.", e) }
+                .onFailure { e ->
+                    recordError(
+                        R.string.session_error_save_checkpoint,
+                        "Unable to save trip checkpoint.",
+                        e
+                    )
+                }
         }
     }
 
@@ -835,11 +889,18 @@ class TripSessionManager internal constructor(
 
         enqueuePersistence(expectedGeneration = gen) {
             tripRepository.clearActiveTripSnapshot()
-                .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
+                .onFailure { e ->
+                    recordError(
+                        R.string.session_error_clear_snapshot,
+                        "Unable to clear active trip snapshot.",
+                        e
+                    )
+                }
         }
     }
 
     fun setKeepScreenOn(enabled: Boolean) {
+        appPreferences.keepScreenOn = enabled
         _uiState.update { it.copy(keepScreenOn = enabled) }
     }
 
@@ -888,11 +949,23 @@ class TripSessionManager internal constructor(
                             currencySymbol = pricing.currency
                         )
                     )
-                ).onFailure { e -> recordError("Unable to save trip history.", e) }
+                ).onFailure { e ->
+                    recordError(
+                        R.string.session_error_save_trip,
+                        "Unable to save trip history.",
+                        e
+                    )
+                }
             }
             if (sessionGeneration == gen) {
                 tripRepository.clearActiveTripSnapshot()
-                    .onFailure { e -> recordError("Unable to clear active trip snapshot.", e) }
+                    .onFailure { e ->
+                        recordError(
+                            R.string.session_error_clear_snapshot,
+                            "Unable to clear active trip snapshot.",
+                            e
+                        )
+                    }
             }
         }
     }
@@ -914,14 +987,26 @@ class TripSessionManager internal constructor(
                         emitSound(MeterSoundEvent.CITY_SWITCH)
                     }
                 }
-                .onFailure { e -> recordError("Unable to switch active city.", e) }
+                .onFailure { e ->
+                    recordError(
+                        R.string.session_error_switch_city,
+                        "Unable to switch active city.",
+                        e
+                    )
+                }
         }
     }
 
     private fun loadAllCities() {
         scope.launch(exceptionHandler) {
             cityRepository.getAllCities()
-                .catch { e -> recordError("Unable to load city list.", e) }
+                .catch { e ->
+                    recordError(
+                        R.string.session_error_load_cities,
+                        "Unable to load city list.",
+                        e
+                    )
+                }
                 .collect { cities ->
                     if (BuildConfig.DEBUG) {
                         Log.d(TAG, "Loaded ${cities.size} cities")
@@ -972,7 +1057,13 @@ class TripSessionManager internal constructor(
                     appPreferences.hasSelectedInitialCity = true
                     _uiState.update { it.copy(showInitialCityPicker = false) }
                 }
-                .onFailure { e -> recordError("Unable to select nearest city.", e) }
+                .onFailure { e ->
+                    recordError(
+                        R.string.session_error_select_nearest_city,
+                        "Unable to select nearest city.",
+                        e
+                    )
+                }
         } else if (permissionOutcome != null) {
             _uiState.update { it.copy(showInitialCityPicker = true) }
         }

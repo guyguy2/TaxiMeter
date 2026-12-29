@@ -25,13 +25,17 @@ object FakeFusedLocationProviderClient {
         val client: FusedLocationProviderClient = create { method, args ->
             if (method.name == "requestLocationUpdates") {
                 lastCallback = args?.filterIsInstance<LocationCallback>()?.firstOrNull()
+                completedTask()
+            } else {
+                null
             }
-            null
         }
     }
 
     /** Accepts every call and does nothing. */
-    fun noOp(): FusedLocationProviderClient = create { _, _ -> null }
+    fun noOp(): FusedLocationProviderClient = create { method, _ ->
+        if (method.name == "requestLocationUpdates") completedTask() else null
+    }
 
     /** Behaves like the real client when the location runtime permission is missing. */
     fun withoutPermission(): FusedLocationProviderClient = create { method, _ ->
@@ -50,6 +54,50 @@ object FakeFusedLocationProviderClient {
         } else {
             null
         }
+    }
+
+    private fun completedTask(): Task<Void> = FakeCompletedTask()
+
+    private class FakeCompletedTask<T> : Task<T>() {
+        override fun isComplete(): Boolean = true
+        override fun isSuccessful(): Boolean = true
+        override fun isCanceled(): Boolean = false
+        @Suppress("UNCHECKED_CAST")
+        override fun getResult(): T = null as T
+
+        override fun <X : Throwable?> getResult(exceptionType: Class<X>): T = result
+
+        override fun getException(): Exception? = null
+
+        override fun addOnSuccessListener(listener: OnSuccessListener<in T>): Task<T> {
+            listener.onSuccess(result)
+            return this
+        }
+
+        override fun addOnSuccessListener(
+            executor: Executor,
+            listener: OnSuccessListener<in T>
+        ): Task<T> {
+            executor.execute { listener.onSuccess(result) }
+            return this
+        }
+
+        override fun addOnSuccessListener(
+            activity: Activity,
+            listener: OnSuccessListener<in T>
+        ): Task<T> = this
+
+        override fun addOnFailureListener(listener: OnFailureListener): Task<T> = this
+
+        override fun addOnFailureListener(
+            executor: Executor,
+            listener: OnFailureListener
+        ): Task<T> = this
+
+        override fun addOnFailureListener(
+            activity: Activity,
+            listener: OnFailureListener
+        ): Task<T> = this
     }
 
     private class FakeFailedTask<T>(private val error: Exception) : Task<T>() {

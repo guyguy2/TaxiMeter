@@ -7,12 +7,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Small key-value preferences for dataset version, initial city selection, disclaimer ack, and sound effects. */
+/** Small key-value preferences for dataset version, initial city selection, disclaimer ack, screen awake, and sound effects. */
 interface AppPreferences {
     var appliedRatesDataVersion: Int
     var hasSelectedInitialCity: Boolean
     var hasAcknowledgedDisclaimer: Boolean
     var hasRequestedLocationPermission: Boolean
+    var keepScreenOn: Boolean
     var soundEffectsEnabled: Boolean
 }
 
@@ -48,6 +49,12 @@ class SharedPrefsAppPreferences @Inject constructor(
             prefs.edit { putBoolean(KEY_HAS_REQUESTED_LOCATION_PERMISSION, value) }
         }
 
+    override var keepScreenOn: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
+        set(value) {
+            prefs.edit { putBoolean(KEY_KEEP_SCREEN_ON, value) }
+        }
+
     override var soundEffectsEnabled: Boolean
         get() = prefs.getBoolean(KEY_SOUND_EFFECTS_ENABLED, false)
         set(value) {
@@ -60,6 +67,7 @@ class SharedPrefsAppPreferences @Inject constructor(
         const val KEY_INITIAL_CITY_SELECTED = "has_selected_initial_city"
         const val KEY_DISCLAIMER_ACK = "has_acknowledged_disclaimer"
         const val KEY_HAS_REQUESTED_LOCATION_PERMISSION = "has_requested_location_permission"
+        const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_SOUND_EFFECTS_ENABLED = "sound_effects_enabled"
     }
 }

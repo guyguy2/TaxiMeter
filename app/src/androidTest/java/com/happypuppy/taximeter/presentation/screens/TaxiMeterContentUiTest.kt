@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugConfig
 import com.happypuppy.taximeter.domain.models.DistanceUnit
@@ -38,7 +39,7 @@ import org.junit.Test
  * standing up Hilt test infrastructure.
  *
  * The DSEG7 digital font substitutes leading blanks with '!' for padding, so
- * formatted digital values include exclamation marks where space-padded — this
+ * formatted digital values include exclamation marks where space-padded - this
  * mirrors what [com.happypuppy.taximeter.presentation.components.formatDigitalValue]
  * produces (verified in unit tests).
  */
@@ -375,7 +376,7 @@ class TaxiMeterContentUiTest {
         val state = TaxiMeterUiState(
             activePricing = sampleCity(),
             tripStatus = TripStatus.RECOVERED,
-            errorMessage = "Unable to save trip checkpoint."
+            errorMessageRes = R.string.session_error_save_checkpoint
         )
 
         composeTestRule.setContent {
@@ -400,7 +401,7 @@ class TaxiMeterContentUiTest {
             tripStatus = TripStatus.RECOVERED,
             currency = "$",
             locationUnavailable = true,
-            errorMessage = "Unable to save trip checkpoint."
+            errorMessageRes = R.string.session_error_save_checkpoint
         )
 
         composeTestRule.setContent {

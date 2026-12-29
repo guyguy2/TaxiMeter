@@ -99,7 +99,7 @@ class LocationService internal constructor(
                 locationRequest,
                 locationCallback,
                 looperHandle.looper
-            )?.addOnFailureListener { error ->
+            ).addOnFailureListener { error ->
                 releaseLooperHandle(expected = looperHandle)
                 _locationAvailability.tryEmit(false)
                 Log.w("LocationService", "Async GPS registration failed", error)

@@ -1,6 +1,7 @@
 package com.happypuppy.taximeter.services
 
 import com.happypuppy.taximeter.BuildConfig
+import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DebugTripState
 import com.happypuppy.taximeter.domain.models.DistanceUnit
@@ -360,15 +361,26 @@ class TripSessionManagerTest {
     }
 
     @Test
-    fun `setKeepScreenOn updates uiState`() {
-        val session = createSession()
+    fun `setKeepScreenOn updates uiState persists in preferences and restores on relaunch`() {
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = true,
+            hasAcknowledgedDisclaimer = true,
+            keepScreenOn = false
+        )
+        val session = createSession(appPreferences = prefs)
         assertFalse(session.uiState.value.keepScreenOn)
 
         session.setKeepScreenOn(true)
         assertTrue(session.uiState.value.keepScreenOn)
+        assertTrue(prefs.keepScreenOn)
 
-        session.setKeepScreenOn(false)
-        assertFalse(session.uiState.value.keepScreenOn)
+        val relaunched = createSession(appPreferences = prefs)
+        assertTrue(relaunched.uiState.value.keepScreenOn)
+
+        relaunched.setKeepScreenOn(false)
+        assertFalse(relaunched.uiState.value.keepScreenOn)
+        assertFalse(prefs.keepScreenOn)
     }
 
     @Test
@@ -414,15 +426,15 @@ class TripSessionManagerTest {
     }
 
     @Test
-    fun `repository failures surface in uiState errorMessage and clearError dismisses it`() {
+    fun `repository failures surface in uiState errorMessageRes and clearError dismisses it`() {
         val session = createSession()
         cityRepo.nextFailure = IllegalStateException("storage full")
 
         session.selectCity(1)
-        assertNotNull(session.uiState.value.errorMessage)
+        assertEquals(R.string.session_error_switch_city, session.uiState.value.errorMessageRes)
 
         session.clearError()
-        assertNull(session.uiState.value.errorMessage)
+        assertNull(session.uiState.value.errorMessageRes)
     }
 
     @Test

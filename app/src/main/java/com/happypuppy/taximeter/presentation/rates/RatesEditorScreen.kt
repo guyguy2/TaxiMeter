@@ -35,6 +35,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -43,6 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -91,6 +95,7 @@ import com.happypuppy.taximeter.utils.RateField
 import com.happypuppy.taximeter.utils.RateValidationError
 import com.happypuppy.taximeter.utils.RateValidator
 import com.happypuppy.taximeter.utils.SurchargeDraft
+import kotlinx.coroutines.launch
 
 /**
  * Action callbacks bundled so [RatesEditorContent] is stateless and testable without Hilt.
@@ -188,6 +193,9 @@ fun RatesEditorContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val browserUnavailableMessage = stringResource(R.string.rates_browser_unavailable)
     var showAddSurchargeDialog by rememberSaveable { mutableStateOf(false) }
     var showResetConfirmDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirmDialog by rememberSaveable { mutableStateOf(false) }
@@ -213,12 +221,15 @@ fun RatesEditorContent(
         else -> stringResource(R.string.rates_editor_default_title)
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(MeterBackground)
     ) {
-        RatesEditorTopBar(
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            RatesEditorTopBar(
             cityName = topBarTitle,
             isUserEdited = !state.isNewCity && city?.isUserEdited == true,
             canSave = canSave,
@@ -308,7 +319,13 @@ fun RatesEditorContent(
                     SourceAttributionCard(
                         verifiedOn = city.verifiedOn,
                         sourceUrl = city.sourceUrl,
-                        onOpenUrl = { url -> openUrlSafely(context, url) }
+                        onOpenUrl = { url ->
+                            openUrlSafely(context, url) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(browserUnavailableMessage)
+                                }
+                            }
+                        }
                     )
                 }
 
@@ -369,6 +386,14 @@ fun RatesEditorContent(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .imePadding()
+        )
     }
 
     if (showAddSurchargeDialog && hasEditableTarget) {
@@ -1577,12 +1602,30 @@ private fun rateFieldColors() = OutlinedTextFieldDefaults.colors(
     errorContainerColor = MeterGlassBackground
 )
 
-private fun openUrlSafely(context: Context, url: String) {
+private fun openUrlSafely(
+    context: Context,
+    url: String,
+    onError: () -> Unit
+) {
+    openUrlSafely(
+        url = url,
+        launchUri = { trimmed ->
+            context.startActivity(Intent(Intent.ACTION_VIEW, trimmed.toUri()))
+        },
+        onError = onError
+    )
+}
+
+internal fun openUrlSafely(
+    url: String,
+    launchUri: (String) -> Unit,
+    onError: () -> Unit
+) {
     val trimmed = url.trim()
     if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return
     try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, trimmed.toUri()))
+        launchUri(trimmed)
     } catch (_: ActivityNotFoundException) {
-        // No browser installed; fail silently.
+        onError()
     }
 }
