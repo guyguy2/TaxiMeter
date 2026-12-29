@@ -1,5 +1,6 @@
 package com.happypuppy.taximeter.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -72,7 +75,8 @@ fun CityPickerSheet(
     isTripLocked: Boolean,
     onCitySelected: (Int) -> Unit,
     onEditCityRates: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onAddCustomCity: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -89,6 +93,7 @@ fun CityPickerSheet(
             isTripLocked = isTripLocked,
             onCitySelected = onCitySelected,
             onEditCityRates = onEditCityRates,
+            onAddCustomCity = onAddCustomCity,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
     }
@@ -107,7 +112,8 @@ fun CityPickerContent(
     isTripLocked: Boolean,
     onCitySelected: (Int) -> Unit,
     onEditCityRates: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddCustomCity: () -> Unit = {}
 ) {
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -209,6 +215,34 @@ fun CityPickerContent(
             }
         }
 
+        OutlinedButton(
+            onClick = onAddCustomCity,
+            enabled = !isTripLocked,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (!isTripLocked) MeterButtonTeal else MeterControlBorder
+            ),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MeterButtonTeal,
+                disabledContentColor = MeterLabelGray
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+            Text(
+                text = stringResource(R.string.city_picker_add_custom_action),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
     }
 }
@@ -226,11 +260,15 @@ private fun CityPickerRow(
     val borderColor = if (isSelected) MeterButtonTeal else MeterControlBorder
     val backgroundColor = if (isSelected) MeterButtonTeal.copy(alpha = 0.14f) else MeterGlassBackground
     val isLargeFont = isLargeFontScale()
-    val cityTitle = stringResource(
-        R.string.city_picker_name_country_format,
-        city.cityName,
-        city.countryCode
-    )
+    val cityTitle = if (city.countryCode.isBlank()) {
+        city.cityName
+    } else {
+        stringResource(
+            R.string.city_picker_name_country_format,
+            city.cityName,
+            city.countryCode
+        )
+    }
     val rateSummary = rememberLocalizedRateSummary(city, distanceMeters)
     val rowModifier = Modifier
         .fillMaxWidth()

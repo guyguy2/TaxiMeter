@@ -9,10 +9,13 @@ import com.happypuppy.taximeter.domain.models.CityRate
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.SurchargeRule
 import com.happypuppy.taximeter.domain.models.SurchargeType
+import com.happypuppy.taximeter.domain.models.TripRecord
 import com.happypuppy.taximeter.fakes.FakeAppPreferences
 import com.happypuppy.taximeter.fakes.FakeBundledRatesSource
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
+import com.happypuppy.taximeter.fakes.FakeTripRepository
+import com.happypuppy.taximeter.presentation.navigation.TaxiMeterRoutes
 import com.happypuppy.taximeter.utils.RateField
 import com.happypuppy.taximeter.utils.RateValidationError
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +43,7 @@ class RatesEditorViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val cityRepository = FakeCityRepository()
     private val surchargeRepository = FakeSurchargeRepository()
+    private val tripRepository = FakeTripRepository()
     private val fixedClock: Clock = Clock.fixed(Instant.parse("2026-12-09T10:15:00Z"), ZoneOffset.UTC)
 
     private val nycBundled = BundledCityRate(
@@ -135,6 +139,7 @@ class RatesEditorViewModelTest {
     private fun createViewModel(): RatesEditorViewModel = RatesEditorViewModel(
         cityRepository = cityRepository,
         surchargeRepository = surchargeRepository,
+        tripRepository = tripRepository,
         ratesSynchronizer = synchronizer,
         clock = fixedClock
     )
@@ -349,5 +354,129 @@ class RatesEditorViewModelTest {
         assertFalse(state.savedSuccessfully)
         assertFalse(state.isSaving)
         assertEquals(R.string.rates_error_save_failed, state.errorMessageRes)
+    }
+
+    @Test
+    fun `create custom city inserts city with zero centroid, saves surcharges, and sets active`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.loadCity(TaxiMeterRoutes.NEW_CITY_ID)
+        assertTrue(viewModel.uiState.value.isNewCity)
+        assertFalse(viewModel.uiState.value.validation.isValid)
+
+        viewModel.onCityNameChange("Austin")
+        viewModel.onCountryCodeChange("us1")
+        viewModel.onCurrencyChange("$")
+        viewModel.onDistanceUnitChange(DistanceUnit.MILE)
+        viewModel.onBaseFareChange("3.50")
+        viewModel.onPerDistanceRateChange("2.50")
+        viewModel.onPerMinuteWaitChange("0.50")
+        viewModel.onSpeedThresholdChange("12")
+        viewModel.onMinimumFareChange("3.50")
+        viewModel.onAddSurcharge("Airport Fee", SurchargeType.FIXED, "4.00")
+
+        viewModel.saveChanges()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.savedSuccessfully)
+        assertFalse(state.isNewCity)
+
+        val saved = cityRepository.activeCity.value
+        assertNotNull(saved)
+        assertEquals("Austin", saved!!.cityName)
+        assertEquals("US", saved.countryCode)
+        assertEquals("$", saved.currency)
+        assertEquals(0.0, saved.latitude, 0.0)
+        assertEquals(0.0, saved.longitude, 0.0)
+        assertTrue(saved.isUserEdited)
+        assertEquals("", saved.sourceUrl)
+        assertEquals("", saved.verifiedOn)
+        assertEquals(1, surchargeRepository.getAllSurchargesForCity(saved.id).first().size)
+    }
+
+    @Test
+    fun `create custom city rejects duplicate name and country code`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.loadCity(TaxiMeterRoutes.NEW_CITY_ID)
+        viewModel.onCityNameChange("new york city")
+        viewModel.onCountryCodeChange("US")
+        viewModel.onCurrencyChange("$")
+        viewModel.onBaseFareChange("3")
+        viewModel.onPerDistanceRateChange("2")
+        viewModel.onPerMinuteWaitChange("0.5")
+        viewModel.onSpeedThresholdChange("20")
+        viewModel.onMinimumFareChange("3")
+
+        viewModel.saveChanges()
+
+        assertFalse(viewModel.uiState.value.savedSuccessfully)
+        assertEquals(R.string.rates_error_city_exists, viewModel.uiState.value.errorMessageRes)
+        assertEquals(1, cityRepository.cities.value.size)
+    }
+
+    @Test
+    fun `deleteCustomCity blocks when trips exist and deletes active custom city when none exist`() = runTest {
+        val customCity = CityRate(
+            id = 50,
+            cityName = "Tel Aviv",
+            countryCode = "IL",
+            isActive = true,
+            currency = "₪",
+            baseFare = 12.0,
+            perMileRate = 6.5,
+            perKmRate = 4.0,
+            perMinuteWait = 1.5,
+            minimumFare = 12.0,
+            distanceUnit = DistanceUnit.KM,
+            speedThreshold = 15.0,
+            isUserEdited = true,
+            sourceUrl = "",
+            verifiedOn = ""
+        )
+        cityRepository.cities.value = listOf(nycCity.copy(isActive = false), customCity)
+        cityRepository.activeCity.value = customCity
+        tripRepository.trips.value = listOf(
+            TripRecord(
+                id = 1,
+                cityId = customCity.id,
+                startTime = 1000L,
+                endTime = 2000L,
+                totalDistance = 1500.0,
+                totalDuration = 300L,
+                totalFare = 20.0,
+                startLatitude = 0.0,
+                startLongitude = 0.0,
+                endLatitude = null,
+                endLongitude = null
+            )
+        )
+
+        val viewModel = createViewModel()
+        viewModel.loadCity(customCity.id)
+        viewModel.deleteCustomCity()
+
+        assertFalse(viewModel.uiState.value.deletedSuccessfully)
+        assertEquals(R.string.rates_error_delete_has_trips, viewModel.uiState.value.errorMessageRes)
+        assertNotNull(cityRepository.getCityById(customCity.id).getOrThrow())
+
+        // Once trips are removed, deleting succeeds and switches active city back to NYC.
+        tripRepository.trips.value = emptyList()
+        viewModel.deleteCustomCity()
+
+        assertTrue(viewModel.uiState.value.deletedSuccessfully)
+        assertNull(cityRepository.getCityById(customCity.id).getOrThrow())
+        assertEquals(nycCity.id, cityRepository.activeCity.value?.id)
+    }
+
+    @Test
+    fun `deleteCustomCity does nothing for bundled cities`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.loadCity(nycCity.id)
+
+        viewModel.deleteCustomCity()
+
+        assertFalse(viewModel.uiState.value.deletedSuccessfully)
+        assertNotNull(cityRepository.getCityById(nycCity.id).getOrThrow())
     }
 }

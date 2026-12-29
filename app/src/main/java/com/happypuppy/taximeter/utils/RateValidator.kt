@@ -18,8 +18,11 @@ enum class RateField {
     INCLUDED_INITIAL_DISTANCE
 }
 
-/** String-backed form draft for a city's core fare tariff. */
+/** String-backed form draft for a city's core fare tariff and optional identity fields. */
 data class RateDraft(
+    val cityName: String = "",
+    val countryCode: String = "",
+    val currency: String = "$",
     val baseFare: String = "",
     val distanceUnit: DistanceUnit = DistanceUnit.MILE,
     val perDistanceRate: String = "",
@@ -35,6 +38,9 @@ data class RateDraft(
                 DistanceUnit.KM -> city.perKmRate
             }
             return RateDraft(
+                cityName = city.cityName,
+                countryCode = city.countryCode,
+                currency = city.currency,
                 baseFare = formatRateNumber(city.baseFare),
                 distanceUnit = city.distanceUnit,
                 perDistanceRate = formatRateNumber(activeDistanceRate),
@@ -75,6 +81,9 @@ data class SurchargeDraft(
 /** Typed validation errors for city fare and surcharge form fields. */
 sealed interface RateValidationError {
     data class FieldRequired(val field: RateField) : RateValidationError
+    data object CityNameRequired : RateValidationError
+    data object CurrencyRequired : RateValidationError
+    data class CurrencyTooLong(val maxLength: Int) : RateValidationError
     data object SurchargeNameRequired : RateValidationError
     data class SurchargeValueRequired(val type: SurchargeType) : RateValidationError
     data object InvalidNumber : RateValidationError
@@ -88,10 +97,15 @@ sealed interface RateValidationError {
 /** Aggregated validation errors for the rate editor form and its surcharge list. */
 data class RateValidationResult(
     val fieldErrors: Map<RateField, RateValidationError> = emptyMap(),
-    val surchargeErrors: Map<Int, RateValidationError> = emptyMap()
+    val surchargeErrors: Map<Int, RateValidationError> = emptyMap(),
+    val cityNameError: RateValidationError? = null,
+    val currencyError: RateValidationError? = null
 ) {
     val isValid: Boolean
-        get() = fieldErrors.isEmpty() && surchargeErrors.isEmpty()
+        get() = fieldErrors.isEmpty() &&
+            surchargeErrors.isEmpty() &&
+            cityNameError == null &&
+            currencyError == null
 }
 
 /** Pure validator for city fare drafts and surcharge drafts. */
@@ -101,13 +115,32 @@ object RateValidator {
     const val MAX_SPEED_THRESHOLD = 200.0
     const val MAX_INCLUDED_DISTANCE_METERS = 50_000.0
     const val MAX_PERCENTAGE_SURCHARGE = 500.0
+    const val MAX_CURRENCY_LENGTH = 6
 
     private val HH_MM_REGEX = Regex("^\\d{2}:\\d{2}$")
 
     fun validate(
         draft: RateDraft,
-        surcharges: List<SurchargeDraft>
+        surcharges: List<SurchargeDraft>,
+        requireCityIdentity: Boolean = false
     ): RateValidationResult {
+        val cityNameError = if (requireCityIdentity && draft.cityName.isBlank()) {
+            RateValidationError.CityNameRequired
+        } else {
+            null
+        }
+        val trimmedCurrency = draft.currency.trim()
+        val currencyError = if (requireCityIdentity) {
+            when {
+                trimmedCurrency.isEmpty() -> RateValidationError.CurrencyRequired
+                trimmedCurrency.length > MAX_CURRENCY_LENGTH ->
+                    RateValidationError.CurrencyTooLong(MAX_CURRENCY_LENGTH)
+                else -> null
+            }
+        } else {
+            null
+        }
+
         val fieldErrors = mutableMapOf<RateField, RateValidationError>()
 
         validateNumber(
@@ -150,7 +183,9 @@ object RateValidator {
 
         return RateValidationResult(
             fieldErrors = fieldErrors,
-            surchargeErrors = surchargeErrors
+            surchargeErrors = surchargeErrors,
+            cityNameError = cityNameError,
+            currencyError = currencyError
         )
     }
 

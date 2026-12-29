@@ -40,6 +40,7 @@ class CityPickerUiTest {
     fun cityPicker_displaysNearestAndEditedBadges_filtersBySearch_andSelectsCity() {
         var selectedId: Int? = null
         var editedId: Int? = null
+        var addCustomClicks = 0
 
         composeTestRule.setContent {
             CityPickerContent(
@@ -49,7 +50,8 @@ class CityPickerUiTest {
                 cityDistancesMeters = mapOf(tokyo.id to 2_500.0, nyc.id to 10_800_000.0),
                 isTripLocked = false,
                 onCitySelected = { selectedId = it },
-                onEditCityRates = { editedId = it }
+                onEditCityRates = { editedId = it },
+                onAddCustomCity = { addCustomClicks++ }
             )
         }
 
@@ -68,6 +70,10 @@ class CityPickerUiTest {
         // Edit action forwards the matching city id.
         composeTestRule.onNodeWithContentDescription("Edit rates for Tokyo").performClick()
         assertEquals(tokyo.id, editedId)
+
+        // Add custom city action stays reachable and triggers callback.
+        composeTestRule.onNodeWithText("Add Custom City").assertIsDisplayed().performClick()
+        assertEquals(1, addCustomClicks)
     }
 
     @Test

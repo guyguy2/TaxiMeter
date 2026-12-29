@@ -11,6 +11,9 @@ interface TripHistoryDao {
     
     @Query("SELECT * FROM trip_history WHERE cityId = :cityId ORDER BY startTime DESC")
     fun getTripsByCity(cityId: Int): Flow<List<TripHistory>>
+
+    @Query("SELECT COUNT(*) FROM trip_history WHERE cityId = :cityId")
+    suspend fun getTripCountForCity(cityId: Int): Int
     
     @Query("SELECT * FROM trip_history WHERE id = :tripId")
     suspend fun getTripById(tripId: Int): TripHistory?

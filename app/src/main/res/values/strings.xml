@@ -32,6 +32,7 @@
     <string name="city_picker_empty_results">No matching cities</string>
     <string name="city_picker_locked_notice">End the active trip before changing cities.</string>
     <string name="city_picker_edit_rates_cd">Edit rates for %1$s</string>
+    <string name="city_picker_add_custom_action">Add Custom City</string>
     <string name="city_picker_name_country_format">%1$s (%2$s)</string>
     <string name="city_picker_rate_per_mile">%1$s/mi</string>
     <string name="city_picker_rate_per_km">%1$s/km</string>
@@ -44,6 +45,15 @@
     <string name="rates_save_action">Save</string>
     <string name="rates_saving_action">Saving&#8230;</string>
     <string name="rates_editor_default_title">Edit Rates</string>
+    <string name="rates_editor_new_city_title">Add Custom City</string>
+    <string name="rates_section_city_details">CITY DETAILS</string>
+    <string name="rates_field_city_name_label">City Name</string>
+    <string name="rates_field_country_code_label">Country Code (optional)</string>
+    <string name="rates_field_currency_label">Currency Symbol or Code</string>
+    <string name="rates_delete_city_action">Delete Custom City</string>
+    <string name="rates_delete_dialog_title">Delete Custom City?</string>
+    <string name="rates_delete_dialog_body">This permanently removes %1$s and its custom rates from your device.</string>
+    <string name="rates_delete_confirm_action">Delete</string>
     <string name="rates_trip_active_readonly_notice">Trip in progress - rates are read-only until the current trip ends.</string>
     <string name="rates_reset_success_message">Restored bundled default rates.</string>
     <string name="rates_loading_message">Loading city rates&#8230;</string>
@@ -93,6 +103,15 @@
     <string name="rates_error_save_failed">Unable to save city rates.</string>
     <string name="rates_error_save_surcharges_failed">Unable to save surcharges.</string>
     <string name="rates_error_reset_failed">Unable to reset city rates.</string>
+    <string name="rates_error_city_exists">A city with that name and country code already exists.</string>
+    <string name="rates_error_delete_has_trips">Cannot delete a city that has saved trips in history.</string>
+    <string name="rates_error_delete_failed">Unable to delete custom city.</string>
+    <string name="rates_validation_city_name_required">City name is required</string>
+    <string name="rates_validation_currency_required">Currency is required</string>
+    <plurals name="rates_validation_currency_too_long">
+        <item quantity="one">Use at most %1$d character (e.g. $, €, £, ¥, ILS)</item>
+        <item quantity="other">Use at most %1$d characters (e.g. $, €, £, ¥, ILS)</item>
+    </plurals>
     <string name="rates_validation_field_base_fare">Base fare</string>
     <string name="rates_validation_field_distance_rate">Distance rate</string>
     <string name="rates_validation_field_wait_rate">Wait rate</string>

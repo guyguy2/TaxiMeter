@@ -51,6 +51,13 @@ class FakeCityPricingDao : CityPricingDao {
         }
     }
 
+    override suspend fun deleteCityById(cityId: Int) {
+        cities.update { list -> list.filterNot { it.id == cityId } }
+        if (activeCity.value?.id == cityId) {
+            activeCity.value = null
+        }
+    }
+
     override suspend fun deactivateAllCities() {
         cities.update { list -> list.map { it.copy(isActive = false) } }
     }
@@ -111,6 +118,9 @@ class FakeTripHistoryDao : TripHistoryDao {
 
     override fun getTripsByCity(cityId: Int): Flow<List<TripHistory>> =
         trips.map { list -> list.filter { it.cityId == cityId }.sortedByDescending { it.startTime } }
+
+    override suspend fun getTripCountForCity(cityId: Int): Int =
+        trips.value.count { it.cityId == cityId }
 
     override suspend fun getTripById(tripId: Int): TripHistory? =
         trips.value.find { it.id == tripId }

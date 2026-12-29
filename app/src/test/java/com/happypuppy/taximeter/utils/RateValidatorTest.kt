@@ -292,4 +292,27 @@ class RateValidatorTest {
         assertFalse(surchargeDraft.isActive)
         assertTrue(RateValidator.validate(draft, listOf(surchargeDraft)).isValid)
     }
+
+    @Test
+    fun `requireCityIdentity rejects blank city name, blank currency, and long currency`() {
+        val blankIdentity = validUsDraft().copy(cityName = "   ", currency = "")
+        val resultBlank = RateValidator.validate(blankIdentity, emptyList(), requireCityIdentity = true)
+
+        assertFalse(resultBlank.isValid)
+        assertEquals(RateValidationError.CityNameRequired, resultBlank.cityNameError)
+        assertEquals(RateValidationError.CurrencyRequired, resultBlank.currencyError)
+
+        val longCurrency = validUsDraft().copy(cityName = "Austin", currency = "TOOLONG")
+        val resultLong = RateValidator.validate(longCurrency, emptyList(), requireCityIdentity = true)
+
+        assertFalse(resultLong.isValid)
+        assertEquals(null, resultLong.cityNameError)
+        assertEquals(
+            RateValidationError.CurrencyTooLong(RateValidator.MAX_CURRENCY_LENGTH),
+            resultLong.currencyError
+        )
+
+        val validCustom = validUsDraft().copy(cityName = "Tel Aviv", countryCode = "IL", currency = "₪")
+        assertTrue(RateValidator.validate(validCustom, emptyList(), requireCityIdentity = true).isValid)
+    }
 }

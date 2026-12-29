@@ -23,6 +23,9 @@ interface CityPricingDao {
     
     @Update
     suspend fun updateCity(city: CityPricing)
+
+    @Query("DELETE FROM city_pricing WHERE id = :cityId")
+    suspend fun deleteCityById(cityId: Int)
     
     @Query("UPDATE city_pricing SET isActive = 0")
     suspend fun deactivateAllCities()

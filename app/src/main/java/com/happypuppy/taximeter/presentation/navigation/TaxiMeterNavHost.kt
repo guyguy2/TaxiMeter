@@ -23,6 +23,7 @@ object TaxiMeterRoutes {
 
     const val ARG_TRIP_ID = "tripId"
     const val ARG_CITY_ID = "cityId"
+    const val NEW_CITY_ID = -1
 
     fun tripDetail(tripId: Int): String = "trip_detail/$tripId"
     fun rates(cityId: Int): String = "rates/$cityId"

@@ -15,6 +15,7 @@ interface CityRepository {
     suspend fun setActiveCity(cityId: Int): Result<Unit>
     suspend fun insertCity(city: CityRate): Result<Int>
     suspend fun updateCity(city: CityRate): Result<Unit>
+    suspend fun deleteCityById(cityId: Int): Result<Unit>
 }
 
 @Singleton
@@ -46,5 +47,9 @@ class RoomCityRepository @Inject constructor(
 
     override suspend fun updateCity(city: CityRate): Result<Unit> = safeRepoCall {
         cityPricingDao.updateCity(city.toEntity())
+    }
+
+    override suspend fun deleteCityById(cityId: Int): Result<Unit> = safeRepoCall {
+        cityPricingDao.deleteCityById(cityId)
     }
 }

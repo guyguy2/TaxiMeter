@@ -49,6 +49,7 @@ import com.happypuppy.taximeter.presentation.components.DigitalSegmentText
 import com.happypuppy.taximeter.presentation.components.MeterRow
 import com.happypuppy.taximeter.presentation.models.CityUiModel
 import com.happypuppy.taximeter.presentation.models.toUiModel
+import com.happypuppy.taximeter.presentation.navigation.TaxiMeterRoutes
 import com.happypuppy.taximeter.presentation.viewmodels.TaxiMeterViewModel
 import com.happypuppy.taximeter.ui.theme.*
 import com.happypuppy.taximeter.utils.TripSummaryFormatter
@@ -416,6 +417,13 @@ fun TaxiMeterContent(
                     actions.onDismissInitialCityPicker()
                 }
                 actions.onOpenRatesEditor(cityId)
+            },
+            onAddCustomCity = {
+                showCityPicker = false
+                if (state.showInitialCityPicker) {
+                    actions.onDismissInitialCityPicker()
+                }
+                actions.onOpenRatesEditor(TaxiMeterRoutes.NEW_CITY_ID)
             },
             onDismiss = {
                 showCityPicker = false

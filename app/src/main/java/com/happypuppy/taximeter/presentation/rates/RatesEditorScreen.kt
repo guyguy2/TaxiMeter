@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -95,6 +96,9 @@ import com.happypuppy.taximeter.utils.SurchargeDraft
  * Action callbacks bundled so [RatesEditorContent] is stateless and testable without Hilt.
  */
 data class RatesEditorActions(
+    val onCityNameChange: (String) -> Unit = {},
+    val onCountryCodeChange: (String) -> Unit = {},
+    val onCurrencyChange: (String) -> Unit = {},
     val onBaseFareChange: (String) -> Unit = {},
     val onDistanceUnitChange: (DistanceUnit) -> Unit = {},
     val onPerDistanceRateChange: (String) -> Unit = {},
@@ -115,6 +119,7 @@ data class RatesEditorActions(
     val onDeleteSurcharge: (Int) -> Unit = {},
     val onSave: () -> Unit = {},
     val onResetToDefault: () -> Unit = {},
+    val onDeleteCity: () -> Unit = {},
     val onClearTransientFlags: () -> Unit = {}
 )
 
@@ -136,8 +141,8 @@ fun RatesEditorScreen(
         viewModel.loadCity(cityId)
     }
 
-    LaunchedEffect(uiState.savedSuccessfully) {
-        if (uiState.savedSuccessfully) {
+    LaunchedEffect(uiState.savedSuccessfully, uiState.deletedSuccessfully) {
+        if (uiState.savedSuccessfully || uiState.deletedSuccessfully) {
             viewModel.clearTransientFlags()
             currentOnBack()
         }
@@ -147,6 +152,9 @@ fun RatesEditorScreen(
         state = uiState,
         isTripActive = isTripActive,
         actions = RatesEditorActions(
+            onCityNameChange = viewModel::onCityNameChange,
+            onCountryCodeChange = viewModel::onCountryCodeChange,
+            onCurrencyChange = viewModel::onCurrencyChange,
             onBaseFareChange = viewModel::onBaseFareChange,
             onDistanceUnitChange = viewModel::onDistanceUnitChange,
             onPerDistanceRateChange = viewModel::onPerDistanceRateChange,
@@ -160,6 +168,7 @@ fun RatesEditorScreen(
             onDeleteSurcharge = viewModel::onDeleteSurcharge,
             onSave = viewModel::saveChanges,
             onResetToDefault = viewModel::resetToDefault,
+            onDeleteCity = viewModel::deleteCustomCity,
             onClearTransientFlags = viewModel::clearTransientFlags
         ),
         onBack = onBack,
@@ -181,10 +190,28 @@ fun RatesEditorContent(
     val context = LocalContext.current
     var showAddSurchargeDialog by rememberSaveable { mutableStateOf(false) }
     var showResetConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirmDialog by rememberSaveable { mutableStateOf(false) }
 
     val city = state.city
-    val isEditable = !isTripActive && !state.isSaving && city != null
+    val isCustomCity = state.isNewCity || (city != null && !state.hasBundledDefault)
+    val hasEditableTarget = state.isNewCity || city != null
+    val isEditable = !isTripActive && !state.isSaving && hasEditableTarget
     val canSave = isEditable && state.validation.isValid
+    val effectiveCurrency = if (isCustomCity) {
+        state.draft.currency.trim().ifBlank { "$" }
+    } else {
+        city?.currency.orEmpty().ifBlank { "$" }
+    }
+    val effectiveCountryCode = if (isCustomCity) {
+        state.draft.countryCode.trim().uppercase()
+    } else {
+        city?.countryCode.orEmpty()
+    }
+    val topBarTitle = when {
+        state.isNewCity -> stringResource(R.string.rates_editor_new_city_title)
+        city != null -> city.cityName
+        else -> stringResource(R.string.rates_editor_default_title)
+    }
 
     Column(
         modifier = modifier
@@ -192,8 +219,8 @@ fun RatesEditorContent(
             .background(MeterBackground)
     ) {
         RatesEditorTopBar(
-            cityName = city?.cityName ?: stringResource(R.string.rates_editor_default_title),
-            isUserEdited = city?.isUserEdited == true,
+            cityName = topBarTitle,
+            isUserEdited = !state.isNewCity && city?.isUserEdited == true,
             canSave = canSave,
             isSaving = state.isSaving,
             onBack = onBack,
@@ -233,7 +260,7 @@ fun RatesEditorContent(
                 )
             }
 
-            if (city == null) {
+            if (!hasEditableTarget) {
                 if (state.errorMessageRes == null) {
                     Box(
                         modifier = Modifier
@@ -249,15 +276,26 @@ fun RatesEditorContent(
                     }
                 }
             } else {
+                if (isCustomCity) {
+                    CityIdentityCard(
+                        state = state,
+                        isEditable = isEditable,
+                        onCityNameChange = actions.onCityNameChange,
+                        onCountryCodeChange = actions.onCountryCodeChange,
+                        onCurrencyChange = actions.onCurrencyChange
+                    )
+                }
+
                 FareTariffCard(
-                    city = city,
+                    currency = effectiveCurrency,
+                    countryCode = effectiveCountryCode,
                     state = state,
                     isEditable = isEditable,
                     actions = actions
                 )
 
                 SurchargesCard(
-                    currency = city.currency,
+                    currency = effectiveCurrency,
                     surcharges = state.surcharges,
                     surchargeErrors = state.validation.surchargeErrors,
                     isEditable = isEditable,
@@ -266,7 +304,7 @@ fun RatesEditorContent(
                     onDelete = actions.onDeleteSurcharge
                 )
 
-                if (city.verifiedOn.isNotBlank() || city.sourceUrl.isNotBlank()) {
+                if (city != null && (city.verifiedOn.isNotBlank() || city.sourceUrl.isNotBlank())) {
                     SourceAttributionCard(
                         verifiedOn = city.verifiedOn,
                         sourceUrl = city.sourceUrl,
@@ -274,7 +312,7 @@ fun RatesEditorContent(
                     )
                 }
 
-                if (state.hasBundledDefault && city.isUserEdited) {
+                if (city != null && state.hasBundledDefault && city.isUserEdited) {
                     OutlinedButton(
                         onClick = { showResetConfirmDialog = true },
                         enabled = isEditable,
@@ -298,18 +336,101 @@ fun RatesEditorContent(
                     }
                 }
 
+                if (city != null && !state.isNewCity && !state.hasBundledDefault) {
+                    OutlinedButton(
+                        onClick = { showDeleteConfirmDialog = true },
+                        enabled = isEditable,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isEditable) MeterForHireRed else MeterGlassBorderLight
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MeterForHireRed,
+                            disabledContentColor = MeterLabelGray
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                        Text(
+                            text = stringResource(R.string.rates_delete_city_action),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
 
-    if (showAddSurchargeDialog && city != null) {
+    if (showAddSurchargeDialog && hasEditableTarget) {
         AddSurchargeDialog(
-            currency = city.currency,
+            currency = effectiveCurrency,
             onDismiss = { showAddSurchargeDialog = false },
             onConfirm = { name, type, value, startTime, endTime, daysOfWeek ->
                 actions.onAddSurcharge(name, type, value, startTime, endTime, daysOfWeek)
                 showAddSurchargeDialog = false
+            }
+        )
+    }
+
+    if (showDeleteConfirmDialog && city != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            containerColor = MeterPanelBackground,
+            titleContentColor = MeterLabelWhite,
+            textContentColor = MeterPlaqueText,
+            title = {
+                Text(
+                    text = stringResource(R.string.rates_delete_dialog_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = stringResource(R.string.rates_delete_dialog_body, city.cityName),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmDialog = false
+                        actions.onDeleteCity()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MeterForHireRed,
+                        contentColor = MeterLabelWhite
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.rates_delete_confirm_action),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirmDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MeterLabelWhite)
+                ) {
+                    Text(
+                        text = stringResource(R.string.rates_cancel_action),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         )
     }
@@ -594,8 +715,78 @@ private fun StatusBanner(
 }
 
 @Composable
+private fun CityIdentityCard(
+    state: RatesEditorUiState,
+    isEditable: Boolean,
+    onCityNameChange: (String) -> Unit,
+    onCountryCodeChange: (String) -> Unit,
+    onCurrencyChange: (String) -> Unit
+) {
+    val draft = state.draft
+    val cityNameError = state.validation.cityNameError?.toLocalizedMessage()
+    val currencyError = state.validation.currencyError?.toLocalizedMessage()
+
+    EditorSectionCard(title = stringResource(R.string.rates_section_city_details)) {
+        OutlinedTextField(
+            value = draft.cityName,
+            onValueChange = onCityNameChange,
+            label = { Text(text = stringResource(R.string.rates_field_city_name_label)) },
+            enabled = isEditable,
+            isError = cityNameError != null,
+            singleLine = true,
+            supportingText = if (cityNameError != null) {
+                {
+                    Text(
+                        text = cityNameError,
+                        color = MeterForHireRed,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            } else {
+                null
+            },
+            colors = rateFieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        OutlinedTextField(
+            value = draft.countryCode,
+            onValueChange = onCountryCodeChange,
+            label = { Text(text = stringResource(R.string.rates_field_country_code_label)) },
+            enabled = isEditable,
+            singleLine = true,
+            colors = rateFieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        OutlinedTextField(
+            value = draft.currency,
+            onValueChange = onCurrencyChange,
+            label = { Text(text = stringResource(R.string.rates_field_currency_label)) },
+            enabled = isEditable,
+            isError = currencyError != null,
+            singleLine = true,
+            supportingText = if (currencyError != null) {
+                {
+                    Text(
+                        text = currencyError,
+                        color = MeterForHireRed,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            } else {
+                null
+            },
+            colors = rateFieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
 private fun FareTariffCard(
-    city: CityRate,
+    currency: String,
+    countryCode: String,
     state: RatesEditorUiState,
     isEditable: Boolean,
     actions: RatesEditorActions
@@ -603,21 +794,26 @@ private fun FareTariffCard(
     val draft = state.draft
     val errors = state.validation.fieldErrors
     val distanceLabel = when (draft.distanceUnit) {
-        DistanceUnit.MILE -> stringResource(R.string.rates_field_per_mile_label, city.currency)
-        DistanceUnit.KM -> stringResource(R.string.rates_field_per_km_label, city.currency)
+        DistanceUnit.MILE -> stringResource(R.string.rates_field_per_mile_label, currency)
+        DistanceUnit.KM -> stringResource(R.string.rates_field_per_km_label, currency)
     }
     val speedLabel = when (draft.distanceUnit) {
         DistanceUnit.MILE -> stringResource(R.string.rates_field_speed_threshold_mph_label)
         DistanceUnit.KM -> stringResource(R.string.rates_field_speed_threshold_kmh_label)
     }
+    val trailingText = if (countryCode.isBlank()) {
+        currency
+    } else {
+        stringResource(
+            R.string.rates_country_currency_format,
+            countryCode,
+            currency
+        )
+    }
 
     EditorSectionCard(
         title = stringResource(R.string.rates_section_fare_tariff),
-        trailingText = stringResource(
-            R.string.rates_country_currency_format,
-            city.countryCode,
-            city.currency
-        )
+        trailingText = trailingText
     ) {
         Text(
             text = stringResource(R.string.rates_distance_unit_label),
@@ -636,7 +832,7 @@ private fun FareTariffCard(
         )
 
         RateNumberField(
-            label = stringResource(R.string.rates_field_base_fare_label, city.currency),
+            label = stringResource(R.string.rates_field_base_fare_label, currency),
             value = draft.baseFare,
             error = errors[RateField.BASE_FARE]?.toLocalizedMessage(),
             enabled = isEditable,
@@ -652,7 +848,7 @@ private fun FareTariffCard(
         )
 
         RateNumberField(
-            label = stringResource(R.string.rates_field_wait_rate_label, city.currency),
+            label = stringResource(R.string.rates_field_wait_rate_label, currency),
             value = draft.perMinuteWait,
             error = errors[RateField.PER_MINUTE_WAIT]?.toLocalizedMessage(),
             enabled = isEditable,
@@ -668,7 +864,7 @@ private fun FareTariffCard(
         )
 
         RateNumberField(
-            label = stringResource(R.string.rates_field_minimum_fare_label, city.currency),
+            label = stringResource(R.string.rates_field_minimum_fare_label, currency),
             value = draft.minimumFare,
             error = errors[RateField.MINIMUM_FARE]?.toLocalizedMessage(),
             enabled = isEditable,
@@ -1332,6 +1528,12 @@ private fun RateValidationError.toLocalizedMessage(): String = when (this) {
         }
         stringResource(R.string.rates_validation_required, stringResource(fieldLabelRes))
     }
+    RateValidationError.CityNameRequired ->
+        stringResource(R.string.rates_validation_city_name_required)
+    RateValidationError.CurrencyRequired ->
+        stringResource(R.string.rates_validation_currency_required)
+    is RateValidationError.CurrencyTooLong ->
+        pluralStringResource(R.plurals.rates_validation_currency_too_long, maxLength, maxLength)
     RateValidationError.SurchargeNameRequired ->
         stringResource(R.string.rates_validation_surcharge_name_required)
     is RateValidationError.SurchargeValueRequired -> {

@@ -44,6 +44,10 @@ class RoomRepositoriesTest {
         assertEquals(2, repo.getAllCities().first().size)
         assertEquals("London", repo.getActiveCity().first()?.cityName)
         assertEquals(DistanceUnit.KM, repo.getCityById(2).getOrThrow()?.distanceUnit)
+
+        assertTrue(repo.deleteCityById(2).isSuccess)
+        assertNull(repo.getCityById(2).getOrThrow())
+        assertEquals(1, repo.getAllCities().first().size)
     }
 
     @Test
@@ -55,6 +59,7 @@ class RoomRepositoriesTest {
             override suspend fun getCityById(cityId: Int): CityPricing? = error("disk error")
             override suspend fun insertCity(city: CityPricing): Long = error("disk error")
             override suspend fun updateCity(city: CityPricing) = error("disk error")
+            override suspend fun deleteCityById(cityId: Int) = error("disk error")
             override suspend fun deactivateAllCities() = error("disk error")
             override suspend fun setActiveCity(cityId: Int) = error("disk error")
         }

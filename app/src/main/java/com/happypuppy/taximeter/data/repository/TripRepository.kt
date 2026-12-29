@@ -12,6 +12,7 @@ import javax.inject.Singleton
 interface TripRepository {
     fun getAllTrips(): Flow<List<TripRecord>>
     fun getTripsByCity(cityId: Int): Flow<List<TripRecord>>
+    suspend fun getTripCountForCity(cityId: Int): Result<Int>
     suspend fun getTripById(tripId: Int): Result<TripRecord?>
     suspend fun saveTrip(trip: TripRecord): Result<Long>
     suspend fun updateTrip(trip: TripRecord): Result<Unit>
@@ -34,6 +35,10 @@ class RoomTripRepository @Inject constructor(
 
     override fun getTripsByCity(cityId: Int): Flow<List<TripRecord>> =
         tripHistoryDao.getTripsByCity(cityId).map { entities -> entities.map { it.toDomain() } }
+
+    override suspend fun getTripCountForCity(cityId: Int): Result<Int> = safeRepoCall {
+        tripHistoryDao.getTripCountForCity(cityId)
+    }
 
     override suspend fun getTripById(tripId: Int): Result<TripRecord?> = safeRepoCall {
         tripHistoryDao.getTripById(tripId)?.toDomain()

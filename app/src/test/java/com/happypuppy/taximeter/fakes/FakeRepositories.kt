@@ -41,7 +41,10 @@ class FakeCityRepository : CityRepository {
             if (city.id >= nextId) nextId = city.id + 1
             city.id
         } else {
-            nextId++
+            val maxExisting = cities.value.maxOfOrNull { it.id } ?: 0
+            val allocated = maxOf(nextId, maxExisting + 1)
+            nextId = allocated + 1
+            allocated
         }
         val stored = city.copy(id = assignedId)
         cities.update { it + stored }
@@ -53,6 +56,13 @@ class FakeCityRepository : CityRepository {
         cities.update { list -> list.map { if (it.id == city.id) city else it } }
         if (activeCity.value?.id == city.id) {
             activeCity.value = if (city.isActive) city else null
+        }
+    }
+
+    override suspend fun deleteCityById(cityId: Int): Result<Unit> = consumeFailure {
+        cities.update { list -> list.filterNot { it.id == cityId } }
+        if (activeCity.value?.id == cityId) {
+            activeCity.value = null
         }
     }
 
@@ -131,6 +141,9 @@ class FakeTripRepository : TripRepository {
 
     override fun getTripsByCity(cityId: Int): Flow<List<TripRecord>> =
         trips.map { list -> list.filter { it.cityId == cityId }.sortedByDescending { it.startTime } }
+
+    override suspend fun getTripCountForCity(cityId: Int): Result<Int> =
+        Result.success(trips.value.count { it.cityId == cityId })
 
     override suspend fun getTripById(tripId: Int): Result<TripRecord?> =
         Result.success(trips.value.find { it.id == tripId })
