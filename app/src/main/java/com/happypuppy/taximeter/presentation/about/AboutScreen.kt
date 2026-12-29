@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,13 +80,16 @@ import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
 import com.happypuppy.taximeter.ui.theme.tabular
 import kotlinx.coroutines.launch
 
+const val ABOUT_STUDIO_LOGO_TAG = "about_studio_logo"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
     ratesDataVersion: Int?,
     ratesVerifiedOn: String?,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRateApp: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -184,7 +188,7 @@ fun AboutScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CircleShape,
                     color = MeterButtonTeal.copy(alpha = 0.16f),
                     border = BorderStroke(1.dp, MeterButtonTeal.copy(alpha = 0.35f))
                 ) {
@@ -263,9 +267,13 @@ fun AboutScreen(
                             title = stringResource(R.string.about_rate_app),
                             iconRes = R.drawable.ic_star,
                             onClick = {
-                                openPlayStore(context) {
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(storeUnavailableMessage)
+                                if (onRateApp != null) {
+                                    onRateApp()
+                                } else {
+                                    openPlayStore(context) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(storeUnavailableMessage)
+                                        }
                                     }
                                 }
                             }
@@ -288,7 +296,9 @@ fun AboutScreen(
                     painter = painterResource(R.drawable.happy_puppy_logo_badge),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(72.dp)
+                    modifier = Modifier
+                        .size(72.dp)
+                        .testTag(ABOUT_STUDIO_LOGO_TAG)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -466,23 +476,29 @@ private fun openPlayStore(
     context: Context,
     onError: () -> Unit
 ) {
-    val marketIntent = Intent(
-        Intent.ACTION_VIEW,
-        "market://details?id=${context.packageName}".toUri()
-    ).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
+    openPlayStore(
+        packageName = context.packageName,
+        launchUri = { uri ->
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, uri.toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        },
+        onError = onError
+    )
+}
+
+internal fun openPlayStore(
+    packageName: String,
+    launchUri: (String) -> Unit,
+    onError: () -> Unit
+) {
     try {
-        context.startActivity(marketIntent)
+        launchUri("market://details?id=$packageName")
     } catch (_: ActivityNotFoundException) {
-        val webIntent = Intent(
-            Intent.ACTION_VIEW,
-            "https://play.google.com/store/apps/details?id=${context.packageName}".toUri()
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
         try {
-            context.startActivity(webIntent)
+            launchUri("https://play.google.com/store/apps/details?id=$packageName")
         } catch (_: ActivityNotFoundException) {
             onError()
         }

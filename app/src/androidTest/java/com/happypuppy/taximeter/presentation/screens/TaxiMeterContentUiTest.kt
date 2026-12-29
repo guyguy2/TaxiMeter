@@ -8,7 +8,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -236,6 +238,30 @@ class TaxiMeterContentUiTest {
             .performClick()
 
         assertEquals(true, latestValue)
+    }
+
+    @Test
+    fun aboutButtonClick_invokesOnOpenAboutAction_withMinTouchTarget() {
+        var aboutClicks = 0
+        val state = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.IDLE
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterContent(
+                state = state,
+                actions = TaxiMeterActions(onOpenAbout = { aboutClicks++ })
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("About Taxi Meter")
+            .assertIsDisplayed()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(1, aboutClicks)
     }
 
     @Test

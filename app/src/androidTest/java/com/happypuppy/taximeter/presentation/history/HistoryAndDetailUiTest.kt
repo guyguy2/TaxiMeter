@@ -5,17 +5,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import com.happypuppy.taximeter.R
 import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.domain.models.TripRecord
+import com.happypuppy.taximeter.presentation.about.ABOUT_STUDIO_LOGO_TAG
 import com.happypuppy.taximeter.presentation.about.AboutScreen
 import com.happypuppy.taximeter.ui.theme.TaxiMeterTheme
 import org.junit.Assert.assertEquals
@@ -140,24 +145,48 @@ class HistoryAndDetailUiTest {
 
     @Test
     fun aboutScreen_displaysOfflinePrivacyAndDisclaimer() {
+        var rateClicks = 0
         composeRule.setContent {
             TaxiMeterTheme {
                 AboutScreen(
                     ratesDataVersion = 1,
                     ratesVerifiedOn = "2026-12-08",
-                    onBack = {}
+                    onBack = {},
+                    onRateApp = { rateClicks++ }
                 )
             }
         }
 
+        composeRule.onNodeWithContentDescription("Back")
+            .assertIsDisplayed()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
         composeRule.onNodeWithText("Offline \u00B7 Ad-free \u00B7 No data collected").assertIsDisplayed()
         composeRule.onNodeWithText("Bundled rates v1 (verified 2026-12-08)").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Privacy Policy").performScrollTo().performClick()
         composeRule.onNodeWithText("Offline & Privacy").assertIsDisplayed()
         composeRule.onNodeWithText("Close").performClick()
+
+        composeRule.onNodeWithText("Rate on Google Play")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(56.dp)
+            .performClick()
+        assertEquals(1, rateClicks)
+
         composeRule.onNodeWithText("Open-source licenses").performScrollTo().performClick()
         composeRule.onNodeWithText("Close").assertIsDisplayed().performClick()
+
+        val logoNode = composeRule.onNodeWithTag(ABOUT_STUDIO_LOGO_TAG)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+        assertFalse(
+            "Decorative Happy Puppy Apps logo must not set ContentDescription when paired with text",
+            SemanticsProperties.ContentDescription in logoNode.config
+        )
         composeRule.onNodeWithText("Happy Puppy Apps").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("\u00A9 2026 Happy Puppy Apps").performScrollTo().assertIsDisplayed()
     }
 
     @Test
