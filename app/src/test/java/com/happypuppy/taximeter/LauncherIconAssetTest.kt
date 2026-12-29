@@ -36,13 +36,13 @@ class LauncherIconAssetTest {
     @Test
     fun adaptiveLauncherIconsWireAllThreeLayersCleanly() {
         for (fileName in listOf("ic_launcher.xml", "ic_launcher_round.xml")) {
-            val xmlFile = File(resDir, "mipmap-anydpi-v26/$fileName")
-            assertTrue("Expected mipmap-anydpi-v26/$fileName", xmlFile.exists())
+            val xmlFile = File(resDir, "mipmap-anydpi/$fileName")
+            assertTrue("Expected mipmap-anydpi/$fileName (minSdk 31 avoids ObsoleteSdkInt)", xmlFile.exists())
             val xml = xmlFile.readText()
             assertTrue("$fileName must reference @drawable/ic_launcher_background", xml.contains("@drawable/ic_launcher_background"))
             assertTrue("$fileName must reference @mipmap/ic_launcher_foreground", xml.contains("@mipmap/ic_launcher_foreground"))
             assertTrue("$fileName must reference @drawable/ic_launcher_monochrome", xml.contains("@drawable/ic_launcher_monochrome"))
-            assertFalse("Unqualified mipmap-anydpi/$fileName should not exist", File(resDir, "mipmap-anydpi/$fileName").exists())
+            assertFalse("Obsolete mipmap-anydpi-v26/$fileName should not exist on minSdk 31", File(resDir, "mipmap-anydpi-v26/$fileName").exists())
         }
 
         val expectedSizes = mapOf(
