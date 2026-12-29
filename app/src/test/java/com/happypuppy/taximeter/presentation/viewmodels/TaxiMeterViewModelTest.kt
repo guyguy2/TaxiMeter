@@ -10,6 +10,7 @@ import com.happypuppy.taximeter.fakes.FakeAppPreferences
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
+import com.happypuppy.taximeter.fakes.FakeMeterSoundPlayer
 import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
 import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
@@ -78,6 +79,7 @@ class TaxiMeterViewModelTest {
 
     private fun createViewModel(
         locationProvider: FakeLocationProvider = FakeLocationProvider(),
+        soundPlayer: FakeMeterSoundPlayer = FakeMeterSoundPlayer(),
         appPreferences: FakeAppPreferences = FakeAppPreferences(
             appliedRatesDataVersion = 1,
             hasSelectedInitialCity = true,
@@ -93,6 +95,7 @@ class TaxiMeterViewModelTest {
             locationProvider = locationProvider,
             debugLocation = FakeDebugLocationController(locationProvider),
             tripServiceController = FakeTripServiceController(),
+            soundPlayer = soundPlayer,
             fareCalculator = FareCalculator(fixedClock),
             clock = SchedulerClock(dispatcher.scheduler),
             scope = sessionScope
@@ -691,6 +694,46 @@ class TaxiMeterViewModelTest {
         tick()
         tick()
         assertEquals(before, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `sound effects default to off and toggle persists across relaunch`() {
+        val prefs = FakeAppPreferences(
+            appliedRatesDataVersion = 1,
+            hasSelectedInitialCity = true,
+            hasAcknowledgedDisclaimer = true
+        )
+        val firstSoundPlayer = FakeMeterSoundPlayer()
+        val firstViewModel = createViewModel(
+            soundPlayer = firstSoundPlayer,
+            appPreferences = prefs
+        )
+
+        assertFalse(firstViewModel.uiState.value.soundEffectsEnabled)
+        assertFalse(prefs.soundEffectsEnabled)
+        assertFalse(firstSoundPlayer.isEnabled)
+
+        firstViewModel.setSoundEffectsEnabled(true)
+
+        assertTrue(firstViewModel.uiState.value.soundEffectsEnabled)
+        assertTrue(prefs.soundEffectsEnabled)
+        assertTrue(firstSoundPlayer.isEnabled)
+
+        // Simulate app relaunch with a new session reading the persisted preference.
+        val relaunchedSoundPlayer = FakeMeterSoundPlayer()
+        val relaunchedViewModel = createViewModel(
+            soundPlayer = relaunchedSoundPlayer,
+            appPreferences = prefs
+        )
+
+        assertTrue(relaunchedViewModel.uiState.value.soundEffectsEnabled)
+        assertTrue(relaunchedSoundPlayer.isEnabled)
+        assertTrue(relaunchedSoundPlayer.playedEvents.isEmpty())
+
+        relaunchedViewModel.setSoundEffectsEnabled(false)
+        assertFalse(relaunchedViewModel.uiState.value.soundEffectsEnabled)
+        assertFalse(prefs.soundEffectsEnabled)
+        assertFalse(relaunchedSoundPlayer.isEnabled)
     }
 
     private fun city(

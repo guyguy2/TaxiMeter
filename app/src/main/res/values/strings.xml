@@ -140,6 +140,8 @@
     <string name="recovered_trip_finish_action">Finish</string>
     <string name="keep_screen_on_enable">Keep screen on</string>
     <string name="keep_screen_on_disable">Allow screen to sleep</string>
+    <string name="sound_effects_enable">Enable sound effects</string>
+    <string name="sound_effects_disable">Disable sound effects</string>
     <string name="meter_faceplate_legend">DIGITAL FARE ESTIMATOR - ESTIMATE ONLY</string>
     <string name="error_dismiss_action">Dismiss</string>
     <string name="nav_back_content_description">Back</string>

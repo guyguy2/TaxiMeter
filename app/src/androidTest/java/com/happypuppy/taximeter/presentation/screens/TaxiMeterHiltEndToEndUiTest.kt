@@ -21,10 +21,13 @@ import com.happypuppy.taximeter.di.InstrumentedFakeLocationProvider
 import com.happypuppy.taximeter.di.InstrumentedFakeTripServiceController
 import com.happypuppy.taximeter.di.MutableTestClock
 import com.happypuppy.taximeter.domain.models.GpsFix
+import com.happypuppy.taximeter.services.MeterSoundEvent
+import com.happypuppy.taximeter.services.SoundPoolMeterSoundPlayer
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -199,6 +202,61 @@ class TaxiMeterHiltEndToEndUiTest {
 
             composeTestRule.onNodeWithContentDescription("Back").performClick()
             waitForText("PRESS TO START")
+        }
+    }
+
+    @Test
+    fun soundEffectsToggle_defaultsOffAndPersistsAcrossActivityRelaunch() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForText("New York City")
+            assertFalse(appPreferences.soundEffectsEnabled)
+
+            composeTestRule.onNodeWithContentDescription("Enable sound effects")
+                .assertIsDisplayed()
+                .performClick()
+
+            composeTestRule.onNodeWithContentDescription("Disable sound effects")
+                .assertIsDisplayed()
+            assertTrue(appPreferences.soundEffectsEnabled)
+
+            scenario.recreate()
+            waitForText("New York City")
+
+            composeTestRule.onNodeWithContentDescription("Disable sound effects")
+                .assertIsDisplayed()
+            assertTrue(appPreferences.soundEffectsEnabled)
+        }
+    }
+
+    @Test
+    fun soundPoolMeterSoundPlayer_loadsAndPlaysAllGeneratedAssetsWithoutError() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val player = SoundPoolMeterSoundPlayer(context)
+        try {
+            // Disabled play must be a safe no-op.
+            player.play(MeterSoundEvent.TRIP_START)
+
+            // Enabling lazily loads all 9 OGG Opus resources via Android SoundPool.
+            player.setEnabled(true)
+            val deadline = System.currentTimeMillis() + WAIT_TIMEOUT_MS
+            while (player.loadedSampleCount() < MeterSoundEvent.entries.size &&
+                System.currentTimeMillis() < deadline
+            ) {
+                Thread.sleep(25)
+            }
+            assertEquals(
+                "All 9 OGG Opus sound resources must decode cleanly in Android SoundPool",
+                MeterSoundEvent.entries.size,
+                player.loadedSampleCount()
+            )
+            MeterSoundEvent.entries.forEach { event ->
+                player.play(event)
+            }
+        } finally {
+            player.release()
+            // Post-release calls must remain safe no-ops.
+            player.setEnabled(true)
+            player.play(MeterSoundEvent.TRIP_STOP)
         }
     }
 

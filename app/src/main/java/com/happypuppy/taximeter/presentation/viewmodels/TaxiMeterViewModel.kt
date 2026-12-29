@@ -50,6 +50,8 @@ class TaxiMeterViewModel @Inject constructor(
 
     fun setKeepScreenOn(enabled: Boolean) = sessionManager.setKeepScreenOn(enabled)
 
+    fun setSoundEffectsEnabled(enabled: Boolean) = sessionManager.setSoundEffectsEnabled(enabled)
+
     fun clearError() = sessionManager.clearError()
 
     fun toggleDebugOverride(enabled: Boolean) {

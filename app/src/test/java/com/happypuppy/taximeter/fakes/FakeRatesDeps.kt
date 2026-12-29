@@ -16,7 +16,8 @@ class FakeAppPreferences(
     override var appliedRatesDataVersion: Int = 0,
     override var hasSelectedInitialCity: Boolean = false,
     override var hasAcknowledgedDisclaimer: Boolean = true,
-    override var hasRequestedLocationPermission: Boolean = false
+    override var hasRequestedLocationPermission: Boolean = false,
+    override var soundEffectsEnabled: Boolean = false
 ) : AppPreferences
 
 class FakeBundledRatesSource(

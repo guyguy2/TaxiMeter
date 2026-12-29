@@ -47,12 +47,16 @@ import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
+import kotlin.math.round
 
 /** With no usable fix for this long (a tunnel), the last speed is dropped and treated as zero. */
 const val STALE_SPEED_TIMEOUT_MS = 5_000L
 
 /** Persist an in-progress trip snapshot every N once-per-second ticks. */
 const val SNAPSHOT_INTERVAL_TICKS = 5
+
+/** Minimum interval between subtle fare-increment tick sounds so rapid updates never spam. */
+const val FARE_TICK_COOLDOWN_MS = 2_000L
 
 /**
  * Process-scoped holder of the active taxi trip session. Shared by the UI ViewModel and the
@@ -75,6 +79,7 @@ class TripSessionManager internal constructor(
     private val locationProvider: LocationProvider,
     private val debugLocation: DebugLocationController,
     private val tripServiceController: TripServiceController,
+    private val soundPlayer: MeterSoundPlayer,
     private val fareCalculator: FareCalculator,
     private val clock: Clock,
     private val scope: CoroutineScope,
@@ -90,6 +95,7 @@ class TripSessionManager internal constructor(
         locationProvider: LocationProvider,
         debugLocation: DebugLocationController,
         tripServiceController: TripServiceController,
+        soundPlayer: MeterSoundPlayer,
         fareCalculator: FareCalculator,
         clock: Clock,
         @ApplicationScope scope: CoroutineScope
@@ -102,6 +108,7 @@ class TripSessionManager internal constructor(
         locationProvider = locationProvider,
         debugLocation = debugLocation,
         tripServiceController = tripServiceController,
+        soundPlayer = soundPlayer,
         fareCalculator = fareCalculator,
         clock = clock,
         scope = scope,
@@ -138,6 +145,8 @@ class TripSessionManager internal constructor(
     private var ticksSinceSnapshot = 0
     private val persistenceMutex = Mutex()
     private var sessionGeneration = 0L
+    /** Clock timestamp of the most recent fare-tick sound cue, for rate limiting. */
+    private var lastFareTickSoundMs: Long = Long.MIN_VALUE
 
     /** City whose surcharges are currently collected; switching it cancels the previous collector. */
     private val surchargeCityId = MutableStateFlow<Int?>(null)
@@ -154,6 +163,7 @@ class TripSessionManager internal constructor(
 
     init {
         initializeDebugMode()
+        initializeSoundEffects()
         initializeRatesAndDisclaimerState()
         syncBundledRates()
         observeActiveCity()
@@ -162,6 +172,36 @@ class TripSessionManager internal constructor(
         observeLocationAvailability()
         loadAllCities()
         restorePersistedTripIfPresent()
+    }
+
+    private fun initializeSoundEffects() {
+        val enabled = appPreferences.soundEffectsEnabled
+        soundPlayer.setEnabled(enabled)
+        _uiState.update { it.copy(soundEffectsEnabled = enabled) }
+    }
+
+    private fun emitSound(event: MeterSoundEvent) {
+        if (_uiState.value.soundEffectsEnabled) {
+            soundPlayer.play(event)
+        }
+    }
+
+    private fun toDisplayCents(amount: Double): Long = round(amount * 100.0).toLong()
+
+    private fun updateLocationUnavailable(
+        unavailable: Boolean,
+        emitRestoredSound: Boolean = true
+    ) {
+        val previous = _uiState.value.locationUnavailable
+        if (previous == unavailable) return
+        _uiState.update { it.copy(locationUnavailable = unavailable) }
+        if (_uiState.value.isRunning) {
+            if (unavailable) {
+                emitSound(MeterSoundEvent.GPS_LOST)
+            } else if (emitRestoredSound) {
+                emitSound(MeterSoundEvent.GPS_RESTORED)
+            }
+        }
     }
 
     private fun initializeRatesAndDisclaimerState() {
@@ -262,7 +302,7 @@ class TripSessionManager internal constructor(
                 if (BuildConfig.DEBUG && isDebugBuild && state.debugConfig.isDebugOverrideEnabled && debugLocation.isInDebugMode()) {
                     return@collect
                 }
-                _uiState.update { it.copy(locationUnavailable = !available) }
+                updateLocationUnavailable(!available)
             }
         }
     }
@@ -401,16 +441,21 @@ class TripSessionManager internal constructor(
         }
     }
 
-    private fun calculateCurrentFare() {
-        val pricing = _uiState.value.activePricing ?: return
-        val surcharges = _uiState.value.surcharges
+    private fun calculateCurrentFare(emitSounds: Boolean = true) {
+        val stateBefore = _uiState.value
+        val pricing = stateBefore.activePricing ?: return
+        val surcharges = stateBefore.surcharges
+        val previousLatchedCount = fareState.surcharges.size
+        val previousFareCents = toDisplayCents(stateBefore.displayFare)
+        val previousExtrasCents = toDisplayCents(stateBefore.displayExtras)
+        val previousTotalCents = toDisplayCents(stateBefore.displayTotal)
 
         fareState = fareCalculator.advance(
             state = fareState,
             pricing = pricing,
             totalDistanceMeters = totalDistance,
-            elapsedMillis = _uiState.value.duration,
-            speedMetersPerSecond = _uiState.value.currentSpeed,
+            elapsedMillis = stateBefore.duration,
+            speedMetersPerSecond = stateBefore.currentSpeed,
             surcharges = surcharges
         )
         val fareBreakdown = fareCalculator.breakdown(fareState, pricing)
@@ -420,7 +465,7 @@ class TripSessionManager internal constructor(
         val displayTotal = fareBreakdown.totalFare
 
         val speedThresholdMs = FareCalculator.speedThresholdMetersPerSecond(pricing)
-        val currentRateNumber = if (_uiState.value.currentSpeed < speedThresholdMs) 2 else 1
+        val currentRateNumber = if (stateBefore.currentSpeed < speedThresholdMs) 2 else 1
 
         _uiState.update {
             it.copy(
@@ -431,6 +476,25 @@ class TripSessionManager internal constructor(
                 displayTotal = displayTotal,
                 currentRateNumber = currentRateNumber
             )
+        }
+
+        if (emitSounds && stateBefore.tripStatus == TripStatus.IN_PROGRESS) {
+            val newLatchedCount = fareState.surcharges.size
+            val newFareCents = toDisplayCents(displayFare)
+            val newExtrasCents = toDisplayCents(displayExtras)
+            val newTotalCents = toDisplayCents(displayTotal)
+
+            val surchargeAdded =
+                newLatchedCount > previousLatchedCount && newExtrasCents > previousExtrasCents
+            if (surchargeAdded) {
+                emitSound(MeterSoundEvent.SURCHARGE_ADDED)
+            } else if (newFareCents > previousFareCents || newTotalCents > previousTotalCents) {
+                val now = clock.millis()
+                if (lastFareTickSoundMs == Long.MIN_VALUE || now - lastFareTickSoundMs >= FARE_TICK_COOLDOWN_MS) {
+                    lastFareTickSoundMs = now
+                    emitSound(MeterSoundEvent.FARE_TICK)
+                }
+            }
         }
     }
 
@@ -449,6 +513,7 @@ class TripSessionManager internal constructor(
     }
 
     fun startTrip() {
+        val wasInProgress = _uiState.value.tripStatus == TripStatus.IN_PROGRESS
         sessionGeneration++
         tripJob?.cancel()
         recoveredSnapshot = null
@@ -461,6 +526,7 @@ class TripSessionManager internal constructor(
         segmentStartTimeMs = now
         elapsedBaselineMs = 0L
         lastSpeedUpdateMs = now
+        lastFareTickSoundMs = Long.MIN_VALUE
         totalDistance = 0.0
         if (BuildConfig.DEBUG && isDebugBuild) {
             lastDebugDistance = debugTotalDistance
@@ -488,8 +554,11 @@ class TripSessionManager internal constructor(
                 currentRateNumber = 1
             )
         }
+        if (!wasInProgress) {
+            emitSound(MeterSoundEvent.TRIP_START)
+        }
 
-        startLocationUpdates()
+        startLocationUpdates(emitRestoredSound = false)
         tripServiceController.startTracking()
         persistCurrentSnapshot()
         launchTripTickLoop()
@@ -515,6 +584,7 @@ class TripSessionManager internal constructor(
         elapsedBaselineMs = snapshot.elapsedMillis
         segmentStartTimeMs = now
         lastSpeedUpdateMs = now
+        lastFareTickSoundMs = Long.MIN_VALUE
         if (BuildConfig.DEBUG && isDebugBuild) {
             lastDebugDistance = debugTotalDistance
         }
@@ -529,8 +599,9 @@ class TripSessionManager internal constructor(
                 isHired = true
             )
         }
+        emitSound(MeterSoundEvent.TRIP_RESUME)
 
-        startLocationUpdates()
+        startLocationUpdates(emitRestoredSound = false)
         tripServiceController.startTracking()
         persistCurrentSnapshot()
         launchTripTickLoop()
@@ -556,6 +627,7 @@ class TripSessionManager internal constructor(
                 isHired = false
             )
         }
+        emitSound(MeterSoundEvent.TRIP_STOP)
 
         enqueuePersistence {
             state.activePricing?.let { pricing ->
@@ -636,12 +708,15 @@ class TripSessionManager internal constructor(
     }
 
     /** Starts GPS updates and records whether they could start; the banner follows this flag. */
-    private fun startLocationUpdates() {
+    private fun startLocationUpdates(emitRestoredSound: Boolean = true) {
         val started = locationProvider.startLocationUpdates()
         if (!started) {
             Log.w(TAG, "Location permission missing; trip runs on elapsed time only")
         }
-        _uiState.update { it.copy(locationUnavailable = !started) }
+        updateLocationUnavailable(
+            unavailable = !started,
+            emitRestoredSound = emitRestoredSound
+        )
     }
 
     /**
@@ -671,7 +746,7 @@ class TripSessionManager internal constructor(
             startLocationUpdates()
             tripServiceController.startTracking()
         } else {
-            _uiState.update { it.copy(locationUnavailable = !hasAnyLocation) }
+            updateLocationUnavailable(!hasAnyLocation)
         }
         val status = _uiState.value.tripStatus
         if (status == TripStatus.IDLE) {
@@ -700,7 +775,7 @@ class TripSessionManager internal constructor(
         // Final tick so the saved fare and duration are not up to a second stale.
         _uiState.update { it.copy(duration = currentElapsedMillis()) }
         expireStaleSpeed()
-        calculateCurrentFare()
+        calculateCurrentFare(emitSounds = false)
 
         _uiState.update {
             it.copy(
@@ -709,11 +784,13 @@ class TripSessionManager internal constructor(
                 isHired = false
             )
         }
+        emitSound(MeterSoundEvent.TRIP_STOP)
 
         saveTripAndClearSnapshot()
     }
 
     fun resetTrip() {
+        val wasNotIdle = _uiState.value.tripStatus != TripStatus.IDLE
         sessionGeneration++
         val gen = sessionGeneration
         tripJob?.cancel()
@@ -729,6 +806,7 @@ class TripSessionManager internal constructor(
         originalTripStartTimeMs = 0L
         segmentStartTimeMs = 0L
         elapsedBaselineMs = 0L
+        lastFareTickSoundMs = Long.MIN_VALUE
         ticksSinceSnapshot = 0
 
         val restoredCity = latestDbActiveCity
@@ -751,6 +829,9 @@ class TripSessionManager internal constructor(
             )
         }
         restoredCity?.let { surchargeCityId.value = it.id }
+        if (wasNotIdle) {
+            emitSound(MeterSoundEvent.TRIP_RESET)
+        }
 
         enqueuePersistence(expectedGeneration = gen) {
             tripRepository.clearActiveTripSnapshot()
@@ -760,6 +841,12 @@ class TripSessionManager internal constructor(
 
     fun setKeepScreenOn(enabled: Boolean) {
         _uiState.update { it.copy(keepScreenOn = enabled) }
+    }
+
+    fun setSoundEffectsEnabled(enabled: Boolean) {
+        appPreferences.soundEffectsEnabled = enabled
+        soundPlayer.setEnabled(enabled)
+        _uiState.update { it.copy(soundEffectsEnabled = enabled) }
     }
 
     private fun saveTripAndClearSnapshot() {
@@ -814,10 +901,19 @@ class TripSessionManager internal constructor(
         // Pricing must stay fixed while a trip is running or awaiting recovery choice.
         val status = _uiState.value.tripStatus
         if (status == TripStatus.IN_PROGRESS || status == TripStatus.RECOVERED) return
+        val previousCityId = _uiState.value.activePricing?.id
+        val shouldPlaySwitchSound = status == TripStatus.IDLE &&
+            previousCityId != null &&
+            previousCityId != cityId
         appPreferences.hasSelectedInitialCity = true
         _uiState.update { it.copy(showInitialCityPicker = false) }
         scope.launch(exceptionHandler) {
             cityRepository.setActiveCity(cityId)
+                .onSuccess {
+                    if (shouldPlaySwitchSound) {
+                        emitSound(MeterSoundEvent.CITY_SWITCH)
+                    }
+                }
                 .onFailure { e -> recordError("Unable to switch active city.", e) }
         }
     }

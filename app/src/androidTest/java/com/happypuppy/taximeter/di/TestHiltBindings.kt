@@ -11,6 +11,8 @@ import com.happypuppy.taximeter.domain.models.DebugLocationData
 import com.happypuppy.taximeter.domain.models.GpsFix
 import com.happypuppy.taximeter.services.DebugLocationController
 import com.happypuppy.taximeter.services.LocationProvider
+import com.happypuppy.taximeter.services.MeterSoundEvent
+import com.happypuppy.taximeter.services.MeterSoundPlayer
 import com.happypuppy.taximeter.services.TripServiceController
 import dagger.Module
 import dagger.Provides
@@ -115,6 +117,26 @@ class InstrumentedFakeTripServiceController : TripServiceController {
 
     override fun stopTracking() {
         stopCalls++
+    }
+}
+
+class InstrumentedFakeMeterSoundPlayer : MeterSoundPlayer {
+    val playedEvents = java.util.Collections.synchronizedList(mutableListOf<MeterSoundEvent>())
+
+    @Volatile
+    var isEnabled: Boolean = false
+        private set
+
+    override fun play(event: MeterSoundEvent) {
+        playedEvents.add(event)
+    }
+
+    override fun setEnabled(enabled: Boolean) {
+        isEnabled = enabled
+    }
+
+    override fun release() {
+        // No-op in fake.
     }
 }
 
@@ -223,6 +245,17 @@ object TestServiceModule {
     fun bindTripServiceController(
         impl: InstrumentedFakeTripServiceController
     ): TripServiceController = impl
+
+    @Provides
+    @Singleton
+    fun provideFakeMeterSoundPlayer(): InstrumentedFakeMeterSoundPlayer =
+        InstrumentedFakeMeterSoundPlayer()
+
+    @Provides
+    @Singleton
+    fun bindMeterSoundPlayer(
+        impl: InstrumentedFakeMeterSoundPlayer
+    ): MeterSoundPlayer = impl
 }
 
 @Module

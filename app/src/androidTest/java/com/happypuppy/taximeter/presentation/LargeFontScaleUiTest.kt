@@ -91,11 +91,23 @@ class LargeFontScaleUiTest {
         }
 
         val cityBounds = composeRule.onNodeWithText("New York City").getUnclippedBoundsInRoot()
-        val historyBounds = composeRule.onNodeWithContentDescription("Trip history").getUnclippedBoundsInRoot()
-        assertTrue(
-            "Header icon row should stack below CitySelectorButton at 2.0x font scale",
-            historyBounds.top >= cityBounds.bottom
+        val headerIcons = listOf(
+            "Edit city rates",
+            "Trip history",
+            "Enable sound effects",
+            "Keep screen on",
+            "About Taxi Meter"
         )
+        headerIcons.forEach { description ->
+            val iconBounds = composeRule
+                .onNodeWithContentDescription(description)
+                .assertIsDisplayed()
+                .getUnclippedBoundsInRoot()
+            assertTrue(
+                "Header icon '$description' ($iconBounds) should stack below CitySelectorButton ($cityBounds) at 2.0x font scale",
+                iconBounds.top >= cityBounds.bottom
+            )
+        }
 
         composeRule.onNodeWithText("PRESS TO START").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, started)

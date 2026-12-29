@@ -5,6 +5,7 @@ import com.happypuppy.taximeter.domain.models.DistanceUnit
 import com.happypuppy.taximeter.fakes.FakeAppPreferences
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
+import com.happypuppy.taximeter.fakes.FakeMeterSoundPlayer
 import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
 import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
@@ -78,6 +79,7 @@ class DebugOverrideWithDecoratorTest {
                 locationProvider = decorator,
                 debugLocation = decorator,
                 tripServiceController = FakeTripServiceController(),
+                soundPlayer = FakeMeterSoundPlayer(),
                 fareCalculator = FareCalculator(Clock.fixed(Instant.parse("2026-07-10T14:30:00Z"), ZoneOffset.UTC)),
                 clock = SchedulerClock(dispatcher.scheduler),
                 scope = sessionScope

@@ -241,6 +241,112 @@ class TaxiMeterContentUiTest {
     }
 
     @Test
+    fun soundEffectsToggle_reflectsOffAndOnStatesWithMinTouchTarget() {
+        var latestValue: Boolean? = null
+        val disabledState = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.IDLE,
+            soundEffectsEnabled = false
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterContent(
+                state = disabledState,
+                actions = TaxiMeterActions(onToggleSoundEffects = { latestValue = it })
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Enable sound effects")
+            .assertIsDisplayed()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(true, latestValue)
+    }
+
+    @Test
+    fun soundEffectsToggle_whenEnabled_showsDisableDescriptionAndTogglesOff() {
+        var latestValue: Boolean? = null
+        val enabledState = TaxiMeterUiState(
+            activePricing = sampleCity(),
+            tripStatus = TripStatus.IDLE,
+            soundEffectsEnabled = true
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterContent(
+                state = enabledState,
+                actions = TaxiMeterActions(onToggleSoundEffects = { latestValue = it })
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Disable sound effects")
+            .assertIsDisplayed()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(false, latestValue)
+    }
+
+    @Test
+    fun narrowScreenHeader_showsAllFiveIconsWithoutCrowdingEditedCityChip() {
+        val editedCity = sampleCity(name = "San Francisco").copy(isUserEdited = true)
+        val state = TaxiMeterUiState(
+            activePricing = editedCity,
+            tripStatus = TripStatus.IDLE,
+            soundEffectsEnabled = false
+        )
+
+        composeTestRule.setContent {
+            TaxiMeterTheme {
+                Box(modifier = Modifier.size(width = 360.dp, height = 640.dp)) {
+                    TaxiMeterContent(state = state, actions = TaxiMeterActions())
+                }
+            }
+        }
+
+        val cityBounds = composeTestRule.onNodeWithText("San Francisco")
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        composeTestRule.onNodeWithText("EDITED").assertIsDisplayed()
+
+        val iconDescriptions = listOf(
+            "Edit city rates",
+            "Trip history",
+            "Enable sound effects",
+            "Keep screen on",
+            "About Taxi Meter"
+        )
+        val iconBounds = iconDescriptions.map { desc ->
+            composeTestRule.onNodeWithContentDescription(desc)
+                .assertIsDisplayed()
+                .assertWidthIsAtLeast(48.dp)
+                .assertHeightIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+        }
+
+        // Stacked header gives the city chip full width and keeps all 5 icons cleanly below it.
+        iconBounds.forEach { bounds ->
+            assertTrue(
+                "Header icon ($bounds) should stack below city selector ($cityBounds) on narrow 360dp screens",
+                bounds.top >= cityBounds.bottom
+            )
+            assertTrue(
+                "Header icon ($bounds) must stay within the 360dp root width without clipping",
+                bounds.left >= 0.dp && bounds.right <= 360.dp
+            )
+        }
+        iconBounds.zipWithNext().forEach { (left, right) ->
+            assertTrue(
+                "Adjacent header icons must not overlap ($left vs $right)",
+                right.left >= left.right
+            )
+        }
+    }
+
+    @Test
     fun aboutButtonClick_invokesOnOpenAboutAction_withMinTouchTarget() {
         var aboutClicks = 0
         val state = TaxiMeterUiState(

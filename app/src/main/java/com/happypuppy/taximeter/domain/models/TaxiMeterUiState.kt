@@ -27,6 +27,7 @@ data class TaxiMeterUiState(
     val locationPermissionLevel: LocationPermissionLevel? = null, // Reported by host Activity
     val locationPermissionAction: LocationPermissionAction = LocationPermissionAction.REQUEST_PERMISSION,
     val keepScreenOn: Boolean = false,  // Optional screen-awake toggle while viewing the meter
+    val soundEffectsEnabled: Boolean = false, // Optional off-by-default sound cues for meter events
     val errorMessage: String? = null,   // Non-fatal repository or persistence error message
     // Wave 5: rates discovery & estimator disclaimer
     val nearestCityId: Int? = null,

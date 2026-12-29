@@ -75,6 +75,7 @@ data class TaxiMeterActions(
     val onResumeRecoveredTrip: () -> Unit = {},
     val onFinishRecoveredTrip: () -> Unit = {},
     val onToggleKeepScreenOn: (Boolean) -> Unit = {},
+    val onToggleSoundEffects: (Boolean) -> Unit = {},
     val onDismissError: () -> Unit = {},
     val onToggleDebugMode: (Boolean) -> Unit = {},
     val onDebugCitySelected: (Int) -> Unit = {},
@@ -124,6 +125,7 @@ fun TaxiMeterScreen(
         },
         onFinishRecoveredTrip = viewModel::finishRecoveredTrip,
         onToggleKeepScreenOn = viewModel::setKeepScreenOn,
+        onToggleSoundEffects = viewModel::setSoundEffectsEnabled,
         onDismissError = viewModel::clearError,
         onGrantLocationPermission = onRequestLocationPermission
     )
@@ -183,8 +185,8 @@ fun TaxiMeterContent(
             state.locationUnavailable ||
             state.isApproximateLocationOnly
         val useScrollableLayout = isLargeFont ||
-            maxHeight < 600.dp ||
-            (hasTopBanner && maxHeight < 760.dp) ||
+            maxHeight < 640.dp ||
+            (hasTopBanner && maxHeight < 780.dp) ||
             (BuildConfig.DEBUG && state.debugConfig.isDebugOverrideEnabled)
 
         val rootColumnModifier = if (useScrollableLayout) {
@@ -230,10 +232,12 @@ fun TaxiMeterContent(
 
             MeterTopHeader(
                 activeCity = activeCityUi,
+                soundEffectsEnabled = state.soundEffectsEnabled,
                 keepScreenOn = state.keepScreenOn,
                 onOpenCityPicker = { showCityPicker = true },
                 onOpenRatesEditor = { activeCityUi?.id?.let(actions.onOpenRatesEditor) },
                 onOpenHistory = actions.onOpenHistory,
+                onToggleSoundEffects = actions.onToggleSoundEffects,
                 onToggleKeepScreenOn = actions.onToggleKeepScreenOn,
                 onOpenAbout = actions.onOpenAbout
             )
@@ -452,10 +456,12 @@ fun TaxiMeterContent(
 @Composable
 private fun MeterTopHeader(
     activeCity: CityUiModel?,
+    soundEffectsEnabled: Boolean,
     keepScreenOn: Boolean,
     onOpenCityPicker: () -> Unit,
     onOpenRatesEditor: () -> Unit,
     onOpenHistory: () -> Unit,
+    onToggleSoundEffects: (Boolean) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onOpenAbout: () -> Unit
 ) {
@@ -482,6 +488,32 @@ private fun MeterTopHeader(
                 painter = painterResource(R.drawable.ic_history),
                 contentDescription = stringResource(R.string.history_content_description),
                 tint = MeterLabelWhite
+            )
+        }
+        IconToggleButton(
+            checked = soundEffectsEnabled,
+            onCheckedChange = onToggleSoundEffects,
+            modifier = Modifier
+                .size(48.dp)
+                .background(
+                    color = if (soundEffectsEnabled) MeterButtonTeal.copy(alpha = 0.2f) else Color.Transparent,
+                    shape = RoundedCornerShape(8.dp)
+                )
+                .border(
+                    width = if (soundEffectsEnabled) 1.dp else 0.dp,
+                    color = if (soundEffectsEnabled) MeterButtonTeal else Color.Transparent,
+                    shape = RoundedCornerShape(8.dp)
+                )
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (soundEffectsEnabled) R.drawable.ic_volume_up else R.drawable.ic_volume_off
+                ),
+                contentDescription = stringResource(
+                    if (soundEffectsEnabled) R.string.sound_effects_disable
+                    else R.string.sound_effects_enable
+                ),
+                tint = if (soundEffectsEnabled) MeterButtonTeal else MeterLabelGray
             )
         }
         IconToggleButton(
@@ -520,36 +552,41 @@ private fun MeterTopHeader(
         }
     }
 
-    if (isLargeFont) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CitySelectorButton(
-                activeCity = activeCity,
-                onClick = onOpenCityPicker,
-                modifier = Modifier.fillMaxWidth()
-            )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // 5 x 48.dp action icons require 240.dp; stack below the city selector on narrow portrait
+        // screens and at 2.0x font scale so the city name and EDITED chip never crowd or clip.
+        val stackHeader = isLargeFont || maxWidth < 420.dp
+        if (stackHeader) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CitySelectorButton(
+                    activeCity = activeCity,
+                    onClick = onOpenCityPicker,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HeaderActionIcons()
+                }
+            }
+        } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                CitySelectorButton(
+                    activeCity = activeCity,
+                    onClick = onOpenCityPicker,
+                    modifier = Modifier.weight(1f)
+                )
                 HeaderActionIcons()
             }
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CitySelectorButton(
-                activeCity = activeCity,
-                onClick = onOpenCityPicker,
-                modifier = Modifier.weight(1f)
-            )
-            HeaderActionIcons()
         }
     }
 }

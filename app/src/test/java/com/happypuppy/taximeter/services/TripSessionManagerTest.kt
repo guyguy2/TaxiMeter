@@ -14,6 +14,7 @@ import com.happypuppy.taximeter.fakes.FakeAppPreferences
 import com.happypuppy.taximeter.fakes.FakeCityRepository
 import com.happypuppy.taximeter.fakes.FakeDebugLocationController
 import com.happypuppy.taximeter.fakes.FakeLocationProvider
+import com.happypuppy.taximeter.fakes.FakeMeterSoundPlayer
 import com.happypuppy.taximeter.fakes.FakeSurchargeRepository
 import com.happypuppy.taximeter.fakes.FakeTripRepository
 import com.happypuppy.taximeter.fakes.FakeTripServiceController
@@ -99,6 +100,7 @@ class TripSessionManagerTest {
     private fun createSession(
         locationProvider: FakeLocationProvider = FakeLocationProvider(),
         tripServiceController: FakeTripServiceController = FakeTripServiceController(),
+        soundPlayer: FakeMeterSoundPlayer = FakeMeterSoundPlayer(),
         appPreferences: FakeAppPreferences = FakeAppPreferences(
             appliedRatesDataVersion = 1,
             hasSelectedInitialCity = true,
@@ -114,6 +116,7 @@ class TripSessionManagerTest {
         locationProvider = locationProvider,
         debugLocation = FakeDebugLocationController(locationProvider),
         tripServiceController = tripServiceController,
+        soundPlayer = soundPlayer,
         fareCalculator = FareCalculator(fixedClock),
         clock = SchedulerClock(dispatcher.scheduler),
         scope = scope
