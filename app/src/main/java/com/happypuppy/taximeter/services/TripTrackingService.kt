@@ -43,17 +43,22 @@ class TripTrackingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var stateObserverJob: Job? = null
     private var lastNotificationSignature: String? = null
+    private var isStopping: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                isStopping = true
+                stateObserverJob?.cancel()
+                stateObserverJob = null
                 tripSessionManager.stopTrip()
                 stopForegroundAndSelf()
                 return START_NOT_STICKY
             }
             else -> {
+                isStopping = false
                 ensureNotificationChannel()
                 val initialState = tripSessionManager.uiState.value
                 val initialNotification = buildNotification(initialState)
@@ -93,7 +98,7 @@ class TripTrackingService : Service() {
         val notificationManager = getSystemService(NotificationManager::class.java)
         stateObserverJob = serviceScope.launch {
             tripSessionManager.uiState.collect { state ->
-                if (!state.isRunning) {
+                if (isStopping || !state.isRunning) {
                     stopForegroundAndSelf()
                     return@collect
                 }
@@ -107,9 +112,11 @@ class TripTrackingService : Service() {
     }
 
     private fun stopForegroundAndSelf() {
+        isStopping = true
         stateObserverJob?.cancel()
         stateObserverJob = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
         stopSelf()
     }
 
@@ -195,7 +202,11 @@ class TripTrackingService : Service() {
     }
 
     override fun onDestroy() {
+        isStopping = true
+        stateObserverJob?.cancel()
+        stateObserverJob = null
         serviceScope.cancel()
+        getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
         super.onDestroy()
     }
 

@@ -16,12 +16,15 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import javax.inject.Inject
 
 /**
  * Instrumented verification for Wave 3 Room snapshot persistence and [TripTrackingService]
@@ -33,6 +36,9 @@ class TripPersistenceAndServiceTest {
 
     @get:Rule
     val hiltRule = HiltAndroidRule(this)
+
+    @Inject
+    lateinit var tripSessionManager: TripSessionManager
 
     private lateinit var context: Context
     private lateinit var database: TaxiMeterDatabase
@@ -135,5 +141,35 @@ class TripPersistenceAndServiceTest {
             // so simply assert the controller lifecycle completed without throwing.
             assertNotNull(manager)
         }
+    }
+
+    @Test
+    fun tripTrackingService_actionStop_cancelsOngoingNotificationAndStopsTrip() {
+        val hasLocation = ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        if (!hasLocation) return
+
+        val manager = context.getSystemService(NotificationManager::class.java)
+        assertNotNull(manager)
+
+        tripSessionManager.startTrip()
+        ContextCompat.startForegroundService(context, TripTrackingService.startIntent(context))
+        SystemClock.sleep(500)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        assertTrue("Expected active trip before ACTION_STOP", tripSessionManager.uiState.value.isRunning)
+
+        context.startService(TripTrackingService.stopIntent(context))
+        SystemClock.sleep(800)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+        assertFalse("Expected trip stopped after ACTION_STOP", tripSessionManager.uiState.value.isRunning)
+        val stillActive = manager!!.activeNotifications.any { it.id == TripTrackingService.NOTIFICATION_ID }
+        assertFalse("Expected ongoing trip notification to be removed after ACTION_STOP", stillActive)
     }
 }
